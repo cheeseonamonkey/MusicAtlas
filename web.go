@@ -113,7 +113,7 @@ func webAPI(db *sql.DB) http.Handler {
 			fail(w, 400, e)
 			return
 		}
-		steps, ok, e := shortest(a, b, 12, func(id string) ([]Step, error) { return neighborsAllowed(db, id, mask) })
+		steps, ok, e := shortest(a, b, 20, func(id string) ([]Step, error) { return neighborsAllowed(db, id, mask) })
 		if e != nil {
 			fail(w, 500, fmt.Errorf("search unavailable"))
 			return

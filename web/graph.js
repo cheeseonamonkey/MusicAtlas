@@ -271,7 +271,7 @@ function createGraph(store){
   const rank=limit>1&&manifest.ranking?await rankingData():null;
   const front=i=>({nodes:[i],prev:new Map([[i,{parents:[],depth:0}]]),depth:0});
   const left=front(start),right=front(end),size=manifest.sections.topology.block_size;
-  while(left.nodes.length&&right.nodes.length&&left.depth+right.depth<12){
+  while(left.nodes.length&&right.nodes.length&&left.depth+right.depth<20){
    const [a,b]=left.nodes.length<=right.nodes.length?[left,right]:[right,left],groups=new Map();
    for(const i of a.nodes){const k=Math.floor(i/size);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}
    const keys=[...groups.keys()].sort((x,y)=>x-y),next=[],meet=new Set();

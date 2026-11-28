@@ -151,7 +151,7 @@ This is a read-only static file API, not a server accepting arbitrary SPARQL
 or dynamic RPC requests. The shared graph client provides logical search,
 neighbor, path and evidence operations over those files. Search matches name
 and word prefixes, not arbitrary infixes. Large or unsuccessful path searches
-can still read many topology blocks; paths are bounded to 12 links.
+can still read many topology blocks; paths are bounded to 20 links.
 
 ### Relationship parameters
 

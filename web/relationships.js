@@ -73,14 +73,14 @@ const spotifySearch=(...terms)=>'https://open.spotify.com/search/'+encodeURIComp
 function connectionText(a,b,e){
  const song=e.title?'“'+e.title+'”':'a recording';
  switch(e.kind){
- case 'cover':return e.performer===a.id&&e.original===b.id?a.name+' covered '+b.name+'’s '+song:e.performer===b.id&&e.original===a.id?b.name+' covered '+a.name+'’s '+song:a.name+' and '+b.name+' are connected by a cover of '+song;
+ case 'cover':return e.performer===a.id&&e.original===b.id?a.name+' covered '+b.name+'’s '+song:e.performer===b.id&&e.original===a.id?b.name+' covered '+a.name+'’s '+song:a.name+' and '+b.name+' share a cover connection through '+song;
  case 'cover-reference':return e.performer===a.id?a.name+' recorded a cover of '+song+', also recorded by '+b.name:e.performer===b.id?b.name+' recorded a cover of '+song+', also recorded by '+a.name:a.name+' and '+b.name+' recorded versions of '+song+' (cover relationship)';
- case 'tribute':return a.name+' and '+b.name+' are linked by the tribute '+song;
- case 'membership':case 'member of band':return a.type==='Person'&&b.type==='Group'?a.name+' was or is a member of '+b.name:b.type==='Person'&&a.type==='Group'?b.name+' was or is a member of '+a.name:a.name+' and '+b.name+' share a band-membership relationship';
- case 'production':return e.producer===a.id?a.name+' produced or contributed to '+b.name+'’s '+song:e.producer===b.id?b.name+' produced or contributed to '+a.name+'’s '+song:a.name+' and '+b.name+' share a production credit on '+song;
- case 'featured':return a.name+' and '+b.name+' appear on '+song+' as credited artists (including a featured artist)';
- case 'recording':return a.name+' and '+b.name+' are credited together on '+song;
- case 'performance':return a.name+' and '+b.name+' share a performance credit on '+song;
+ case 'tribute':return a.name+' and '+b.name+' share a tribute credit on '+song;
+ case 'membership':case 'member of band':return a.type==='Person'&&b.type==='Group'?a.name+' is or was in '+b.name:b.type==='Person'&&a.type==='Group'?b.name+' is or was in '+a.name:a.name+' and '+b.name+' share a membership link';
+ case 'production':return e.producer===a.id?a.name+' produced or contributed to '+b.name+'’s '+song:e.producer===b.id?b.name+' produced or contributed to '+a.name+'’s '+song:a.name+' and '+b.name+' share production credits on '+song;
+ case 'featured':return a.name+' and '+b.name+' share a featured-artist credit on '+song;
+ case 'recording':return a.name+' and '+b.name+' share credits on '+song;
+ case 'performance':return a.name+' and '+b.name+' share performance credits on '+song;
  case 'collaboration':return a.name+' collaborated with '+b.name;
  default:return a.name+' and '+b.name+' are linked by '+e.kind;
  }

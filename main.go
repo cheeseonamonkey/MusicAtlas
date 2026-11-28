@@ -12,7 +12,7 @@ func run(args []string) error {
 	strict := flags.Bool("strict", false, "exclude covers and tributes")
 	listen := flags.String("listen", "127.0.0.1:8077", "web listen address")
 	priority := flags.String("priority", "", "select ranked artist or recording IDs from snapshot")
-	max := flags.Int("max", 12, "maximum path length")
+	max := flags.Int("max", 20, "maximum path length")
 	if e := flags.Parse(args); e != nil {
 		return e
 	}
