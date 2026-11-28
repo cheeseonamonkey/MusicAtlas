@@ -11,6 +11,14 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    assert.equal(await page.locator('#settings button').count(),0,'settings contains only configuration');
    assert.equal(await page.locator('#overview').count(),0);
+   assert.equal(await page.locator('footer a[href="https://github.com/cheeseonamonkey"]').count(),1);
+   assert.equal(await page.locator('footer a[href="https://github.com/cheeseonamonkey/MusicAtlas"]').count(),1);
+   await page.locator('#credits-open').click();
+   assert.ok(await page.locator('#credits').isVisible());
+   assert.match(await page.locator('#credits').textContent(),/QA: Stormy \(meow\)/);
+   await page.locator('#credits').getByRole('button',{name:'Close'}).click();
+   assert.equal(await page.locator('#credits').isVisible(),false);
+
    for(const id of ['grow','shuffle','export','fit'])assert.equal(await page.locator('#map-tools #'+id).count(),1);
    const pick=async(id,name)=>{await page.locator('#'+id).fill(name);await page.locator('#'+id+'-options button').first().click({timeout:20000})};
    await pick('from','Tom Morello');
