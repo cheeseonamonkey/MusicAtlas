@@ -27,7 +27,7 @@ async function api(path,params={},options={}){
 
 const model=new AtlasMap(),pages=new Map();
 const growth=new Map(),spent=new Set();
-let mode='explore',dimension='2D',operation,inspection,routeSet=[],routeIndex=0,seed=0,rootID=null,rootTotal=0,selectedID=null,refreshTimer;
+let mode='path',dimension='2D',operation,inspection,routeSet=[],routeIndex=0,seed=0,rootID=null,rootTotal=0,selectedID=null,refreshTimer;
 const viewer=new MapViewer($('network'),{onNode:selectNode,onLink:selectLink,onFallback:()=>{dimension='2D';syncDimension()}});
 const policy=()=>Object.fromEntries(Array.from(document.querySelectorAll('#filter-options input'),e=>[e.name,e.checked]));
 const generation=()=>({seed,ranking:$('ranking').value,variation:Number($('variation').value),fraction:Number($('fraction').value),decay:Number($('decay').value),depth:Number($('depth').value),maxBranch:Number($('max-branch').value),maxConnections:Number($('max-connections').value)});
@@ -270,7 +270,7 @@ function searchArtist(a){setMode('explore');$('from').value=a.name;$('from').dat
 $('search').onsubmit=e=>{e.preventDefault();submit()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode)setMode(b.dataset.mode)};
 $('reset').onclick=()=>{
- setMode('explore');for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
+ setMode('path');for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
  $('search').reset();for(const id of ['growth-amount','discovery','spread'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();$('from').focus()
 };
 let bundle,dimensionRequest=0;
@@ -313,7 +313,7 @@ $('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({n
 function filters(categories){
  const choices=categories||relationshipTypes;
  for(const [key,c] of Object.entries(choices)){
-  const row=el('label'),input=el('input');input.type='checkbox';input.checked=true;input.defaultChecked=true;input.name=key;
+  const row=el('label'),input=el('input');input.type='checkbox';input.defaultChecked=key!=='covers';input.checked=input.defaultChecked;input.name=key;
   const swatch=el('i',undefined,'swatch');swatch.style.background=c.color||relationshipTypes[key]?.color||'#888';row.append(input,swatch,document.createTextNode(c.label));$('filter-options').append(row)
  }
  const count=()=>$('filter-count').textContent='('+document.querySelectorAll('#filter-options input:checked').length+'/'+Object.keys(choices).length+')';
@@ -322,7 +322,6 @@ function filters(categories){
 filters(relationshipTypes);$('api-link').hidden=!staticMode;$('api-footer').hidden=!staticMode;$('generation-settings').hidden=!staticMode;
 api('/api/stats').then(s=>$('stats').textContent=s.artist.toLocaleString()+' artists · '+s.fact.toLocaleString()+' evidence records').catch(e=>$('stats').textContent=e.message);
 for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSettings();
-setMode('explore',false);
-const initial=new URL(location.href).searchParams.get('artist');if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
+const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
 
 $('credits-open').onclick=()=>$('credits').showModal();
