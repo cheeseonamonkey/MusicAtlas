@@ -307,3 +307,12 @@ the seed. Candidate variation is keyed by edge identity. The draw count reports
 when the caps bind. Appearance changes preserve the selected graph; force-layout
 changes animate to deterministic 2D target positions. Generation changes rebuild
 the root map, including replacing manually expanded branches.
+
+### Musical traversal exclusions
+
+The shared policy in `ontology/exclusions.json` excludes verified generic artist IDs
+and the confirmed Mindscape podcast series from musical traversal. Original source
+facts and OWL evidence are retained for provenance; projection counts distinguish
+connected and isolated artists. The sorted search index folds Unicode hyphens and
+indexes compact hyphenless variants while preserving display names and artist IDs.
+The builder verifies full-name coverage and directory/block boundaries before publication.

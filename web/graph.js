@@ -1,7 +1,9 @@
 // Graph algorithms operate on a storage adapter. No transport or eager graph load.
 function createGraph(store){
  const {manifest,rows,blocks,directory,resource}=store;
- const norm=s=>s.normalize('NFKC').toLowerCase().trim();
+ const rawNorm=s=>s.normalize('NFKC').toLowerCase().trim();
+ const norm=s=>{const raw=rawNorm(s);return manifest.search_normalization==='dash-v1'?(raw.replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim()||raw):raw};
+ const excluded=new Set(manifest.excluded_artists||[]),excludedOrdinals=new Set(manifest.excluded_ordinals||[]);
  const key=s=>Array.from(new TextEncoder().encode(Array.from(s).slice(0,2).join('')),x=>x.toString(16).padStart(2,'0')).join('');
  const simple=a=>({id:a.id,name:a.name});
  const ordinals=new Map();
@@ -42,27 +44,28 @@ function createGraph(store){
   return result;
  }
  async function search(q,progress,expand=false){
-  q=norm(q);if(q.length<2)return [];
-  const found=await candidates(q,progress);
+  const display=rawNorm(q);q=norm(q);if(!q)return [];
+  const found=await candidates(q,progress,q.length===1);
   const exactNames=found.filter(a=>a.exact);
   const rank=manifest.ranking&&exactNames.length>1&&exactNames.every(a=>a.rank>=1000000)?await rankingData():null;
   const ordered=found.sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.full)-Number(a.full)||a.rank-b.rank||(rank?(rank.degree[b.id]||0)-(rank.degree[a.id]||0):0)||a.name.length-b.name.length||a.name.localeCompare(b.name)||a.mbid.localeCompare(b.mbid));
   const groups=new Map();
-  for(const r of ordered){const k=norm(r.name);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
-  if(expand){const group=groups.get(q)||[];return artists(group.slice(0,100).map(r=>r.id))}
+  for(const r of ordered){const k=rawNorm(r.name);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
+  if(expand){const group=groups.get(display)||[];return artists(group.slice(0,100).map(r=>r.id))}
   const selected=[...groups.values()].slice(0,20),result=await artists(selected.map(g=>g[0].id));
   return result.map((a,i)=>({...a,matches:selected[i].length,connections:rank?.degree[selected[i][0].id]}));
  }
  async function resolve(value,progress){
-  const id=value.trim(),q=norm(id);
-  if(ordinals.has(q))return ordinals.get(q);
+  const id=value.trim(),uuid=id.toLowerCase();
+  if(excluded.has(uuid))throw Error('Special-purpose credit, not an artist.');
+  if(ordinals.has(uuid))return ordinals.get(uuid);
   if(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)){
    const starts=await directory("artist_starts");
    let lo=0,hi=starts.length;
-   while(lo<hi){const mid=(lo+hi)>>>1;if(starts[mid]<=q)lo=mid+1;else hi=mid}
-   if(lo){const block=(await blocks('artist',[lo-1]))[0];const i=block.findIndex(a=>a.id===q);if(i>=0){const ordinal=(lo-1)*manifest.sections.artist.block_size+i;ordinals.set(q,ordinal);return ordinal}}
+   while(lo<hi){const mid=(lo+hi)>>>1;if(starts[mid]<=uuid)lo=mid+1;else hi=mid}
+   if(lo){const block=(await blocks('artist',[lo-1]))[0];const i=block.findIndex(a=>a.id===uuid);if(i>=0){const ordinal=(lo-1)*manifest.sections.artist.block_size+i;ordinals.set(uuid,ordinal);return ordinal}}
   }
-  const found=await candidates(q,progress,true);
+  const found=await candidates(norm(id),progress,true);
   if(found.length!==1)throw Error(found.length?'Ambiguous artist; choose a search result.':'Artist not found.');
   return found[0].id;
  }
@@ -352,6 +355,7 @@ function createGraph(store){
   const id=await resolve(name,progress),root=await artist(id);
   if(!manifest.sections.timeline)return {root,total:0,records:[],next:null,available:false};
   let [records]=await rows('timeline',[id]);
+  if(excludedOrdinals.size)records=records.filter(r=>!excludedOrdinals.has(r[0]));
   if(year!==undefined&&year!==''){
    year=Number(year);if(!Number.isInteger(year))throw Error('Invalid year');
    records=records.filter(r=>(!r[4]?.[0]||r[4][0]<=year)&&(!r[5]?.[0]||r[5][0]>=year));

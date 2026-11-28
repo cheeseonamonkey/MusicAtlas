@@ -103,6 +103,9 @@ func exportStatic(db *sql.DB, out io.Writer) error {
 	var group []credit
 	var id, kind, title, source string
 	flush := func() {
+		if excludedRecording(kind, title) {
+			return
+		}
 		rank := 2
 		if kind == "recording" {
 			rank = 0
@@ -112,7 +115,7 @@ func exportStatic(db *sql.DB, out io.Writer) error {
 		witnesses := map[string]*witness{}
 		for i, a := range group {
 			for _, b := range group[i+1:] {
-				if a.artist == b.artist {
+				if a.artist == b.artist || excludedArtist(g.Artists[a.artist].ID) || excludedArtist(g.Artists[b.artist].ID) {
 					continue
 				}
 				k, ok := classify(kind, a.role, b.role, false)

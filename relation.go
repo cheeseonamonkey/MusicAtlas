@@ -112,3 +112,36 @@ var categoryBits = func() map[string]int {
 	}
 	return result
 }()
+
+//go:embed ontology/exclusions.json
+var exclusionsJSON []byte
+var exclusions = func() struct {
+	Artists           map[string]string
+	RecordingPrefixes []string `json:"recording_prefixes"`
+} {
+	var p struct {
+		Artists           map[string]string
+		RecordingPrefixes []string `json:"recording_prefixes"`
+	}
+	if err := json.Unmarshal(exclusionsJSON, &p); err != nil {
+		panic(err)
+	}
+	return p
+}()
+
+func excludedArtist(id string) bool {
+	_, ok := exclusions.Artists[id]
+	return ok
+}
+func excludedRecording(kind, title string) bool {
+	if kind != "recording" && kind != "performance" {
+		return false
+	}
+	title = strings.ToLower(strings.TrimSpace(title))
+	for _, prefix := range exclusions.RecordingPrefixes {
+		if strings.HasPrefix(title, prefix) {
+			return true
+		}
+	}
+	return false
+}

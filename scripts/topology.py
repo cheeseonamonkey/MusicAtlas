@@ -16,6 +16,11 @@ def build(graph,root):
     assert all(a["id"]==b["id"] for a,b in zip(artists,(a for block in index.read_blocks(root,m,"artist") for a in block)))
     cats=orjson.loads((Path(__file__).resolve().parents[1]/"ontology/categories.json").read_bytes())
     bits={k:c["bit"] for c in cats.values() for k in c["kinds"]}
+    from bulk_relationships import EXCLUDED
+    excluded={i for i,a in enumerate(artists) if a["id"] in EXCLUDED}
+    m["excluded_artists"]=[artists[i]["id"] for i in sorted(excluded)]
+    m["excluded_ordinals"]=sorted(excluded)
+    isolated=removed=0
     # Timeline rows are independent evidence assertions, not collapsed facts.
     # Integrate one witness per category per pair, including professional links.
     extra={}
@@ -44,8 +49,11 @@ def build(graph,root):
                 bit=bits.get(kind,0)
                 if bit:pairs.setdefault((dest,bit),extra[rid])
             values=[]
-            for (dest,bit),w in sorted(pairs.items()):values.extend((dest,(w<<5)|bit))
-            directed+=len(pairs);block.append(values)
+            for (dest,bit),w in sorted(pairs.items()):
+                if i in excluded or dest in excluded:removed+=1;continue
+                values.extend((dest,(w<<5)|bit))
+            if not values and i not in excluded:isolated+=1
+            directed+=len(values)//2;block.append(values)
         topo.add(block)
     witness=index.Pack(root,"witness")
     from itertools import chain,islice
@@ -53,7 +61,7 @@ def build(graph,root):
     while block:=list(islice(entries,index.WITNESSES)):witness.add(block)
     m["sections"]["topology"]={**topo.finish(),"block_size":index.EDGES}
     m["sections"]["witness"]={**witness.finish(),"block_size":index.WITNESSES}
-    m["edge_encoding"]="category-v1";m["categories"]=cats;m["stats"]["directed_edges"]=directed
+    m["edge_encoding"]="category-v1";m["categories"]=cats;m["stats"]["directed_edges"]=directed; m["projection"]={"excluded_artists":len(excluded),"excluded_temporal_edges":removed,"isolated_artists":isolated,"connected_artists":len(artists)-len(excluded)-isolated}
     (root/"manifest.json").write_bytes(orjson.dumps(m));print("typed topology",directed,"directed links",len(extra),"temporal witnesses",flush=True)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("graph",type=Path);p.add_argument("root",type=Path);a=p.parse_args();build(a.graph,a.root)

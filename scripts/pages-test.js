@@ -18,6 +18,21 @@ const {server,metrics}=require('./test-server')(process.argv[2],{failFirstRange:
   const neighborhood=await query('/api/neighbors',{artist:found[0].id});
   assert.ok(neighborhood.total>=1&&neighborhood.steps.every(e=>e.source.startsWith('https://')));
   const mapBytes=metrics().transferred-before;
+  const manifest=JSON.parse(fs.readFileSync(process.argv[2]+'/api/v1/manifest.json'));
+  if(manifest.search_normalization==='dash-v1'&&stats.artist>773){
+   const yo='62fe877d-b7a5-43e8-952e-2610d7614bff';
+   for(const q of ['Yo-Yo Ma','Yo‐Yo Ma','Yo Yo Ma','Yoyo Ma']){
+    const hits=await query('/api/artists',{q});
+    assert.ok(hits.some(a=>a.id===yo),'search: '+q);
+    assert.equal((await query('/api/neighbors',{artist:q})).root.id,yo);
+   }
+   assert.equal((await query('/api/artists',{q:'[theatre]'})).length,0);
+   assert.ok((await query('/api/artists',{q:'[Alexandros]'})).some(a=>a.name==='[Alexandros]'));
+   await assert.rejects(query('/api/neighbors',{artist:'a0ef7e1d-44ff-4039-9435-7d5fefdeecc9'}),/Special-purpose/);
+   const sean=await query('/api/neighbors',{artist:'b9646755-755d-4d88-916f-e9ff90c35473'});
+   assert.ok(sean.steps.every(s=>!/mindscape #/i.test(s.title)));
+   console.log('Corrected search and exclusion regressions passed; Carroll neighbors:',sean.total);
+  }
   const original=await query('/api/path',{from:'Tom Morello',to:'David Bowie'});
   assert.ok(original.found&&original.degrees<=3);
   if(stats.artist===773)assert.equal(original.degrees,3);

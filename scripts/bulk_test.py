@@ -47,6 +47,10 @@ class BulkTest(unittest.TestCase):
             self.assertTrue(any(a["role"]=="producer" for f in facts for a in f["participants"]))
             self.assertEqual(json.loads((out/"manifest.json").read_text())["duplicates_skipped"],1)
             db.close()
+    def test_exclusions(self):
+        self.assertIsNone(b.actor("a0ef7e1d-44ff-4039-9435-7d5fefdeecc9","[theatre]","performer"))
+        self.assertIsNotNone(b.actor(uid(1),"[Alexandros]","performer"))
+        self.assertIsNone(b.normalize_fact({"kind":"recording","title":"Sean Carroll’s Mindscape #133","participants":[]}))
     def test_copy(self):
         self.assertEqual(b.decode(r"a\tb\\c"),"a\tb\\c")
         self.assertIsNone(b.decode(r"\N"))

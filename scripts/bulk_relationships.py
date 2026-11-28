@@ -31,7 +31,8 @@ TABLES = {
 RULES = json.loads((pathlib.Path(__file__).resolve().parents[1]/"ontology/relations.json").read_text())
 UUID = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 FEATURE = re.compile(r"\b(feat\.?|featuring|ft\.?)\b", re.I)
-EXCLUDED = {"89ad4ac3-39f7-470e-963a-56509c546377", "125ec42a-7229-4250-afc5-e057484327fe", "33cf029c-63b0-41a0-9855-be2a3665fb3b"}
+POLICY = json.loads((pathlib.Path(__file__).resolve().parents[1]/"ontology/exclusions.json").read_text())
+EXCLUDED = set(POLICY["artists"])
 # PostgreSQL COPY text escapes; unescape after splitting tabs.
 ESCAPES = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v", "\\": "\\"}
 COPY_ESCAPE = re.compile(r"\\([0-7]{1,3}|x[0-9a-fA-F]{1,2}|.)")
@@ -55,6 +56,7 @@ def actor(gid, name, role):
     return {"id":gid,"name":name,"role":role}
 
 def normalize_fact(f):
+    if f["kind"] in {"recording","performance"} and key(f["title"]).startswith(tuple(POLICY["recording_prefixes"])): return None
     if any(a is None for a in f["participants"]): return None
     actors = {(a["id"],a["role"]):a for a in f["participants"] if a}
     f["participants"] = sorted(actors.values(),key=lambda a:(a["id"],a["role"]))

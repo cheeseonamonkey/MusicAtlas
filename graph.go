@@ -132,7 +132,9 @@ func resolve(db *sql.DB, name string) (string, error) {
 		if e = rows.Scan(&id, &n); e != nil {
 			return "", e
 		}
-		ids = append(ids, id)
+		if !excludedArtist(id) {
+			ids = append(ids, id)
+		}
 	}
 	if e = rows.Err(); e != nil {
 		return "", e
@@ -167,6 +169,9 @@ func neighborsAllowed(db *sql.DB, id string, mask int) ([]Step, error) {
 		var a, b string
 		if e = rows.Scan(&s.From, &s.To, &s.Kind, &s.Title, &s.Source, &a, &b); e != nil {
 			return nil, e
+		}
+		if excludedArtist(s.From) || excludedArtist(s.To) || excludedRecording(s.Kind, s.Title) {
+			continue
 		}
 		kind, ok := classify(s.Kind, a, b, false)
 		if !ok || categoryBits[kind]&mask == 0 {
