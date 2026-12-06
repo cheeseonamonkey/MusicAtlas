@@ -34,58 +34,113 @@
 // the ordering follows those consensus values rather than invention.
 // 'quite' is deliberately absent: it is a downtoner in BrE and an
 // intensifier in AmE, and no single value is defensible. The full lexicon
-// (148 phrases in five bands, per-phrase origin — anchor / literature /
-// interpolated — dialect and register notes, and the deliberate
-// exclusions, 'quite' among them) is QUANTITY-LEXICON.md and
+// (242 entries in five bands — clause-initial phrases, spelling aliases
+// and postposed forms — per-phrase origin — anchor / literature /
+// interpolated / alias — dialect and register notes, an elongation
+// rule for spellings like 'wayyyyy', and the deliberate exclusions,
+// 'quite' among them) is QUANTITY-LEXICON.md and
 // quantity-lexicon.json in the project's musicatlas-marketing folder;
 // this table is generated from that lexicon, and its 15 original values
 // are frozen anchors within it. Matching is longest-phrase-first.
 const INTENSIFIERS=[
  // minimizer
  ['scarcely',.02],['barely',.02],['just barely',.02],['negligibly',.02],
- ['a scintilla',.02],['a speck',.02],['an iota',.03],['a jot',.03],
- ['a fraction',.03],['a trace',.03],['hardly',.03],['a hair',.04],
- ['a whisker',.04],['a smidge',.04],['a smidgen',.04],['a drop',.04],
- ['ever so slightly',.04],['a tiny bit',.05],['a dab',.05],['a pinch',.05],
- ['a hint',.05],['a soupçon',.05],['a tiny bit more',.05],['a touch',.06],
- ['a shade',.06],['faintly',.06],['a wee bit',.07],['a notch',.07],
- ['a trifle',.07],['a wee bit more',.07],['a tad',.08],['a tad bit',.08],
- ['marginally',.08],['only slightly',.08],['a touch more',.08],
+ ['a scintilla',.02],['a speck',.02],['barly',.02],['an iota',.03],
+ ['a jot',.03],['a fraction',.03],['a trace',.03],['hardly',.03],
+ ['a teeny tiny bit',.03],['a hair',.04],['a whisker',.04],['a smidge',.04],
+ ['a smidgen',.04],['a drop',.04],['ever so slightly',.04],['a teeny bit',.04],
+ ['a tiny bit',.05],['a dab',.05],['a pinch',.05],['a hint',.05],
+ ['a soupçon',.05],['a tiny bit more',.05],['just a touch',.05],['a touch',.06],
+ ['a shade',.06],['faintly',.06],['a smidge more',.06],['a wee bit',.07],
+ ['a notch',.07],['a trifle',.07],['a wee bit more',.07],['a rung',.07],
+ ['just a tad',.07],['a tad',.08],['a tad bit',.08],['marginally',.08],
+ ['only slightly',.08],['a touch more',.08],['merely',.08],['just slightly',.08],
+ ['a shade more',.08],
  // small
- ['slightly',.10],['a tad more',.10],['a little bit',.12],['just a little',.12],
- ['a small bit',.13],['just a bit',.13],['a bit',.15],['a little',.15],
- ['mildly',.15],['lightly',.16],['gently',.16],['a small amount',.18],
+ ['slightly',.10],['a tad more',.10],['just',.10],['a step',.10],
+ ['slighly',.10],['slighty',.10],['a little bit',.12],['just a little',.12],
+ ['a lil bit',.12],['a small bit',.13],['just a bit',.13],['a bit',.15],
+ ['a little',.15],['mildly',.15],['a little bit more',.15],['a small bit more',.15],
+ ['lil',.15],['lightly',.16],['gently',.16],['a small amount',.18],
  ['a bit more',.18],['a little more',.18],['kind of',.20],['kinda',.20],
- ['sort of',.20],['modestly',.20],['partly',.20],['in part',.22],
- ['partially',.22],['to some extent',.25],['relatively',.25],['comparatively',.25],
+ ['sort of',.20],['modestly',.20],['partly',.20],['sorta',.20],
+ ['in part',.22],['partially',.22],['to some extent',.25],['relatively',.25],
+ ['comparatively',.25],['lowkey',.25],['low key',.25],
  // medium
- ['somewhat',.30],['fairly',.32],['to a moderate degree',.35],['moderately',.35],
- ['a moderate amount',.36],['reasonably',.36],['rather',.38],['noticeably',.40],
- ['decently',.40],['a fair amount',.40],['a fair bit',.42],['a good bit',.44],
- ['pretty',.45],['appreciably',.46],['materially',.46],['considerably',.48],
+ ['somewhat',.30],['somewat',.30],['fairly',.32],['to a moderate degree',.35],
+ ['moderately',.35],['distinctly',.35],['a moderate amount',.36],['reasonably',.36],
+ ['rather',.38],['noticeably',.40],['decently',.40],['a fair amount',.40],
+ ['ever so',.40],['a fair bit',.42],['notably',.42],['a good bit',.44],
+ ['pretty',.45],['a fair bit more',.45],['markedly',.45],['prety',.45],
+ ['appreciably',.46],['materially',.46],['a good bit more',.47],['considerably',.48],
  // large
- ['even more',.50],['a bunch',.52],['deeply',.54],['very',.55],
- ['significantly',.55],['strongly',.57],['awfully',.58],['a load',.58],
- ['terribly',.59],['really',.60],['much',.60],['highly',.60],
- ['a good deal',.60],['substantially',.60],['more and more',.60],['plenty',.61],
- ['greatly',.62],['lots',.62],['so much',.63],['seriously',.64],
- ['super',.64],['a great deal',.65],['a lot',.65],['loads',.65],
- ['oodles',.65],['much more',.65],['extra',.66],['a ton',.66],
- ['tons',.68],['heaps',.68],['far',.70],['massively',.70],
+ ['even more',.50],['decidedly',.50],['a bunch',.52],['particularly',.52],
+ ['deeply',.54],['very',.55],['significantly',.55],['so',.55],
+ ['ever so much',.55],['uncommonly',.55],['verry',.55],['strongly',.57],
+ ['awfully',.58],['a load',.58],['a large amount',.58],['terribly',.59],
+ ['really',.60],['much',.60],['highly',.60],['a good deal',.60],
+ ['substantially',.60],['more and more',.60],['a slew',.60],['realy',.60],
+ ['relly',.60],['plenty',.61],['greatly',.62],['lots',.62],
+ ['truly',.62],['so much',.63],['seriously',.64],['super',.64],
+ ['seriusly',.64],['a great deal',.65],['a lot',.65],['loads',.65],
+ ['oodles',.65],['much more',.65],['alot',.65],['a lott',.65],
+ ['extra',.66],['a ton',.66],['a good deal more',.66],['so very',.66],
+ ['a boatload',.66],['bucketloads',.67],['tons',.68],['heaps',.68],
+ ['hecka',.68],['mightily',.68],['an awful lot',.68],['a truckload',.68],
+ ['so much more',.68],['loads more',.68],['far',.70],['massively',.70],
  ['a whole lot',.70],['tremendously',.70],['mega',.70],['a lot more',.70],
- ['hugely',.71],['enormously',.72],['immensely',.72],['very much more',.72],
- ['vastly',.73],['way',.75],['far more',.75],['exceptionally',.76],
- ['a hell of a lot',.76],
+ ['all the more',.70],['highkey',.70],['high key',.70],['mad',.70],
+ ['hugely',.71],['tons more',.71],['enormously',.72],['immensely',.72],
+ ['very much more',.72],['hella',.72],['wicked',.72],['freaking',.72],
+ ['a great deal more',.72],['a huge amount',.72],['hela',.72],['vastly',.73],
+ ['a whole lot more',.74],['way',.75],['far more',.75],['miles',.75],
+ ['exceptionally',.76],['a hell of a lot',.76],['too much',.78],['a shitload',.78],
+ ['dumb',.78],['crazy',.78],
  // extreme
- ['dramatically',.80],['way more',.80],['incredibly',.82],['wildly',.82],
- ['crazily',.83],['ridiculously',.84],['unbelievably',.84],['thoroughly',.85],
- ['by far',.85],['downright',.85],['phenomenally',.86],['drastically',.86],
- ['radically',.86],['extraordinarily',.88],['utterly',.88],['extremely',.90],
- ['supremely',.90],['overwhelmingly',.91],['absolutely',.92],['totally',.92],
+ ['dramatically',.80],['way more',.80],['exceedingly',.80],['stupid',.80],
+ ['laughably',.81],['incredibly',.82],['wildly',.82],['unreasonably',.82],
+ ['a fuckton',.82],['incredably',.82],['crazily',.83],['ridiculously',.84],
+ ['unbelievably',.84],['absurdly',.84],['thoroughly',.85],['by far',.85],
+ ['downright',.85],['insanely',.85],['outrageously',.85],['phenomenally',.86],
+ ['drastically',.86],['radically',.86],['obscenely',.86],['extraordinarily',.88],
+ ['utterly',.88],['immeasurably',.88],['extremely',.90],['supremely',.90],
+ ['infinitely',.90],['extemely',.90],['extremly',.90],['overwhelmingly',.91],
+ ['absolutely',.92],['totally',.92],['absolutly',.92],['totaly',.92],
  ['completely',.95],['entirely',.95],['fully',.95],['all the way',.95],
- ['to the max',.96],['completely and utterly',.97],['as much as possible',.98],['maximally',.98]
+ ['completly',.95],['to the max',.96],['completely and utterly',.97],['as much as possible',.98],
+ ['maximally',.98]
 ];
 const DEFAULT_MAGNITUDE=.3; // unmarked "more X" / a bare symbolic direction
+
+// Postposed intensifiers: they follow the direction instead of leading
+// the clause, and 'af' brings its own frame with no 'more' at all
+// ('metal af'). Same dosage scale as INTENSIFIERS; a clause carrying
+// both a leading and a postposed intensifier takes the larger dose.
+const POSTPOSED=[
+ ['by a hair',.05],['by a whisker',.05],['by a mile',.80],['as hell',.82],
+ ['by miles',.83],['af',.85],['asf',.85]
+];
+
+const INTENSIFIER_MAP=new Map(INTENSIFIERS);
+
+// Elongation: 'wayyyyy' is 'way' typed harder, not a new word. A run of
+// 3+ identical letters collapses toward the base spelling and each extra
+// letter adds a step of dosage, saturating at ELONGATION_CAP. Only the
+// base forms in ELONGATABLE stretch; canonical doubles ('ll' in
+// 'really') are spelling, not elongation — collapse lands those on
+// their alias entries ('realy', 'hela'), which carry the same values.
+const ELONGATION_STEP=.04,ELONGATION_CAP=.97;
+const ELONGATABLE=new Set(['way','so','very','really','realy','super','crazy','mad','stupid','dumb','hella','hela','far']);
+function elongateWord(word){
+ let base='',extra=0,i=0;
+ while(i<word.length){
+  let j=i;while(j<word.length&&word[j]===word[i])j++;
+  if(j-i>=3){extra+=j-i-1;base+=word[i]}else base+=word.slice(i,j);
+  i=j;
+ }
+ return extra?{base,extra}:null;
+}
+
 
 const normalizeName=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
 
@@ -173,8 +228,33 @@ async function resolveTarget(cx,segment,span,prefer){
 async function parseNLClause(cx,text,span){
  const [s,e]=span,raw=text.slice(s,e),lower=raw.toLowerCase();
  let mag=null,rest=lower;
- for(const [phrase,value] of [...INTENSIFIERS].sort((a,b)=>b[0].length-a[0].length)){
+ const byLength=(a,b)=>b[0].length-a[0].length;
+ for(const [phrase,value] of [...INTENSIFIERS].sort(byLength)){
   if(rest===phrase||rest.startsWith(phrase+' ')){mag=value;rest=rest.slice(phrase.length).trim();break}
+ }
+ if(mag===null){
+  // Elongated spellings ('wayyyyy', 'sooo', 'veeery') are not table
+  // entries: collapse the first word's 3+ letter runs to the base form
+  // and scale its magnitude by the number of extra letters.
+  const cut=rest.indexOf(' '),word=cut<0?rest:rest.slice(0,cut);
+  const el=elongateWord(word);
+  if(el&&ELONGATABLE.has(el.base)&&INTENSIFIER_MAP.has(el.base)){
+   mag=Math.min(ELONGATION_CAP,INTENSIFIER_MAP.get(el.base)+ELONGATION_STEP*el.extra);
+   rest=rest.slice(word.length).trim();
+  }
+ }
+ // Postposed intensifiers ('metal af', 'more metal by a mile') follow
+ // the direction rather than leading the clause. Strip one before
+ // pattern matching and remember its length, so the target span still
+ // points at the target and not at the suffix.
+ let suffixLen=0;
+ for(const [phrase,value] of [...POSTPOSED].sort(byLength)){
+  if(rest.endsWith(' '+phrase)){
+   mag=mag===null?value:Math.max(mag,value);
+   suffixLen=phrase.length+1;
+   rest=rest.slice(0,rest.length-suffixLen).trim();
+   break;
+  }
  }
  const patterns=[
   [/^more similar to (.+)$/,1,.6,'artist'],[/^less similar to (.+)$/,-1,.6,'artist'],
@@ -184,7 +264,7 @@ async function parseNLClause(cx,text,span){
  ];
  for(const [re,sign,fallback,prefer] of patterns){
   const m=re.exec(rest);if(!m)continue;
-  const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-targetText.length,e]);
+  const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
   const found=await resolveTarget(cx,targetText,targetSpan,prefer);
   if(!found){cx.invalid++;return null}
   return {sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
@@ -393,5 +473,5 @@ function suggestExpressions(directions,count=6,rng=Math.random){
  return [...out];
 }
 
-const Arithmetic={INTENSIFIERS,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
+const Arithmetic={INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
