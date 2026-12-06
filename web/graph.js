@@ -276,7 +276,9 @@ function createGraph(store){
    for(const i of a.nodes){const k=Math.floor(i/size);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}
    const keys=[...groups.keys()].sort((x,y)=>x-y),next=[],meet=new Set();
    let distance=Infinity;
-   scan:for(let pos=0;pos<keys.length;pos+=24){
+   // Scan the whole layer even when limit===1: meetings sit at varying depths
+   // in the other frontier, so the first one found need not be the shortest.
+   for(let pos=0;pos<keys.length;pos+=24){
     progress({message:'Searching connections',visited:left.prev.size+right.prev.size,blocks:pos,total:keys.length});
     const batch=keys.slice(pos,pos+24),data=await blocks('topology',batch);
     for(let j=0;j<batch.length;j++)for(const i of groups.get(batch[j])){
@@ -286,7 +288,7 @@ function createGraph(store){
       if(!old){a.prev.set(dest,{parents:[[i,w]],depth});next.push(dest)}
       else if(limit>1)old.parents.push([i,w]);
       const other=b.prev.get(dest);
-      if(other){const d=depth+other.depth;if(d<distance){distance=d;meet.clear()}if(d===distance)meet.add(dest);if(limit===1)break scan}
+      if(other){const d=depth+other.depth;if(d<distance){distance=d;meet.clear()}if(d===distance)meet.add(dest)}
      }
     }
    }
