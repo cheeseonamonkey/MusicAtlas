@@ -87,13 +87,6 @@ func classify(kind, a, b string, strict bool) (string, bool) {
 	return kind, true
 }
 
-func strictEdge(kind string) bool {
-	if kind == "production" || kind == "featured" {
-		return true
-	}
-	return rules[kind].Strict
-}
-
 //go:embed ontology/categories.json
 var categoryJSON []byte
 var categoryBits = func() map[string]int {
