@@ -9,6 +9,13 @@
 //             AST whose base is {kind, target}); combine is 'add' (default),
 //             'hadamard', 'divide' or 'scale'. PEMDAS groupings that cannot
 //             flatten into base + ops become 'expr' ops.
+//             Artist ops also carry a relation: 'toward' / 'away' for the
+//             natural-language like-clauses ("more like B", "less like B",
+//             "similar to B"), 'add' / 'subtract' for plain symbolic + / -.
+//             Toward moves the running vector toward the artist —
+//             v + m*(B - v), so m = 1 arrives at B — and away moves it the
+//             same step in the opposite direction; add / subtract are the
+//             raw vector sum and difference (the composer's form).
 //   clauses = [{span: [start, end], ok, confidence, message?}] — one entry
 //             per operand segment, in source order. Failed clauses drive the
 //             red underlines in the UI; nothing fails silently.
@@ -243,6 +250,11 @@ async function parseNLClause(cx,text,span){
    rest=rest.slice(word.length).trim();
   }
  }
+ // Comparative lexicon entries end in 'more' ('a bit more', 'a lot
+ // more'): stripping one in front of a like-clause eats the clause's
+ // own comparative ('a bit more like ABBA' would leave 'like ABBA'),
+ // so put it back. A bare 'like ABBA' clause gains the same reading.
+ if(rest.startsWith('like ')||rest.startsWith('similar to '))rest='more '+rest;
  // Postposed intensifiers ('metal af', 'more metal by a mile') follow
  // the direction rather than leading the clause. Strip one before
  // pattern matching and remember its length, so the target span still
@@ -256,18 +268,25 @@ async function parseNLClause(cx,text,span){
    break;
   }
  }
+ // The like-clauses (flagged in the last column) are movement toward or
+ // away from the artist, not vector addition: they compile to a
+ // 'toward' / 'away' relation (see the header). Plain clauses that
+ // resolve to an artist are 'add' / 'subtract' by sign.
  const patterns=[
-  [/^more similar to (.+)$/,1,.6,'artist'],[/^less similar to (.+)$/,-1,.6,'artist'],
-  [/^more like (.+)$/,1,null,'artist'],[/^less like (.+)$/,-1,null,'artist'],
-  [/^more (.+)$/,1,null,'direction'],[/^less (.+)$/,-1,null,'direction'],
-  [/^(.+)$/,1,null,'direction']
+  [/^more similar to (.+)$/,1,.6,'artist',true],[/^less similar to (.+)$/,-1,.6,'artist',true],
+  [/^similar to (.+)$/,1,.6,'artist',true],
+  [/^more like (.+)$/,1,null,'artist',true],[/^less like (.+)$/,-1,null,'artist',true],
+  [/^more (.+)$/,1,null,'direction',false],[/^less (.+)$/,-1,null,'direction',false],
+  [/^(.+)$/,1,null,'direction',false]
  ];
- for(const [re,sign,fallback,prefer] of patterns){
+ for(const [re,sign,fallback,prefer,like] of patterns){
   const m=re.exec(rest);if(!m)continue;
   const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
   const found=await resolveTarget(cx,targetText,targetSpan,prefer);
   if(!found){cx.invalid++;return null}
-  return {sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
+  const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
+  if(found.kind==='artist')op.relation=like?(sign>0?'toward':'away'):(sign>0?'add':'subtract');
+  return op;
  }
  cx.invalid++;
  cx.clauses.push({span,ok:false,confidence:0,message:'Could not understand: '+raw});
@@ -399,7 +418,13 @@ function flatten(cx,node){
  return left;
 }
 function appendTerm(cx,ast,node,sign){
- if(node.form==='operand'){ast.ops.push({sign,kind:node.kind,target:node.target,magnitude:node.mag??(node.kind==='artist'?1:DEFAULT_MAGNITUDE)});return}
+ if(node.form==='operand'){
+  const op={sign,kind:node.kind,target:node.target,magnitude:node.mag??(node.kind==='artist'?1:DEFAULT_MAGNITUDE)};
+  // Symbolic + / - on an artist is the composer's form: raw addition /
+  // subtraction, never movement toward or away (that is the like-clauses).
+  if(node.kind==='artist')op.relation=sign>0?'add':'subtract';
+  ast.ops.push(op);return;
+ }
  if(node.form==='bin'&&(node.op==='+'||node.op==='-')){
   appendTerm(cx,ast,node.l,sign);appendTerm(cx,ast,node.r,node.op==='-'?-sign:sign);return;
  }
