@@ -43,6 +43,9 @@ func recordingFact(r mbRecording) (Fact, bool) {
 		if c.Artist.ID == "89ad4ac3-39f7-470e-963a-56509c546377" {
 			return Fact{}, false
 		} // Various Artists
+		if excludedName(c.Artist.Name) {
+			return Fact{}, false
+		} // junk credit such as [unknown]; the bulk path drops these too (H4)
 		f.Participants = append(f.Participants, Artist{ID: c.Artist.ID, Name: c.Artist.Name, Role: role})
 		seen[c.Artist.ID] = true
 	}
