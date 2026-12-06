@@ -46,7 +46,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/embeddings-out
-          key: embeddings-${{ steps.tag.outputs.tag }}
+          key: embeddings-${{ steps.tag.outputs.tag }}-${{ hashFiles('scripts/embeddings.py', '.github/workflows/embeddings.yml') }}
       - name: Fetch and verify static index
         if: steps.emb-cache.outputs.cache-hit != 'true'
         run: |
