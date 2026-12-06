@@ -72,6 +72,8 @@ function setMode(next,clear=true){
  if(clear){permalink();operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
+ $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
+ if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
 function appendLinks(links){
@@ -323,5 +325,130 @@ filters(relationshipTypes);$('api-link').hidden=!staticMode;$('api-footer').hidd
 api('/api/stats').then(s=>$('stats').textContent=s.artist.toLocaleString()+' artists · '+s.fact.toLocaleString()+' evidence records').catch(e=>$('stats').textContent=e.message);
 for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSettings();
 const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
+
+// --- Artist arithmetic ---
+let arithDirections=null,arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0;
+const arithNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
+const arithCache=new Map();
+async function arithLookup(segment){
+ const key=arithNorm(segment);
+ if(arithCache.has(key))return arithCache.get(key);
+ const found=await api('/api/artists',{q:segment});
+ const hit=found.find(a=>arithNorm(a.name)===key);
+ const ref=hit?{id:hit.id,name:hit.name}:null;
+ arithCache.set(key,ref);return ref;
+}
+const arithDirectionList=()=>arithDirections||Arithmetic.DEFAULT_DIRECTIONS;
+function directionPayload(){const out={};for(const d of arithDirectionList())if(d.seeds)out[d.name]={seeds:d.seeds};return out}
+function opSymbol(op){return op.combine==='hadamard'?'×':op.combine==='divide'?'÷':op.combine==='scale'?'×':op.sign<0?'−':'+'}
+function targetLabel(op){
+ if(op.kind==='artist')return op.target.name;
+ if(op.kind==='expr')return '('+astLabel(op.target)+')';
+ if(op.kind==='scalar')return String(op.magnitude);
+ return op.target;
+}
+function astLabel(ast){
+ let s=ast.base.name||(ast.base.kind==='artist'?ast.base.target.name:ast.base.target);
+ for(const op of ast.ops)s+=' '+opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op);
+ return s;
+}
+function renderMirror(text,result){
+ const mirror=$('arith-mirror'),bad=(result?.clauses||[]).filter(c=>!c.ok).sort((a,b)=>a.span[0]-b.span[0]);
+ mirror.replaceChildren();
+ let at=0;
+ for(const c of bad){
+  const [s,e]=c.span;if(s<at||s>text.length)continue;
+  if(s>at)mirror.append(document.createTextNode(text.slice(at,s)));
+  mirror.append(el('span',text.slice(s,Math.min(e,text.length)),'bad'));at=Math.min(e,text.length);
+ }
+ if(at<text.length)mirror.append(document.createTextNode(text.slice(at)));
+ mirror.scrollLeft=$('arith-input').scrollLeft;
+}
+function renderChips(result){
+ const box=$('arith-chips');box.replaceChildren();
+ if(result?.ast){
+  box.append(el('span',result.ast.base.name,'chip base'));
+  for(const op of result.ast.ops)box.append(el('span',opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op),'chip'));
+ }
+ const errors=(result?.clauses||[]).filter(c=>!c.ok&&c.message);
+ if(errors.length)box.append(el('span',[...new Set(errors.map(c=>c.message))].join(' '),'arith-errors'));
+}
+async function parseArith(){
+ const text=$('arith-input').value,seq=++arithSeq;
+ if(!text.trim()){arithParsed=null;renderMirror(text,null);renderChips(null);return null}
+ const result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList()});
+ if(seq!==arithSeq)return null;
+ arithParsed=result;renderMirror(text,result);renderChips(result);
+ return result;
+}
+function dealSuggestions(){
+ $('arith-cards').replaceChildren(...Arithmetic.suggestExpressions(arithDirectionList(),6).map(s=>button(s,()=>{
+  $('arith-input').value=s;renderMirror(s,null);parseArith();$('arith-input').focus();
+ })));
+}
+function arithSegment(){
+ const input=$('arith-input'),text=input.value,caret=input.selectionStart??text.length,upto=text.slice(0,caret);
+ let start=0;
+ for(const mark of ['+',',','(','*','/']){const i=upto.lastIndexOf(mark);if(i>=start)start=i+1}
+ const but=upto.toLowerCase().lastIndexOf(' but ');if(but>=0)start=Math.max(start,but+5);
+ while(start<caret&&upto[start]===' ')start++;
+ return {start,end:caret,segment:upto.slice(start)};
+}
+async function arithSuggest(){
+ const box=$('arith-suggest'),{start,end,segment}=arithSegment(),seq=++arithSuggestSeq,q=arithNorm(segment);
+ const dirs=arithDirectionList().filter(d=>!q||arithNorm(d.name).startsWith(q)||(d.aliases||[]).some(a=>arithNorm(a).startsWith(q)));
+ box.replaceChildren();
+ const fill=value=>{const input=$('arith-input');input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();box.replaceChildren();renderMirror(input.value,null);parseArith()};
+ for(const d of dirs.slice(0,segment?6:50))box.append(button((d.kind==='axis'?'axis · ':'direction · ')+d.name,()=>fill(d.name)));
+ if(segment.length>=2){
+  try{
+   const found=await api('/api/artists',{q:segment});
+   if(seq!==arithSuggestSeq)return;
+   for(const a of found.slice(0,6))box.append(button('artist · '+a.name,()=>fill(a.name)));
+  }catch{}
+ }
+}
+function renderArithResult(out){
+ const panel=$('arith-result');panel.replaceChildren();
+ if(!out.available){
+  panel.append(el('h2','Embeddings not published yet'),el('p','This snapshot has no embedding sections, so there is nothing to evaluate against yet. The parser, chips and examples above are fully live; when an embeddings build publishes the profile_embedding, neighbors and signals sections, results appear here with no further change.'));
+  return;
+ }
+ panel.append(el('h2','Nearest to the result'));
+ if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; the search pool was just the expression\u2019s own artists and direction seeds.'));
+ panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
+ for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
+ if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
+ for(const a of out.results){
+  const row=el('div',undefined,'artist');
+  row.append(button(a.name,()=>searchArtist(a)),el('span',' '+a.score.toFixed(3),'arith-score'));
+  panel.append(row);
+ }
+}
+async function runArith(){
+ const panel=$('arith-result');
+ if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
+ const result=arithParsed||await parseArith();
+ if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
+ const opt=begin('Computing arithmetic…');
+ try{
+  const out=await api('/api/arithmetic',{ast:result.ast,directions:directionPayload()},opt);
+  if(opt.signal.aborted)return;
+  renderArithResult(out);finish(opt);
+ }catch(e){finish(opt,e.message)}
+}
+$('arith-input').addEventListener('input',()=>{renderMirror($('arith-input').value,null);clearTimeout(arithTimer);arithTimer=setTimeout(parseArith,300);arithSuggest()});
+$('arith-input').addEventListener('focus',arithSuggest);
+$('arith-input').addEventListener('scroll',()=>{$('arith-mirror').scrollLeft=$('arith-input').scrollLeft});
+$('arith-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runArith()}});
+document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))$('arith-suggest').replaceChildren()});
+$('arith-regen').onclick=dealSuggestions;
+$('arith-run').onclick=runArith;
+dealSuggestions();
+fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
+ if(!d)return;
+ arithDirections=[...(d.directions||[]),...(d.axes||[]).map(a=>({...a,kind:'axis'}))];
+ dealSuggestions();
+}).catch(()=>{});
 
 $('credits-open').onclick=()=>$('credits').showModal();
