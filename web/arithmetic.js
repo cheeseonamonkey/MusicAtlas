@@ -31,13 +31,59 @@
 // magnitude words ("slightly", "a bit", "somewhat", "a lot") have strong
 // population-consensus values in the psycholinguistics studies of vague
 // quantifiers — the same tradition as calibrated verbal probability — so
-// these are consensus medians, not inventions. 'quite' is deliberately
-// absent: it is a downtoner in BrE and an intensifier in AmE.
+// the ordering follows those consensus values rather than invention.
+// 'quite' is deliberately absent: it is a downtoner in BrE and an
+// intensifier in AmE, and no single value is defensible. The full lexicon
+// (148 phrases in five bands, per-phrase origin — anchor / literature /
+// interpolated — dialect and register notes, and the deliberate
+// exclusions, 'quite' among them) is QUANTITY-LEXICON.md and
+// quantity-lexicon.json in the project's musicatlas-marketing folder;
+// this table is generated from that lexicon, and its 15 original values
+// are frozen anchors within it. Matching is longest-phrase-first.
 const INTENSIFIERS=[
- ['a tiny bit',.05],['a wee bit',.07],['a little bit',.12],['slightly',.10],
- ['a bit',.15],['a little',.15],['somewhat',.30],['pretty',.45],['very',.55],
- ['really',.60],['much',.60],['a lot',.65],['far',.70],['way',.75],
- ['extremely',.90]
+ // minimizer
+ ['scarcely',.02],['barely',.02],['just barely',.02],['negligibly',.02],
+ ['a scintilla',.02],['a speck',.02],['an iota',.03],['a jot',.03],
+ ['a fraction',.03],['a trace',.03],['hardly',.03],['a hair',.04],
+ ['a whisker',.04],['a smidge',.04],['a smidgen',.04],['a drop',.04],
+ ['ever so slightly',.04],['a tiny bit',.05],['a dab',.05],['a pinch',.05],
+ ['a hint',.05],['a soupçon',.05],['a tiny bit more',.05],['a touch',.06],
+ ['a shade',.06],['faintly',.06],['a wee bit',.07],['a notch',.07],
+ ['a trifle',.07],['a wee bit more',.07],['a tad',.08],['a tad bit',.08],
+ ['marginally',.08],['only slightly',.08],['a touch more',.08],
+ // small
+ ['slightly',.10],['a tad more',.10],['a little bit',.12],['just a little',.12],
+ ['a small bit',.13],['just a bit',.13],['a bit',.15],['a little',.15],
+ ['mildly',.15],['lightly',.16],['gently',.16],['a small amount',.18],
+ ['a bit more',.18],['a little more',.18],['kind of',.20],['kinda',.20],
+ ['sort of',.20],['modestly',.20],['partly',.20],['in part',.22],
+ ['partially',.22],['to some extent',.25],['relatively',.25],['comparatively',.25],
+ // medium
+ ['somewhat',.30],['fairly',.32],['to a moderate degree',.35],['moderately',.35],
+ ['a moderate amount',.36],['reasonably',.36],['rather',.38],['noticeably',.40],
+ ['decently',.40],['a fair amount',.40],['a fair bit',.42],['a good bit',.44],
+ ['pretty',.45],['appreciably',.46],['materially',.46],['considerably',.48],
+ // large
+ ['even more',.50],['a bunch',.52],['deeply',.54],['very',.55],
+ ['significantly',.55],['strongly',.57],['awfully',.58],['a load',.58],
+ ['terribly',.59],['really',.60],['much',.60],['highly',.60],
+ ['a good deal',.60],['substantially',.60],['more and more',.60],['plenty',.61],
+ ['greatly',.62],['lots',.62],['so much',.63],['seriously',.64],
+ ['super',.64],['a great deal',.65],['a lot',.65],['loads',.65],
+ ['oodles',.65],['much more',.65],['extra',.66],['a ton',.66],
+ ['tons',.68],['heaps',.68],['far',.70],['massively',.70],
+ ['a whole lot',.70],['tremendously',.70],['mega',.70],['a lot more',.70],
+ ['hugely',.71],['enormously',.72],['immensely',.72],['very much more',.72],
+ ['vastly',.73],['way',.75],['far more',.75],['exceptionally',.76],
+ ['a hell of a lot',.76],
+ // extreme
+ ['dramatically',.80],['way more',.80],['incredibly',.82],['wildly',.82],
+ ['crazily',.83],['ridiculously',.84],['unbelievably',.84],['thoroughly',.85],
+ ['by far',.85],['downright',.85],['phenomenally',.86],['drastically',.86],
+ ['radically',.86],['extraordinarily',.88],['utterly',.88],['extremely',.90],
+ ['supremely',.90],['overwhelmingly',.91],['absolutely',.92],['totally',.92],
+ ['completely',.95],['entirely',.95],['fully',.95],['all the way',.95],
+ ['to the max',.96],['completely and utterly',.97],['as much as possible',.98],['maximally',.98]
 ];
 const DEFAULT_MAGNITUDE=.3; // unmarked "more X" / a bare symbolic direction
 
