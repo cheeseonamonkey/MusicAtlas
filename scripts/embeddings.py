@@ -299,6 +299,14 @@ def gram(A, B, block=200_000):
     return G
 
 
+def gram64(A, B, block=200_000):
+    G = np.zeros((A.shape[1], B.shape[1]), dtype=np.float64)
+    for s in range(0, A.shape[0], block):
+        e = min(s + block, A.shape[0])
+        G += A[s:e].astype(np.float64).T @ B[s:e].astype(np.float64)
+    return G
+
+
 def rotate(X, R, block=200_000):
     out = np.empty((X.shape[0], R.shape[1]), dtype=np.float32)
     for s in range(0, X.shape[0], block):
@@ -319,14 +327,20 @@ def range_eig(apply, n, dim):
     for it in range(ITERATIONS):
         Om = apply(Om)
         for _ in range(2):
-            G = gram(Om, Om)
-            # jitter scaled to the operator's magnitude (W^2 dwarfs I)
-            jit = 1e-5 * max(float(np.trace(G)) / M, 1.0)
-            L = np.linalg.cholesky(G + jit * np.eye(M, dtype=np.float32))
-            Om = rotate(Om, np.linalg.inv(L).T)
+            G = gram64(Om, Om)
+            base = 1e-10 * max(float(np.trace(G)) / M, 1.0)
+            for attempt in range(4):
+                try:
+                    L = np.linalg.cholesky(
+                        G + (base * 30 ** attempt) * np.eye(M))
+                    break
+                except np.linalg.LinAlgError:
+                    if attempt == 3:
+                        raise
+            Om = rotate(Om, np.linalg.inv(L).T.astype(np.float32))
         log("power iteration", it, "done")
     Y = apply(Om)
-    G = gram(Om, Y)
+    G = gram64(Om, Y).astype(np.float32)
     del Y
     G = (G + G.T) / 2
     evals, evecs = np.linalg.eigh(G.astype(np.float64))
