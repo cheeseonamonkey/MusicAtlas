@@ -18,10 +18,15 @@ at 1.6M artists):
              that behaves for hubs -- so this embedding, not the
              spectral one, is the source of the neighbours section.
 
-Category weights (one witness per (pair, category) in the topology, so a
-pair's weight is the max over the categories present, matching the
-ranker's preference order): collaborations 1.0, covers 1.0,
-production 0.8, memberships 0.7, professional 0.4.
+Adjacency weights are GEOMETRY weights (see GEOMETRY_WEIGHTS below),
+not the connection graph's: the connection graph weights provenance
+(covers are strong evidence of a relation), while this geometry weights
+resemblance (co-presence dominates; a cover evidences regard, not
+resemblance, and is weak here). One witness per (pair, category) in
+the topology, so a pair's weight is the max over the categories
+present: collaborations 1.0, production 0.8, memberships 0.6,
+professional 0.4, covers 0.25. Category BIT assignments still come
+from the snapshot manifest; only the weights are geometry-local.
 
 A third, purely semantic side-vector is built from data already in the
 index root -- what an artist IS and DOES, never graph-structural
@@ -95,9 +100,24 @@ from scipy import sparse
 
 index = import_module("static-index")
 
-WEIGHTS = {"collaborations": 1.0, "memberships": 0.7, "production": 0.8,
-           "covers": 1.0, "professional": 0.4}
-CATS = list(WEIGHTS)          # category-mix field order = weight order
+# Geometry weights, local to this module -- NOT the connection graph's
+# weights. The connection graph weights provenance (a cover is strong
+# evidence two artists are related); this geometry weights resemblance
+# (co-presence dominates; a cover evidences regard, not resemblance).
+GEOMETRY_WEIGHTS = {"collaborations": 1.0, "memberships": 0.6,
+                    "production": 0.8, "covers": 0.25,
+                    "professional": 0.4}
+CATS = list(GEOMETRY_WEIGHTS)  # category-mix field order = weight order
+# No featured/other split within collaborations: the topology word
+# carries only (witness id, category bit); the witness section resolves
+# an id to (kind, title, source) strings -- no participants, no roles,
+# and no join key to the fact section (witness ids index the graph
+# projection's evidence array, not fact rows); and topology retains ONE
+# witness per (pair, category), so per-pair role attribution is
+# collapsed at projection time. The split would need the projection to
+# retain role per (pair, category) -- e.g. a categories.json bit, or a
+# parallel role mask, marking collaborations pairs whose generating
+# credit carries the "featured" role among the fact participants.
 ROLES = ["performer", "featured", "producer", "original"]
 TYPE_ORDER = ["Person", "Group", "Orchestra", "Choir", "Character", "Other"]
 SIGNALS_RATIO = 0.10          # signals norm target vs profile norm
@@ -125,7 +145,7 @@ def build_adjacency(root, m):
         (Path(__file__).resolve().parents[1] /
          "ontology/categories.json").read_bytes())
     weight = [0.0] * 32
-    for name, w in WEIGHTS.items():
+    for name, w in GEOMETRY_WEIGHTS.items():
         weight[cats[name]["bit"]] = w
     bitcol = {cats[name]["bit"]: i for i, name in enumerate(CATS)}
     n = m["stats"]["artist"]
@@ -572,7 +592,9 @@ def build(root, dim, nn, trees):
     m["sections"]["neighbors"] = {**nei, "block_size": BLOCK, "count": nn,
                                   "encoding": "topk-pairs-b64"}
     m["embeddings"] = {
-        "dim": dim, "nn": nn, "weights": WEIGHTS,
+        "dim": dim, "nn": nn, "weights": GEOMETRY_WEIGHTS,
+        "weighting": "geometry (resemblance), local to embeddings.py; "
+                     "not the connection graph's provenance weights",
         "source": "topology category-v1",
         "methods": {
             "embedding": "custom spectral: top eigenvectors of "
