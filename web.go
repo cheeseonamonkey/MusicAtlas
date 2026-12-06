@@ -113,7 +113,7 @@ func webAPI(db *sql.DB) http.Handler {
 			fail(w, 400, e)
 			return
 		}
-		steps, ok, e := shortest(a, b, 20, func(id string) ([]Step, error) { return neighborsAllowed(db, id, mask) })
+		steps, reason, e := shortest(a, b, 20, func(id string) ([]Step, error) { return neighborsAllowed(db, id, mask) })
 		if e != nil {
 			fail(w, 500, fmt.Errorf("search unavailable"))
 			return
@@ -122,7 +122,7 @@ func webAPI(db *sql.DB) http.Handler {
 		for _, s := range steps {
 			result = append(result, webStep{webArtist{s.To, label(db, s.To)}, s.Kind, s.Title, s.Source})
 		}
-		jsonReply(w, 200, map[string]any{"found": ok, "start": webArtist{a, label(db, a)}, "steps": result, "degrees": len(result)})
+		jsonReply(w, 200, map[string]any{"found": reason == "", "reason": reason, "limit": 20, "start": webArtist{a, label(db, a)}, "steps": result, "degrees": len(result)})
 	})
 	mux.HandleFunc("GET /api/neighbors", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
