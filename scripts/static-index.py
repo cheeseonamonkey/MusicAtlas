@@ -56,6 +56,7 @@ def build(graph,root,seed,bulk,expected):
     count=g["facts"]
     assert len(offsets)==len(artists)+1 and offsets[-1]==len(adj)
     assert len(artists)==expected["artist"] and count==expected["fact"]
+    assert len(evidence)<=2**26  # witness ids pack as (w<<5)|bit into int32 (H2)
     ids={a["id"]:i for i,a in enumerate(artists)}
     assert len(ids)==len(artists)
     priority=orjson.loads((seed/"priority.json").read_bytes()) if (seed/"priority.json").exists() else {"artists":[]}
