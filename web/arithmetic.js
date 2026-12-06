@@ -2,6 +2,11 @@
 // more metal", "Slayer - Metallica + ABBA", "Katy Perry + 10% funk") into an
 // AST the graph layer can evaluate over the embedding sections.
 //
+// Points and areas: the embedding space has no absolute directions, only
+// points and areas, and all motion is relative. An operand names a target
+// point — an artist is a point (their own vector); a direction such as a
+// genre is an area, used through the centroid of its seed artists.
+//
 //   parse(text, context) -> {ast, clauses}
 //   ast     = {base: {id, name}, ops: [{sign, kind, target, magnitude, combine?}]}
 //             kind is 'artist' (target {id, name}), 'direction' / 'axis'
@@ -9,13 +14,15 @@
 //             AST whose base is {kind, target}); combine is 'add' (default),
 //             'hadamard', 'divide' or 'scale'. PEMDAS groupings that cannot
 //             flatten into base + ops become 'expr' ops.
-//             Artist ops also carry a relation: 'toward' / 'away' for the
-//             natural-language like-clauses ("more like B", "less like B",
-//             "similar to B"), 'add' / 'subtract' for plain symbolic + / -.
-//             Toward moves the running vector toward the artist —
-//             v + m*(B - v), so m = 1 arrives at B — and away moves it the
-//             same step in the opposite direction; add / subtract are the
-//             raw vector sum and difference (the composer's form).
+//             Ops also carry a relation. 'toward' / 'away' is relative
+//             movement toward or away from the target point — toward is
+//             v + m*(T - v), so m = 1 arrives at T — and away takes the
+//             same step in the opposite direction. Artist like-clauses
+//             ("more like B", "less like B", "similar to B") and direction
+//             clauses ("more metal", "less metal") compile to toward /
+//             away; plain symbolic + / - on an artist is 'add' /
+//             'subtract', the raw vector sum and difference (the
+//             composer's form).
 //   clauses = [{span: [start, end], ok, confidence, message?}] — one entry
 //             per operand segment, in source order. Failed clauses drive the
 //             red underlines in the UI; nothing fails silently.
@@ -269,9 +276,11 @@ async function parseNLClause(cx,text,span){
   }
  }
  // The like-clauses (flagged in the last column) are movement toward or
- // away from the artist, not vector addition: they compile to a
+ // away from the artist's point, not vector addition: they compile to a
  // 'toward' / 'away' relation (see the header). Plain clauses that
- // resolve to an artist are 'add' / 'subtract' by sign.
+ // resolve to an artist are 'add' / 'subtract' by sign; clauses that
+ // resolve to a direction (an area) or an axis are 'toward' / 'away'
+ // by sign.
  const patterns=[
   [/^more similar to (.+)$/,1,.6,'artist',true],[/^less similar to (.+)$/,-1,.6,'artist',true],
   [/^similar to (.+)$/,1,.6,'artist',true],
@@ -286,6 +295,7 @@ async function parseNLClause(cx,text,span){
   if(!found){cx.invalid++;return null}
   const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
   if(found.kind==='artist')op.relation=like?(sign>0?'toward':'away'):(sign>0?'add':'subtract');
+  else op.relation=sign>0?'toward':'away';
   return op;
  }
  cx.invalid++;
@@ -422,7 +432,9 @@ function appendTerm(cx,ast,node,sign){
   const op={sign,kind:node.kind,target:node.target,magnitude:node.mag??(node.kind==='artist'?1:DEFAULT_MAGNITUDE)};
   // Symbolic + / - on an artist is the composer's form: raw addition /
   // subtraction, never movement toward or away (that is the like-clauses).
+  // On a direction it is movement toward / away from the area's centroid.
   if(node.kind==='artist')op.relation=sign>0?'add':'subtract';
+  else op.relation=sign>0?'toward':'away';
   ast.ops.push(op);return;
  }
  if(node.form==='bin'&&(node.op==='+'||node.op==='-')){
