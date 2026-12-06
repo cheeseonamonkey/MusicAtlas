@@ -266,10 +266,10 @@ function createGraph(store){
   if(!Number.isInteger(limit)||limit<1||limit>10)throw Error('Path limit must be 1–10');
   const [start,end]=await Promise.all([resolve(from,progress),resolve(to,progress)]);
   const root=await artist(start);
-  const result=async(paths)=>{
+  const result=async(paths,notFound)=>{
    const routes=[];
    for(const pairs of paths){const steps=await describePath(root,await hydrate(pairs),progress);routes.push({found:true,start:root,steps,degrees:steps.length})}
-   return {...(routes[0]||{found:false,start:root,steps:[],degrees:0}),alternatives:routes.slice(1)};
+   return {...(routes[0]||{found:false,start:root,steps:[],degrees:0,...notFound}),alternatives:routes.slice(1)};
   };
   if(start===end)return result([[]]);
   const rank=limit>1&&manifest.ranking?await rankingData():null;
@@ -335,7 +335,12 @@ function createGraph(store){
    }
    a.nodes=next;a.depth++;
   }
-  return result([]);
+  // Say why the search stopped (B2): a frontier that ran dry means its whole
+  // component was explored under the current filter, so no path exists;
+  // otherwise the depth cap stopped the search with frontier left over and
+  // a longer path may exist.
+  const reason=left.nodes.length&&right.nodes.length?'limit':'disconnected';
+  return result([],{reason,limit:20});
  }
  async function evidence(name,other,offset=0,progress){
   if(!Number.isInteger(offset)||offset<0)throw Error('Invalid evidence offset');
