@@ -376,6 +376,132 @@ function createGraph(store){
   const page=records.slice(offset,offset+40),others=await artists(page.map(r=>r[0]));
   return {root,total:records.length,available:true,next:offset+page.length<records.length?offset+page.length:null,records:page.map((r,i)=>({other:others[i],direction:r[1],id:r[2],kind:r[3],begin:r[4],end:r[5],ended:r[6],attributes:r[7],source:r[8]}))};
  }
- return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,stats:()=>manifest.stats};
+ // --- Artist arithmetic over the optional embedding sections ---
+ // The sections (per snapshot, from scripts/embeddings.py) hold int8 rows
+ // in the usual pack format. When they are absent this returns
+ // {available:false} and the tab shows its not-published state; the parser
+ // and UI work regardless.
+ const b64bytes=s=>typeof atob==='function'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):new Uint8Array(Buffer.from(s,'base64'));
+ const vnorm=v=>{let s=0;for(let k=0;k<v.length;k++)s+=v[k]*v[k];return Math.sqrt(s)};
+ const renorm=(v,to)=>{const n=vnorm(v);if(n)for(let k=0;k<v.length;k++)v[k]*=to/n};
+ async function embeddingRow(section,id){
+  const size=manifest.sections[section].block_size,block=(await blocks(section,[Math.floor(id/size)]))[0];
+  const pos=id%size,dim=block.dim,ints=new Int8Array(b64bytes(block.data).buffer),row=new Float32Array(dim),scale=block.scales[pos]||0;
+  for(let k=0;k<dim;k++)row[k]=ints[pos*dim+k]*scale;
+  return row;
+ }
+ async function arithmetic(ast,directions={},progress=()=>{}){
+  if(!manifest.sections.profile_embedding)return {available:false,reason:'not-published'};
+  if(!ast||!ast.base)throw Error('Invalid expression');
+  const info=manifest.embeddings||{},sigScale=info.signals?.nn_scale,sigFields=info.signals?.fields||[];
+  const useSignals=!!(manifest.sections.signals&&typeof sigScale==='number');
+  const dim=manifest.sections.profile_embedding.dim||128,sigDim=useSignals?(manifest.sections.signals.dim||sigFields.length):0,width=dim+sigDim;
+  // The joint vector the neighbours were extracted from: profile rows plus
+  // the signals block scaled to its published share of the norm.
+  const joint=async id=>{
+   const v=new Float32Array(width);v.set(await embeddingRow('profile_embedding',id));
+   if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)v[dim+k]=s[k]*sigScale}
+   return v;
+  };
+  const warnings=[],resolved=new Map();
+  const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
+  let mean=null;
+  const backgroundMean=async()=>{
+   if(mean)return mean;
+   // A deterministic stride sample stands in for the global mean: sixteen
+   // rows spread across the whole artist range.
+   const n=manifest.stats.artist,step=Math.max(1,Math.floor(n/16));mean=new Float32Array(width);let used=0;
+   for(let id=0;id<n;id+=step){const v=await joint(id);for(let k=0;k<width;k++)mean[k]+=v[k];used++}
+   for(let k=0;k<width;k++)mean[k]/=used;
+   return mean;
+  };
+  const seedCentroid=async name=>{
+   const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
+   const c=new Float32Array(width);let used=0;
+   for(const seed of seeds){try{const v=await joint(await resolveRef({name:seed}));for(let k=0;k<width;k++)c[k]+=v[k];used++}catch{}}
+   if(!used)return null;
+   for(let k=0;k<width;k++)c[k]/=used;
+   return c;
+  };
+  const dirCache=new Map();
+  const directionVector=async name=>{
+   if(dirCache.has(name))return dirCache.get(name);
+   // A direction is its seed centroid minus the global mean, unit length;
+   // a dosage then displaces by that fraction of the base vector's norm.
+   const c=await seedCentroid(name);let out=null;
+   if(c){const m=await backgroundMean();for(let k=0;k<width;k++)c[k]-=m[k];const len=vnorm(c);if(len){for(let k=0;k<width;k++)c[k]/=len;out=c}}
+   dirCache.set(name,out);return out;
+  };
+  const axisVector=name=>{
+   if(name!=='popularity'||!useSignals)return null;
+   const i=sigFields.indexOf('popularity');if(i<0)return null;
+   const v=new Float32Array(width);v[dim+i]=1;return v;
+  };
+  async function applyOps(v,ops){
+   const scale=vnorm(v);
+   for(const op of ops){
+    if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]*=f;continue}
+    if(op.kind==='direction'||op.kind==='axis'){
+     const d=op.kind==='axis'?axisVector(op.target):await directionVector(op.target);
+     if(!d){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+     if(op.combine&&op.combine!=='add'){warnings.push('Directions combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));continue}
+     const f=(op.magnitude??1)*scale;
+     for(let k=0;k<width;k++)v[k]+=op.sign*f*d[k];
+     continue;
+    }
+    const p=op.kind==='expr'?await evalAST(op.target):await joint(await resolveRef(op.target));
+    if(op.combine==='hadamard'){for(let k=0;k<width;k++)v[k]*=p[k];renorm(v,scale)}
+    else if(op.combine==='divide'){for(let k=0;k<width;k++){const d=Math.abs(p[k])>1e-6?p[k]:(p[k]<0?-1e-6:1e-6);v[k]/=d}renorm(v,scale)}
+    else{const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]+=op.sign*f*p[k]}
+   }
+   return v;
+  }
+  async function evalAST(node){
+   let v;
+   if(node.base.kind==='artist')v=(await joint(await resolveRef(node.base.target))).slice();
+   else{
+    v=await seedCentroid(node.base.target);
+    if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
+    v=v.slice();
+   }
+   return applyOps(v,node.ops||[]);
+  }
+  const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
+  if(!vnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
+  const v=await applyOps(baseVec.slice(),ast.ops||[]);
+  // Neighbour search: exact cosine over the union of the operands'
+  // precomputed neighbourhoods. Blends are dominated by their denser side;
+  // that is the geometry, not a bug. (The full matrix stays an optional
+  // load, per the design.)
+  const sources=new Set([baseID]),seedIDs=new Set(),pool=new Set([baseID]);
+  for(const op of ast.ops||[]){
+   if(op.kind==='artist'){try{sources.add(await resolveRef(op.target))}catch{}}
+   if(op.kind==='direction')for(const seed of directions[op.target]?.seeds||[]){try{const id=await resolveRef({name:seed});seedIDs.add(id);pool.add(id)}catch{}}
+  }
+  if(manifest.sections.neighbors){
+   const size=manifest.sections.neighbors.block_size;
+   for(const src of sources){
+    pool.add(src);
+    const block=(await blocks('neighbors',[Math.floor(src/size)]))[0],pos=src%size;
+    let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+    const count=block.counts[pos]||0,bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4);
+    for(let j=0;j<count;j++)pool.add(ints[off+j]);
+   }
+  }
+  const exclude=new Set([...sources,...seedIDs]),cand=[...pool].filter(id=>!exclude.has(id)),rn=vnorm(v);
+  if(!rn)return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']};
+  const unit=new Float32Array(width);for(let k=0;k<width;k++)unit[k]=v[k]/rn;
+  const scored=[];
+  for(let i=0;i<cand.length;i++){
+   if(i%64===0)progress({message:'Scoring neighbours',visited:i});
+   const cv=await joint(cand[i]),cn=vnorm(cv);if(!cn)continue;
+   let dot=0;for(let k=0;k<width;k++)dot+=unit[k]*cv[k];
+   scored.push([cand[i],dot/cn]);
+  }
+  scored.sort((a,b)=>b[1]-a[1]);
+  const top=scored.slice(0,20),people=await artists(top.map(([id])=>id));
+  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings};
+ }
+ return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,stats:()=>manifest.stats};
 }
 if(typeof module!=='undefined')module.exports={createGraph};
