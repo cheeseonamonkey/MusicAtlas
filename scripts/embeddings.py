@@ -512,6 +512,7 @@ def check(root, m, X, dim, nn, sig_dim):
             pos += c
         rows += len(counts)
     assert rows == n, (rows, n)
+    assert sampled or n <= 20_000, "self-check sampled no neighbours"
     # written top-1 cosines must match the joint vectors they came from
     for a, b, s in sampled:
         cos = float(Xn[a] @ Xn[b])
