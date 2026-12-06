@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="cytoscape.min.js" defer></script>
 <script src="relationships.js" defer></script>
+<script src="arithmetic.js" defer></script>
 <script src="viewer.js" defer></script>
 <script src="app.js" defer></script>
 </head>
@@ -16,6 +17,7 @@
 <nav aria-label="Tools">
 <button type="button" data-mode="path" aria-pressed="true">Find connections</button>
 <button type="button" data-mode="explore" aria-pressed="false">Explore map</button>
+<button type="button" data-mode="arithmetic" aria-pressed="false">Arithmetic</button>
 <button type="button" id="reset">Reset</button>
 </nav>
 <form id="search">
@@ -59,6 +61,16 @@
 </details>
 <div class="actions"><button id="submit" type="submit">Find connections</button></div>
 </form>
+<section id="arithmetic" hidden>
+<div class="field"><label for="arith-input">Artist arithmetic</label>
+<div class="arith-wrap"><div id="arith-mirror" aria-hidden="true"></div><input id="arith-input" placeholder="Taylor Swift but a bit more metal" autocomplete="off"><div id="arith-suggest" class="options"></div></div>
+</div>
+<div id="arith-chips"></div>
+<div class="actions"><button id="arith-run" type="button">Compute</button></div>
+<div id="arith-examples"><span>Try one:</span> <button id="arith-regen" type="button" title="Deal new examples">♻️</button><div id="arith-cards"></div></div>
+<section id="arith-result" aria-live="polite"></section>
+<div id="arith-map"><p>The 2D projection of the embedding space will live here: artists as points, and an expression's result as a located point with its neighbourhood. Specced, not built yet.</p></div>
+</section>
 <section id="result" aria-live="polite"></section>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="map-tools" hidden>
