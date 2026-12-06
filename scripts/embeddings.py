@@ -119,8 +119,9 @@ def build_adjacency(root, m):
     Also returns per-artist category counts (n x len(CATS), raw directed
     edge counts per category, self-pairs excluded) for the signals.
     """
-    cats = orjson.loads((Path(__file__).resolve().parents[1] /
-                         "ontology/categories.json").read_bytes())
+    cats = m.get("categories") or orjson.loads(
+        (Path(__file__).resolve().parents[1] /
+         "ontology/categories.json").read_bytes())
     weight = [0.0] * 32
     for name, w in WEIGHTS.items():
         weight[cats[name]["bit"]] = w
