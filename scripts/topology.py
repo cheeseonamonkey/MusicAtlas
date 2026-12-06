@@ -35,6 +35,7 @@ def build(graph,root):
                     if rid not in extra:
                         extra[rid]=len(evidence)+len(extra)
                         additions[extra[rid]]=[kind,kind,source]
+    assert len(evidence)+len(extra)<=2**26  # witness ids pack as (w<<5)|bit into int32 (H2)
     # Read the timeline again in lockstep with the topology blocks; no full extra adjacency map.
     timeline=(row for block in index.read_blocks(root,m,"timeline") for row in block) if "timeline" in m["sections"] else iter(())
     for name in ("topology","witness"):
