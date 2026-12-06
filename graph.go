@@ -185,7 +185,10 @@ func neighborsAllowed(db *sql.DB, id string, mask int) ([]Step, error) {
 
 // Search both ends by complete BFS layers, expanding the smaller frontier.
 // Edges are symmetric for traversal, while the source fact retains roles.
-func find(db *sql.DB, start, end string, limit int, strict bool) ([]Step, bool, error) {
+// The reason is "" when a path was found, "limit" when the depth budget ran
+// out with both frontiers still live, and "disconnected" when a frontier
+// emptied first (B2).
+func find(db *sql.DB, start, end string, limit int, strict bool) ([]Step, string, error) {
 	return shortest(start, end, limit, func(id string) ([]Step, error) { return neighbors(db, id, strict) })
 }
 
@@ -200,9 +203,9 @@ type frontier struct {
 }
 
 func newFrontier(id string) *frontier { return &frontier{[]string{id}, map[string]visit{id: {}}, 0} }
-func shortest(start, end string, limit int, adj func(string) ([]Step, error)) ([]Step, bool, error) {
+func shortest(start, end string, limit int, adj func(string) ([]Step, error)) ([]Step, string, error) {
 	if start == end {
-		return nil, true, nil
+		return nil, "", nil
 	}
 	left, right := newFrontier(start), newFrontier(end)
 	for len(left.nodes) > 0 && len(right.nodes) > 0 && left.depth+right.depth < limit {
@@ -216,7 +219,7 @@ func shortest(start, end string, limit int, adj func(string) ([]Step, error)) ([
 		for _, id := range a.nodes {
 			edges, e := adj(id)
 			if e != nil {
-				return nil, false, e
+				return nil, "", e
 			}
 			for _, s := range edges {
 				if _, ok := a.seen[s.To]; ok {
@@ -249,10 +252,14 @@ func shortest(start, end string, limit int, adj func(string) ([]Step, error)) ([
 				path = append(path, s)
 				at = s.To
 			}
-			return path, true, nil
+			return path, "", nil
 		}
 	}
-	return nil, false, nil
+	reason := "limit"
+	if len(left.nodes) == 0 || len(right.nodes) == 0 {
+		reason = "disconnected"
+	}
+	return nil, reason, nil
 }
 
 func label(db *sql.DB, id string) string {
