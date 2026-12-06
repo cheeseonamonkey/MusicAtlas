@@ -70,7 +70,11 @@ function createGraph(store){
   return found[0].id;
  }
  const categorical=manifest.edge_encoding==='category-v1';
- const allowed=(w,filter)=>categorical?!!(w&(typeof filter==='number'?filter:filter?23:31)):(typeof filter==="number"?!!(filter&8):!filter)||!!(w&1);
+ // Legacy weights carry one category bit (w&1: non-cover). A numeric mask can
+ // only be honoured at that granularity: non-cover edges test the mask's
+ // non-cover bits (23), cover edges its cover bit (8). The old branch tested
+ // the filter alone and let every edge through (H1).
+ const allowed=(w,filter)=>categorical?!!(w&(typeof filter==='number'?filter:filter?23:31)):typeof filter==="number"?!!(filter&((w&1)?23:8)):!filter||!!(w&1);
  const witness=w=>w>>>(categorical?5:1);
  async function hydrate(pairs){
   const [people,witnesses]=await Promise.all([artists(pairs.map(p=>p[0])),rows('witness',pairs.map(p=>witness(p[1])))]);
