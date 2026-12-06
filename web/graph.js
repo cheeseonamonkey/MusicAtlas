@@ -377,13 +377,28 @@ function createGraph(store){
   return {root,total:records.length,available:true,next:offset+page.length<records.length?offset+page.length:null,records:page.map((r,i)=>({other:others[i],direction:r[1],id:r[2],kind:r[3],begin:r[4],end:r[5],ended:r[6],attributes:r[7],source:r[8]}))};
  }
  // --- Artist arithmetic over the optional embedding sections ---
+ // Points and areas: this space has no absolute directions, only points
+ // and areas, and all motion is relative. An artist operand is a point
+ // (the artist's own vector); a direction operand — a genre or concept —
+ // is an area, used through the centroid of its seed artists. Ops apply
+ // in clause order against the running vector: a 'toward' / 'away' op
+ // moves it by a fraction of its differential to the target point (the
+ // artist's vector, or the area's centroid), so toward with magnitude 1
+ // lands exactly on the target; 'add' / 'subtract' on an artist are the
+ // raw vector sum and difference.
  // The sections (per snapshot, from scripts/embeddings.py) hold int8 rows
  // in the usual pack format. When they are absent this returns
  // {available:false} and the tab shows its not-published state; the parser
- // and UI work regardless. Ops apply in clause order against the running
- // vector: an artist op with relation 'toward' / 'away' moves the vector
- // by a fraction of its differential to the artist's own vector, while
- // 'add' / 'subtract' are the raw vector sum and difference.
+ // and UI work regardless.
+ // The popularity axis is the one exception to the doctrine: it stays a
+ // push along the signals block's popularity coordinate, not movement
+ // toward an area centroid. The signals section stores a popularity
+ // value per artist but no index of the top artists, so the popular
+ // area's centroid could only be found by scanning every signals row
+ // through the block API; and snapshots built from a plain index root
+ // carry no popularity field at all (the rank index is generated at
+ // install time, not shipped in the root), where the axis is
+ // unavailable either way.
  const b64bytes=s=>typeof atob==='function'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):new Uint8Array(Buffer.from(s,'base64'));
  const vnorm=v=>{let s=0;for(let k=0;k<v.length;k++)s+=v[k]*v[k];return Math.sqrt(s)};
  const renorm=(v,to)=>{const n=vnorm(v);if(n)for(let k=0;k<v.length;k++)v[k]*=to/n};
@@ -408,16 +423,6 @@ function createGraph(store){
   };
   const warnings=[],resolved=new Map();
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
-  let mean=null;
-  const backgroundMean=async()=>{
-   if(mean)return mean;
-   // A deterministic stride sample stands in for the global mean: sixteen
-   // rows spread across the whole artist range.
-   const n=manifest.stats.artist,step=Math.max(1,Math.floor(n/16));mean=new Float32Array(width);let used=0;
-   for(let id=0;id<n;id+=step){const v=await joint(id);for(let k=0;k<width;k++)mean[k]+=v[k];used++}
-   for(let k=0;k<width;k++)mean[k]/=used;
-   return mean;
-  };
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
    const c=new Float32Array(width);let used=0;
@@ -426,14 +431,12 @@ function createGraph(store){
    for(let k=0;k<width;k++)c[k]/=used;
    return c;
   };
+  // An area is used through its centroid point: the mean of its seed
+  // artists' vectors, cached per expression.
   const dirCache=new Map();
-  const directionVector=async name=>{
-   if(dirCache.has(name))return dirCache.get(name);
-   // A direction is its seed centroid minus the global mean, unit length;
-   // a dosage then displaces by that fraction of the base vector's norm.
-   const c=await seedCentroid(name);let out=null;
-   if(c){const m=await backgroundMean();for(let k=0;k<width;k++)c[k]-=m[k];const len=vnorm(c);if(len){for(let k=0;k<width;k++)c[k]/=len;out=c}}
-   dirCache.set(name,out);return out;
+  const areaCentroid=async name=>{
+   if(!dirCache.has(name))dirCache.set(name,await seedCentroid(name));
+   return dirCache.get(name);
   };
   const axisVector=name=>{
    if(name!=='popularity'||!useSignals)return null;
@@ -445,11 +448,23 @@ function createGraph(store){
    for(const op of ops){
     if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]*=f;continue}
     if(op.kind==='direction'||op.kind==='axis'){
-     const d=op.kind==='axis'?axisVector(op.target):await directionVector(op.target);
-     if(!d){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
      if(op.combine&&op.combine!=='add'){warnings.push('Directions combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));continue}
-     const f=(op.magnitude??1)*scale;
-     for(let k=0;k<width;k++)v[k]+=op.sign*f*d[k];
+     if(op.kind==='axis'){
+      // The documented exception (see the section header): a push along
+      // the popularity coordinate, not movement toward an area.
+      const d=axisVector(op.target);
+      if(!d){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+      const f=(op.magnitude??1)*scale;
+      for(let k=0;k<width;k++)v[k]+=op.sign*f*d[k];
+      continue;
+     }
+     const c=await areaCentroid(op.target);
+     if(!c){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+     // Movement toward / away from the area's centroid: the step is the
+     // differential against the running vector, so toward with
+     // magnitude 1 lands exactly on the centroid.
+     const f=(op.magnitude??1)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
+     for(let k=0;k<width;k++)v[k]+=f*(c[k]-v[k]);
      continue;
     }
     const p=op.kind==='expr'?await evalAST(op.target):await joint(await resolveRef(op.target));
@@ -470,7 +485,7 @@ function createGraph(store){
    let v;
    if(node.base.kind==='artist')v=(await joint(await resolveRef(node.base.target))).slice();
    else{
-    v=await seedCentroid(node.base.target);
+    v=await areaCentroid(node.base.target);
     if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
     v=v.slice();
    }
