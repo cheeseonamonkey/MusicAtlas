@@ -116,8 +116,10 @@ def log(*a):
 def build_adjacency(root, m):
     """Stream the topology section into a weighted symmetrised CSR.
 
-    Also returns per-artist category counts (n x len(CATS), raw directed
-    edge counts per category, self-pairs excluded) for the signals.
+    Also returns per-artist category counts (n x len(CATS)): pair-category
+    incidences per category (the topology section stores one entry per
+    (pair, category), witnesses already collapsed), self-pairs excluded,
+    for the signals.
     """
     cats = m.get("categories") or orjson.loads(
         (Path(__file__).resolve().parents[1] /
