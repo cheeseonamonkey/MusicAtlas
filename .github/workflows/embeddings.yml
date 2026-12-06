@@ -55,7 +55,7 @@ jobs:
           tar -xf .cache/download/web-atlas-index.tar -C .cache/index
       - name: Build embeddings and neighbours
         if: steps.emb-cache.outputs.cache-hit != 'true'
-        run: uv run --no-project --with numpy==2.2.6 --with scipy==1.15.3 --with orjson==3.11.4 --with annoy==1.17.3 python scripts/embeddings.py .cache/index --trees "${{ inputs.trees || '8' }}"
+        run: uv run --no-project --python 3.12 --with numpy==2.2.6 --with scipy==1.15.3 --with orjson==3.11.4 --with annoy==1.17.3 python scripts/embeddings.py .cache/index --trees "${{ inputs.trees || '8' }}"
       - name: Collect outputs
         if: steps.emb-cache.outputs.cache-hit != 'true'
         run: |
