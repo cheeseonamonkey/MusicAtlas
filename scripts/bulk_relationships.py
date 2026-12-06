@@ -49,10 +49,10 @@ def decode(value):
 def key(s):
     return " ".join(unicodedata.normalize("NFKC", s).casefold().split())
 
+JUNK = {key(name) for name in POLICY["junk_names"]}
+
 def actor(gid, name, role):
-    if not gid or not UUID.fullmatch(gid) or gid in EXCLUDED or not name or key(name) in {
-        "[unknown]", "[anonymous]", "[no artist]", "various artists", "[various artists]"
-    }: return None
+    if not gid or not UUID.fullmatch(gid) or gid in EXCLUDED or not name or key(name) in JUNK: return None
     return {"id":gid,"name":name,"role":role}
 
 def normalize_fact(f):
