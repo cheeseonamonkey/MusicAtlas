@@ -98,6 +98,7 @@ async function graphClient(manifestURL){
    case '/api/path':return graph.path(params.from,params.to,relationshipMask(params),progress,params.limit??1);
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
+   case '/api/arithmetic':return graph.arithmetic(params.ast,params.directions,progress);
    case '/api/map-links':return graph.mapLinks(params.artists,relationshipMask(params),progress,params);
    case '/api/evidence':return graph.evidence(params.artist,params.other,params.offset,progress);
    default:throw Error('Unknown graph operation');
