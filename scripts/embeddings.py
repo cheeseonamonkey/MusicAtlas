@@ -599,9 +599,9 @@ def build(root, dim, nn, trees):
         "eigenvalues_top": [round(float(x), 6) for x in evals[:8]],
         "profile_eigenvalues_top": [round(float(x), 3) for x in pevals[:8]],
         "artists_without_neighbours": empty}
-    (root / "manifest.json").write_bytes(orjson.dumps(m))
     log("sections written; artists without neighbours:", empty)
     check(root, m, X, dim, nn, int(S.shape[1]))
+    (root / "manifest.json").write_bytes(orjson.dumps(m))
     print("embeddings complete", m["stats"]["artist"], "artists", flush=True)
 
 
