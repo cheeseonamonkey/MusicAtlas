@@ -380,7 +380,10 @@ function createGraph(store){
  // The sections (per snapshot, from scripts/embeddings.py) hold int8 rows
  // in the usual pack format. When they are absent this returns
  // {available:false} and the tab shows its not-published state; the parser
- // and UI work regardless.
+ // and UI work regardless. Ops apply in clause order against the running
+ // vector: an artist op with relation 'toward' / 'away' moves the vector
+ // by a fraction of its differential to the artist's own vector, while
+ // 'add' / 'subtract' are the raw vector sum and difference.
  const b64bytes=s=>typeof atob==='function'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):new Uint8Array(Buffer.from(s,'base64'));
  const vnorm=v=>{let s=0;for(let k=0;k<v.length;k++)s+=v[k]*v[k];return Math.sqrt(s)};
  const renorm=(v,to)=>{const n=vnorm(v);if(n)for(let k=0;k<v.length;k++)v[k]*=to/n};
@@ -452,6 +455,13 @@ function createGraph(store){
     const p=op.kind==='expr'?await evalAST(op.target):await joint(await resolveRef(op.target));
     if(op.combine==='hadamard'){for(let k=0;k<width;k++)v[k]*=p[k];renorm(v,scale)}
     else if(op.combine==='divide'){for(let k=0;k<width;k++){const d=Math.abs(p[k])>1e-6?p[k]:(p[k]<0?-1e-6:1e-6);v[k]/=d}renorm(v,scale)}
+    else if(op.kind==='artist'&&(op.relation==='toward'||op.relation==='away')){
+     // Movement toward / away from the artist, not addition: the step is
+     // the differential against the running vector, so toward with
+     // magnitude 1 lands exactly on the artist's vector.
+     const f=(op.magnitude??1)*(op.relation==='toward'?1:-1);
+     for(let k=0;k<width;k++)v[k]+=f*(p[k]-v[k]);
+    }
     else{const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]+=op.sign*f*p[k]}
    }
    return v;
