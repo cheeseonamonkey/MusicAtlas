@@ -1,0 +1,73 @@
+name: Embeddings
+# Embeddings are a PER-SNAPSHOT artifact: this workflow runs against one
+# corpus release (one snapshot) and produces that snapshot's embedding +
+# neighbour sections. It is deliberately NOT wired into pages.yml or any
+# deploy -- site deploys never recompute embeddings. Re-runs against an
+# unchanged snapshot restore the previous outputs from the actions/cache
+# entry keyed by the release tag (see the "Restore cached outputs" step)
+# instead of recomputing; the spectral + profile builds and the Annoy
+# neighbour extraction only run on a cache miss.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Corpus release tag holding web-atlas-index.tar
+        required: true
+        default: corpus-mb-20261125-002239
+      trees:
+        description: Annoy trees (8 ≈ 9-13 GB index; 24 does not fit a standard runner)
+        required: false
+        default: '8'
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  embeddings:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'corpus-mb-')
+    runs-on: ubuntu-latest
+    # Spectral + profile eigendecompositions ~15-30 min total; Annoy
+    # neighbour extraction is minutes (the old exact-NN stage took
+    # hours). 180 leaves generous headroom for a cold cache.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ inputs.release }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore cached outputs for this snapshot
+        id: emb-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/embeddings-out
+          key: embeddings-${{ steps.tag.outputs.tag }}-${{ hashFiles('scripts/embeddings.py', '.github/workflows/embeddings.yml') }}
+      - name: Fetch and verify static index
+        if: steps.emb-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache/download .cache/index
+          python3 scripts/pages-release.py "${{ steps.tag.outputs.tag }}" .cache/download
+          tar -xf .cache/download/web-atlas-index.tar -C .cache/index
+      - name: Build embeddings and neighbours
+        if: steps.emb-cache.outputs.cache-hit != 'true'
+        run: uv run --no-project --python 3.12 --with numpy==2.2.6 --with scipy==1.15.3 --with orjson==3.11.4 --with annoy==1.17.3 python scripts/embeddings.py .cache/index --trees "${{ inputs.trees || '8' }}"
+      - name: Collect outputs
+        if: steps.emb-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache/embeddings-out
+          cp .cache/index/manifest.json .cache/embeddings-out/
+          cp .cache/index/embedding-*.bin .cache/index/embedding.index.json.gz .cache/embeddings-out/
+          cp .cache/index/profile_embedding-*.bin .cache/index/profile_embedding.index.json.gz .cache/embeddings-out/
+          cp .cache/index/signals-*.bin .cache/index/signals.index.json.gz .cache/embeddings-out/
+          cp .cache/index/neighbors-*.bin .cache/index/neighbors.index.json.gz .cache/embeddings-out/
+          ls -lh .cache/embeddings-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: embeddings-${{ steps.tag.outputs.tag }}
+          path: .cache/embeddings-out
+          if-no-files-found: error
