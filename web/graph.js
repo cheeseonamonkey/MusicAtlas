@@ -70,7 +70,11 @@ function createGraph(store){
   return found[0].id;
  }
  const categorical=manifest.edge_encoding==='category-v1';
- const allowed=(w,filter)=>categorical?!!(w&(typeof filter==='number'?filter:filter?23:31)):(typeof filter==="number"?!!(filter&8):!filter)||!!(w&1);
+ // Legacy weights carry one category bit (w&1: non-cover). A numeric mask can
+ // only be honoured at that granularity: non-cover edges test the mask's
+ // non-cover bits (23), cover edges its cover bit (8). The old branch tested
+ // the filter alone and let every edge through (H1).
+ const allowed=(w,filter)=>categorical?!!(w&(typeof filter==='number'?filter:filter?23:31)):typeof filter==="number"?!!(filter&((w&1)?23:8)):!filter||!!(w&1);
  const witness=w=>w>>>(categorical?5:1);
  async function hydrate(pairs){
   const [people,witnesses]=await Promise.all([artists(pairs.map(p=>p[0])),rows('witness',pairs.map(p=>witness(p[1])))]);
@@ -262,10 +266,10 @@ function createGraph(store){
   if(!Number.isInteger(limit)||limit<1||limit>10)throw Error('Path limit must be 1–10');
   const [start,end]=await Promise.all([resolve(from,progress),resolve(to,progress)]);
   const root=await artist(start);
-  const result=async(paths)=>{
+  const result=async(paths,notFound)=>{
    const routes=[];
    for(const pairs of paths){const steps=await describePath(root,await hydrate(pairs),progress);routes.push({found:true,start:root,steps,degrees:steps.length})}
-   return {...(routes[0]||{found:false,start:root,steps:[],degrees:0}),alternatives:routes.slice(1)};
+   return {...(routes[0]||{found:false,start:root,steps:[],degrees:0,...notFound}),alternatives:routes.slice(1)};
   };
   if(start===end)return result([[]]);
   const rank=limit>1&&manifest.ranking?await rankingData():null;
@@ -276,7 +280,9 @@ function createGraph(store){
    for(const i of a.nodes){const k=Math.floor(i/size);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}
    const keys=[...groups.keys()].sort((x,y)=>x-y),next=[],meet=new Set();
    let distance=Infinity;
-   scan:for(let pos=0;pos<keys.length;pos+=24){
+   // Scan the whole layer even when limit===1: meetings sit at varying depths
+   // in the other frontier, so the first one found need not be the shortest.
+   for(let pos=0;pos<keys.length;pos+=24){
     progress({message:'Searching connections',visited:left.prev.size+right.prev.size,blocks:pos,total:keys.length});
     const batch=keys.slice(pos,pos+24),data=await blocks('topology',batch);
     for(let j=0;j<batch.length;j++)for(const i of groups.get(batch[j])){
@@ -286,7 +292,7 @@ function createGraph(store){
       if(!old){a.prev.set(dest,{parents:[[i,w]],depth});next.push(dest)}
       else if(limit>1)old.parents.push([i,w]);
       const other=b.prev.get(dest);
-      if(other){const d=depth+other.depth;if(d<distance){distance=d;meet.clear()}if(d===distance)meet.add(dest);if(limit===1)break scan}
+      if(other){const d=depth+other.depth;if(d<distance){distance=d;meet.clear()}if(d===distance)meet.add(dest)}
      }
     }
    }
@@ -329,7 +335,12 @@ function createGraph(store){
    }
    a.nodes=next;a.depth++;
   }
-  return result([]);
+  // Say why the search stopped (B2): a frontier that ran dry means its whole
+  // component was explored under the current filter, so no path exists;
+  // otherwise the depth cap stopped the search with frontier left over and
+  // a longer path may exist.
+  const reason=left.nodes.length&&right.nodes.length?'limit':'disconnected';
+  return result([],{reason,limit:20});
  }
  async function evidence(name,other,offset=0,progress){
   if(!Number.isInteger(offset)||offset<0)throw Error('Invalid evidence offset');

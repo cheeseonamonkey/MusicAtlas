@@ -30,19 +30,20 @@ func TestOriginalChain(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, tt := range []struct {
-		max        int
-		strict, ok bool
-	}{{7, false, true}, {2, false, false}, {7, true, false}} {
-		p, ok, e := find(db, a, b, tt.max, tt.strict)
-		if e != nil || ok != tt.ok {
+		max    int
+		strict bool
+		reason string
+	}{{7, false, ""}, {2, false, "limit"}, {7, true, "disconnected"}} {
+		p, reason, e := find(db, a, b, tt.max, tt.strict)
+		if e != nil || reason != tt.reason {
 			t.Fatalf("%+v: %v %v", tt, p, e)
 		}
-		if ok && (len(p) != 3 || p[2].Kind != "tribute") {
+		if reason == "" && (len(p) != 3 || p[2].Kind != "tribute") {
 			t.Fatal(p)
 		}
 	}
-	p, ok, e := find(db, b, a, 7, false)
-	if e != nil || !ok || len(p) != 3 {
+	p, reason, e := find(db, b, a, 7, false)
+	if e != nil || reason != "" || len(p) != 3 {
 		t.Fatalf("reverse: %v %v", p, e)
 	}
 	if _, e = ingest(db, strings.NewReader("bad")); e == nil {

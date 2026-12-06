@@ -151,7 +151,13 @@ function renderRoute(index){
 async function findPath(from,to,opt){
  const p=await api('/api/path',{from,to,...policy(),limit:staticMode?6:1},opt);
  if(opt.signal.aborted)return;clearMap();permalink();
- if(!p.found){heading('No connection found','No path within the search limit.');finish(opt);return}
+ if(!p.found){
+  // Distinguish the three causes the old single message conflated (B2).
+  if(p.reason==='limit')heading('No connection found','No path within the '+(p.limit??20)+' link search limit. A longer connection may exist.');
+  else if(Object.values(policy()).some(v=>!v))heading('No connection found','No path between these artists with the current category filters.');
+  else heading('No connection found','No path exists between these artists in this corpus.');
+  finish(opt);return
+ }
  routeSet=[p,...(p.alternatives||[])];renderRoute(0);finish(opt)
 }
 function selectNode(id){

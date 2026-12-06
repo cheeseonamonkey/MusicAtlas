@@ -56,9 +56,9 @@ async function graphClient(manifestURL){
    else groups.push({pack:f.pack,start:f.start,end,members:[f]});
   }
   for(const g of groups){
+   const target=url(d.packs[g.pack]),range='bytes='+g.start+'-'+(g.end-1);
+   const key=new URL(target);key.searchParams.set('range',range);
    const request=schedule(async()=>{
-    const target=url(d.packs[g.pack]),range='bytes='+g.start+'-'+(g.end-1);
-    const key=new URL(target);key.searchParams.set('range',range);
     let disk;
     try{if(typeof caches!=='undefined')disk=await caches.open('musicatlas-ranges-'+manifest.snapshot)}catch{}
     if(disk){try{const hit=await disk.match(key);if(hit){const bytes=await hit.arrayBuffer();if(bytes.byteLength===g.end-g.start)return bytes;await disk.delete(key)}}catch{}}
@@ -76,7 +76,13 @@ async function graphClient(manifestURL){
     throw error;
    });
    for(const f of g.members){
-    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>{remember(f.key,data,f.size);return data}).finally(()=>pending.delete(f.key));
+    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>{remember(f.key,data,f.size);return data}).catch(async e=>{
+     // Bytes that fail to decompress are a poisoned cache entry (H3): evict
+     // the range so the next visit refetches instead of failing on the same
+     // entry until the snapshot rotates.
+     try{if(typeof caches!=='undefined'){const disk=await caches.open('musicatlas-ranges-'+manifest.snapshot);await disk.delete(key)}}catch{}
+     throw e;
+    }).finally(()=>pending.delete(f.key));
     pending.set(f.key,job);jobs.set(f.i,job);
    }
   }

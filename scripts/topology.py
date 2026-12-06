@@ -35,6 +35,7 @@ def build(graph,root):
                     if rid not in extra:
                         extra[rid]=len(evidence)+len(extra)
                         additions[extra[rid]]=[kind,kind,source]
+    assert len(evidence)+len(extra)<=2**26  # witness ids pack as (w<<5)|bit into int32 (H2)
     # Read the timeline again in lockstep with the topology blocks; no full extra adjacency map.
     timeline=(row for block in index.read_blocks(root,m,"timeline") for row in block) if "timeline" in m["sections"] else iter(())
     for name in ("topology","witness"):
@@ -45,9 +46,16 @@ def build(graph,root):
         for i in range(start,min(start+index.EDGES,len(artists))):
             row=adj[offsets[i]:offsets[i+1]]
             pairs={(row[j],evidence[row[j+1]][3]):row[j+1] for j in range(0,len(row),2)}
+            chosen={}
             for dest,_,rid,kind,*_ in next(timeline,[]):
                 bit=bits.get(kind,0)
-                if bit:pairs.setdefault((dest,bit),extra[rid])
+                if not bit:continue
+                key=(dest,bit);num=int(rid.rsplit(":",1)[-1])
+                # Both directions must cite the same witness: keep the smallest
+                # relationship id rather than whichever row streams first (H6).
+                # Base adjacency entries are absent from chosen and keep precedence.
+                if key not in pairs or (key in chosen and num<chosen[key]):
+                    pairs[key]=extra[rid];chosen[key]=num
             values=[]
             for (dest,bit),w in sorted(pairs.items()):
                 if i in excluded or dest in excluded:removed+=1;continue

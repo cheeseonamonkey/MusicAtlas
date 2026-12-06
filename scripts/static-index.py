@@ -56,6 +56,7 @@ def build(graph,root,seed,bulk,expected):
     count=g["facts"]
     assert len(offsets)==len(artists)+1 and offsets[-1]==len(adj)
     assert len(artists)==expected["artist"] and count==expected["fact"]
+    assert len(evidence)<=2**26  # witness ids pack as (w<<5)|bit into int32 (H2)
     ids={a["id"]:i for i,a in enumerate(artists)}
     assert len(ids)==len(artists)
     priority=orjson.loads((seed/"priority.json").read_bytes()) if (seed/"priority.json").exists() else {"artists":[]}
@@ -128,6 +129,10 @@ def build(graph,root,seed,bulk,expected):
         inv.add([list(row) if row is not None else [] for row in block])
     finish(inv,INCIDENCE)
     stats={**expected,"directed_edges":directed}
+    # Every section the client addresses by block must carry block_size;
+    # only the directory-addressed search section legitimately lacks one.
+    # A missing value otherwise surfaces at runtime as block NaN (H7).
+    assert all("block_size" in s for name,s in sections.items() if name!="search"),"section missing block_size"
     manifest={"api_version":1,"layout":"range-v1","edge_encoding":"category-v1" if g["version"]==3 else "strict-v1","stats":stats,
               "sections":sections,"artist_starts":starts,"search_directory":directory,
               "full_corpus":"https://github.com/cheeseonamonkey/MusicAtlas/releases/tag/corpus-mb-20261125-002239"}

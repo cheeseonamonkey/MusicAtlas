@@ -78,12 +78,15 @@ func run(args []string) error {
 		if e != nil {
 			return e
 		}
-		steps, ok, e := find(db, start, end, *max, *strict)
+		steps, reason, e := find(db, start, end, *max, *strict)
 		if e != nil {
 			return e
 		}
-		if !ok {
+		if reason == "limit" {
 			return fmt.Errorf("no path within %d links in this corpus", *max)
+		}
+		if reason != "" {
+			return fmt.Errorf("no path in this corpus")
 		}
 		fmt.Printf("Connection path (%d links): %s\n", len(steps), label(db, start))
 		for _, s := range steps {

@@ -11,5 +11,6 @@
     "9be7f096-97ec-4615-8957-8d40b5dcbc41": "[traditional]",
     "a0ef7e1d-44ff-4039-9435-7d5fefdeecc9": "[theatre]"
   },
-  "recording_prefixes": ["sean carroll's mindscape #", "sean carroll’s mindscape #"]
+  "recording_prefixes": ["sean carroll's mindscape #", "sean carroll’s mindscape #"],
+  "junk_names": ["[unknown]", "[anonymous]", "[no artist]", "various artists", "[various artists]"]
 }

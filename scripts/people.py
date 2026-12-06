@@ -31,7 +31,7 @@ def extract(args):
     print("candidate musical statements",sum(map(len,links.values())),flush=True)
     artist_types={}
     seen=set()
-    with gzip.open(args.output/"people.jsonl.gz","wt",encoding="utf-8",compresslevel=5) as profiles, gzip.open(args.output/"tenures.jsonl.gz","wt",encoding="utf-8",compresslevel=5) as assertions:
+    with gzip.open(args.output/"people.jsonl.gz","wt",encoding="utf-8",compresslevel=5) as profiles, gzip.open(args.output/"tenures.jsonl.gz","wt",encoding="utf-8",compresslevel=5) as assertions, gzip.open(args.output/"names.jsonl.gz","wt",encoding="utf-8",compresslevel=5) as names:
         with tarfile.open(args.archive,"r|bz2") as tar:
             for item in tar:
                 table=Path(item.name).name
@@ -43,6 +43,9 @@ def extract(args):
                     row=int(p[0])
                     if table=="artist_type":artist_types[row]=decode(p[1])
                     elif table=="artist":
+                        # Canonical name for every artist, typed or not (H5);
+                        # pack() rewrites the artist section from this stream.
+                        names.write(orjson.dumps({"id":p[1],"name":decode(p[2])}).decode()+"\n")
                         if p[10]!=r"\N":
                             obj={"id":p[1],"type":int(p[10]),"disambiguation":decode(p[13]) or ""}
                             profiles.write(orjson.dumps(obj).decode()+"\n");n+=1
@@ -70,6 +73,18 @@ def pack(args):
     types=orjson.loads((args.output/"types.json").read_bytes());profiles={}
     for a in records(args.output/"people.jsonl.gz"):
         if a["id"] in ids:profiles[ids[a["id"]]]=[types[str(a["type"])],a["disambiguation"]]
+    names={}
+    if (args.output/"names.jsonl.gz").exists():
+        for a in records(args.output/"names.jsonl.gz"):
+            if a["id"] in ids:names[ids[a["id"]]]=a["name"]
+    # The graph builder upserts artist names from whichever fact streamed
+    # last; rewrite the section with the canonical MusicBrainz names (H5).
+    if names:
+        meta=[{**a,"name":names[i]} if i in names else a for i,a in enumerate(meta)]
+        for old in root.glob("artist-*.bin"):old.unlink()
+        p=index.Pack(root,"artist")
+        for start in range(0,len(meta),index.ARTISTS):p.add(meta[start:start+index.ARTISTS])
+        m["sections"]["artist"]={**p.finish(),"block_size":index.ARTISTS}
     for section in ("profile","timeline"):
         for old in root.glob(section+"-*.bin"):old.unlink()
     p=index.Pack(root,"profile")
@@ -84,7 +99,7 @@ def pack(args):
     p=index.Pack(root,"timeline")
     for start in range(0,len(meta),128):p.add([timeline.get(i,[]) for i in range(start,min(start+128,len(meta)))])
     m["sections"]["timeline"]={**p.finish(),"block_size":128}
-    m["people_stats"]={"typed_artists":len(profiles),"musical_statements":sum(count.values()),"relationship_types":dict(count)}
+    m["people_stats"]={"typed_artists":len(profiles),"canonical_names":len(names),"musical_statements":sum(count.values()),"relationship_types":dict(count)}
     (root/"manifest.json").write_bytes(orjson.dumps(m))
     print(m["people_stats"],flush=True)
 

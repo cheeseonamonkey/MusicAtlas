@@ -87,13 +87,6 @@ func classify(kind, a, b string, strict bool) (string, bool) {
 	return kind, true
 }
 
-func strictEdge(kind string) bool {
-	if kind == "production" || kind == "featured" {
-		return true
-	}
-	return rules[kind].Strict
-}
-
 //go:embed ontology/categories.json
 var categoryJSON []byte
 var categoryBits = func() map[string]int {
@@ -118,10 +111,12 @@ var exclusionsJSON []byte
 var exclusions = func() struct {
 	Artists           map[string]string
 	RecordingPrefixes []string `json:"recording_prefixes"`
+	JunkNames         []string `json:"junk_names"`
 } {
 	var p struct {
 		Artists           map[string]string
 		RecordingPrefixes []string `json:"recording_prefixes"`
+		JunkNames         []string `json:"junk_names"`
 	}
 	if err := json.Unmarshal(exclusionsJSON, &p); err != nil {
 		panic(err)
@@ -133,13 +128,39 @@ func excludedArtist(id string) bool {
 	_, ok := exclusions.Artists[id]
 	return ok
 }
+
+// policyKey normalises a name or title for exclusion-policy comparisons the
+// same way the Python bulk path's key() does: NFKC, casefold, whitespace
+// collapsed. Go's strings.ToLower performs neither compatibility
+// decomposition nor the ß/ẞ and final-sigma case folds, so those two folds
+// are applied explicitly and compatibility characters are the residual gap;
+// golang.org/x/text cannot close it without generating go.sum hashes (H4).
+func policyKey(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, "ß", "ss")
+	s = strings.ReplaceAll(s, "ς", "σ")
+	return s
+}
+
+var junkNames = func() map[string]bool {
+	result := map[string]bool{}
+	for _, name := range exclusions.JunkNames {
+		result[policyKey(name)] = true
+	}
+	return result
+}()
+
+func excludedName(name string) bool {
+	return junkNames[policyKey(name)]
+}
 func excludedRecording(kind, title string) bool {
 	if kind != "recording" && kind != "performance" {
 		return false
 	}
-	title = strings.ToLower(strings.TrimSpace(title))
+	title = policyKey(title)
 	for _, prefix := range exclusions.RecordingPrefixes {
-		if strings.HasPrefix(title, prefix) {
+		if strings.HasPrefix(title, policyKey(prefix)) {
 			return true
 		}
 	}
