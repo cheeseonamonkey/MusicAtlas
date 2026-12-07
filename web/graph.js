@@ -386,10 +386,19 @@ function createGraph(store){
  // artist's vector, or the area's centroid), so toward with magnitude 1
  // lands exactly on the target; 'add' / 'subtract' on an artist are the
  // raw vector sum and difference.
- // The sections (per snapshot, from scripts/embeddings.py) hold int8 rows
- // in the usual pack format. When they are absent this returns
- // {available:false} and the tab shows its not-published state; the parser
- // and UI work regardless.
+ // The sections (per snapshot, from scripts/embeddings.py): the
+ // profile_embedding section is SPARSE -- each artist's truncated W^2
+ // row as (artist-column, value) entries, indices ascending -- because
+ // the row's information is which columns its entries sit on; signals
+ // stay a small dense int8 section. A running vector is therefore a
+ // hybrid: a sparse profile part plus the dense signals part
+ // pre-scaled by nn_scale, every operation is defined per part, and
+ // similarity is the joint cosine expanded by blocks -- exactly the
+ // cosine the old concatenated vector computed, with no fixed
+ // coordinate offsets for the sparse part to lack. When the sections
+ // are absent -- or carry the old dense encoding -- this returns
+ // {available:false} and the tab shows its not-published state; the
+ // parser and UI work regardless.
  // The popularity axis is the one exception to the doctrine: it stays a
  // push along the signals block's popularity coordinate, not movement
  // toward an area centroid. The signals section stores a popularity
@@ -400,36 +409,75 @@ function createGraph(store){
  // install time, not shipped in the root), where the axis is
  // unavailable either way.
  const b64bytes=s=>typeof atob==='function'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):new Uint8Array(Buffer.from(s,'base64'));
- const vnorm=v=>{let s=0;for(let k=0;k<v.length;k++)s+=v[k]*v[k];return Math.sqrt(s)};
- const renorm=(v,to)=>{const n=vnorm(v);if(n)for(let k=0;k<v.length;k++)v[k]*=to/n};
  async function embeddingRow(section,id){
   const size=manifest.sections[section].block_size,block=(await blocks(section,[Math.floor(id/size)]))[0];
   const pos=id%size,dim=block.dim,ints=new Int8Array(b64bytes(block.data).buffer),row=new Float32Array(dim),scale=block.scales[pos]||0;
   for(let k=0;k<dim;k++)row[k]=ints[pos*dim+k]*scale;
   return row;
  }
+ // Sparse-row reader: a profile row decodes to {idx, val} -- the
+ // support (artist columns, ascending) and the dequantised values on
+ // it. Same block fetch as the dense reader; counts prefix-sum to the
+ // row's offset into the block's concatenated payloads.
+ async function sparseRow(section,id){
+  const size=manifest.sections[section].block_size,block=(await blocks(section,[Math.floor(id/size)]))[0];
+  const pos=id%size,count=block.counts[pos]||0;
+  let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+  const ib=b64bytes(block.indices),vb=b64bytes(block.values);
+  const iv=new DataView(ib.buffer,ib.byteOffset,ib.byteLength),vv=new DataView(vb.buffer,vb.byteOffset,vb.byteLength);
+  const scale=block.scales[pos]||0,idx=new Uint32Array(count),val=new Float32Array(count);
+  for(let k=0;k<count;k++){idx[k]=iv.getInt32((off+k)*4,true);val[k]=vv.getInt8(off+k)*scale}
+  return {idx,val};
+ }
+ // Hybrid vector algebra. A hybrid is {idx, val, sig}: a sparse
+ // profile part (ascending indices) and a dense signals part. Merges
+ // are two-pointer over the ascending supports; an absent entry and
+ // a zero entry are the same coordinate value to every operation, so
+ // exact zeros are dropped from sparse results.
+ const spDot=(a,b)=>{let i=0,j=0,s=0;while(i<a.idx.length&&j<b.idx.length){if(a.idx[i]===b.idx[j]){s+=a.val[i]*b.val[j];i++;j++}else if(a.idx[i]<b.idx[j])i++;else j++}return s};
+ const spUnion=(a,b,fn)=>{
+  const idx=[],val=[];let i=0,j=0;
+  while(i<a.idx.length||j<b.idx.length){
+   let k,av=0,bv=0;
+   if(j>=b.idx.length||(i<a.idx.length&&a.idx[i]<b.idx[j])){k=a.idx[i];av=a.val[i];i++}
+   else if(i>=a.idx.length||b.idx[j]<a.idx[i]){k=b.idx[j];bv=b.val[j];j++}
+   else{k=a.idx[i];av=a.val[i];bv=b.val[j];i++;j++}
+   const r=fn(av,bv);if(r!==0){idx.push(k);val.push(r)}
+  }
+  return {idx:Uint32Array.from(idx),val:Float32Array.from(val)};
+ };
+ const hnorm=h=>{let s=0;for(let k=0;k<h.val.length;k++)s+=h.val[k]*h.val[k];for(let k=0;k<h.sig.length;k++)s+=h.sig[k]*h.sig[k];return Math.sqrt(s)};
+ const hdot=(a,b)=>{let s=spDot(a,b);for(let k=0;k<a.sig.length;k++)s+=a.sig[k]*b.sig[k];return s};
+ const hclone=h=>({idx:h.idx.slice(),val:h.val.slice(),sig:h.sig.slice()});
+ const hrenorm=(h,to)=>{const n=hnorm(h);if(n){const f=to/n;for(let k=0;k<h.val.length;k++)h.val[k]*=f;for(let k=0;k<h.sig.length;k++)h.sig[k]*=f}};
  async function arithmetic(ast,directions={},progress=()=>{}){
-  if(!manifest.sections.profile_embedding)return {available:false,reason:'not-published'};
+  const profileSection=manifest.sections.profile_embedding;
+  // The encoding gate: a snapshot carrying the old dense profile
+  // section (or none) reports the not-published state rather than
+  // decoding a sparse block as dense garbage.
+  if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
   if(!ast||!ast.base)throw Error('Invalid expression');
   const info=manifest.embeddings||{},sigScale=info.signals?.nn_scale,sigFields=info.signals?.fields||[];
   const useSignals=!!(manifest.sections.signals&&typeof sigScale==='number');
-  const dim=manifest.sections.profile_embedding.dim||128,sigDim=useSignals?(manifest.sections.signals.dim||sigFields.length):0,width=dim+sigDim;
-  // The joint vector the neighbours were extracted from: profile rows plus
-  // the signals block scaled to its published share of the norm.
+  const sigDim=useSignals?(manifest.sections.signals.dim||sigFields.length):0;
+  // The joint vector the neighbours were extracted from, as a hybrid:
+  // the sparse profile row plus the signals block scaled to its
+  // published share of the norm.
   const joint=async id=>{
-   const v=new Float32Array(width);v.set(await embeddingRow('profile_embedding',id));
-   if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)v[dim+k]=s[k]*sigScale}
-   return v;
+   const p=await sparseRow('profile_embedding',id),sig=new Float32Array(sigDim);
+   if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)sig[k]=s[k]*sigScale}
+   return {idx:p.idx,val:p.val,sig};
   };
   const warnings=[],resolved=new Map();
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
-   const c=new Float32Array(width);let used=0;
-   for(const seed of seeds){try{const v=await joint(await resolveRef({name:seed}));for(let k=0;k<width;k++)c[k]+=v[k];used++}catch{}}
+   let acc=null;const sig=new Float32Array(sigDim);let used=0;
+   for(const seed of seeds){try{const v=await joint(await resolveRef({name:seed}));acc=acc?spUnion(acc,v,(x,y)=>x+y):v;for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++}catch{}}
    if(!used)return null;
-   for(let k=0;k<width;k++)c[k]/=used;
-   return c;
+   for(let k=0;k<acc.val.length;k++)acc.val[k]/=used;
+   for(let k=0;k<sigDim;k++)sig[k]/=used;
+   return {idx:acc.idx,val:acc.val,sig};
   };
   // An area is used through its centroid point: the mean of its seed
   // artists' vectors, cached per expression.
@@ -438,24 +486,34 @@ function createGraph(store){
    if(!dirCache.has(name))dirCache.set(name,await seedCentroid(name));
    return dirCache.get(name);
   };
-  const axisVector=name=>{
-   if(name!=='popularity'||!useSignals)return null;
-   const i=sigFields.indexOf('popularity');if(i<0)return null;
-   const v=new Float32Array(width);v[dim+i]=1;return v;
+  // The popularity axis is a push along the signals block's popularity
+  // coordinate (see the section header): in hybrid terms that is an
+  // index into the sig part, or -1 when the axis is unavailable.
+  const axisIndex=name=>{
+   if(name!=='popularity'||!useSignals)return -1;
+   return sigFields.indexOf('popularity');
+  };
+  // Relative displacement, per part: v += f * (target - v). On the
+  // sparse part this is a union merge -- entries only in the target
+  // enter with f * target, entries only in v scale by (1 - f) -- so
+  // toward with f = 1 lands exactly on the target.
+  const moveToward=(v,t,f)=>{
+   const u=spUnion(v,t,(a,b)=>a+f*(b-a));v.idx=u.idx;v.val=u.val;
+   for(let k=0;k<sigDim;k++)v.sig[k]+=f*(t.sig[k]-v.sig[k]);
   };
   async function applyOps(v,ops){
-   const scale=vnorm(v);
+   const scale=hnorm(v);
    for(const op of ops){
-    if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]*=f;continue}
+    if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<v.val.length;k++)v.val[k]*=f;for(let k=0;k<sigDim;k++)v.sig[k]*=f;continue}
     if(op.kind==='direction'||op.kind==='axis'){
      if(op.combine&&op.combine!=='add'){warnings.push('Directions combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));continue}
      if(op.kind==='axis'){
       // The documented exception (see the section header): a push along
       // the popularity coordinate, not movement toward an area.
-      const d=axisVector(op.target);
-      if(!d){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+      const i=axisIndex(op.target);
+      if(i<0){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
       const f=(op.magnitude??1)*scale;
-      for(let k=0;k<width;k++)v[k]+=op.sign*f*d[k];
+      v.sig[i]+=op.sign*f;
       continue;
      }
      const c=await areaCentroid(op.target);
@@ -464,36 +522,74 @@ function createGraph(store){
      // differential against the running vector, so toward with
      // magnitude 1 lands exactly on the centroid.
      const f=(op.magnitude??1)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
-     for(let k=0;k<width;k++)v[k]+=f*(c[k]-v[k]);
+     moveToward(v,c,f);
      continue;
     }
     const p=op.kind==='expr'?await evalAST(op.target):await joint(await resolveRef(op.target));
-    if(op.combine==='hadamard'){for(let k=0;k<width;k++)v[k]*=p[k];renorm(v,scale)}
-    else if(op.combine==='divide'){for(let k=0;k<width;k++){const d=Math.abs(p[k])>1e-6?p[k]:(p[k]<0?-1e-6:1e-6);v[k]/=d}renorm(v,scale)}
+    if(op.combine==='hadamard'){
+     // Support intersection: an index absent from either side is a
+     // zero coordinate, whose product is zero -- dropping it IS the
+     // dense result. The signals part multiplies elementwise, as before.
+     const idx=[],val=[];let i=0,j=0;
+     while(i<v.idx.length&&j<p.idx.length){
+      if(v.idx[i]===p.idx[j]){const r=v.val[i]*p.val[j];if(r!==0){idx.push(v.idx[i]);val.push(r)}i++;j++}
+      else if(v.idx[i]<p.idx[j])i++;else j++;
+     }
+     v.idx=Uint32Array.from(idx);v.val=Float32Array.from(val);
+     for(let k=0;k<sigDim;k++)v.sig[k]*=p.sig[k];
+     hrenorm(v,scale);
+    }
+    else if(op.combine==='divide'){
+     // The literal dense formula, restricted to the running vector's
+     // support (dense coordinates outside it contribute 0/d = 0):
+     // shared entries divide by p's value, unshared entries divide by
+     // the +1e-6 clamp -- i.e. multiply by 1e6 -- and the
+     // renormalisation to the entry scale then leaves the unshared
+     // support dominant. In dense coordinates the clamp was dormant
+     // (coordinates are essentially never near zero); with exact
+     // sparse zeros, divide's character changes from a smooth ratio
+     // to relative suppression of p's support. The formula itself is
+     // preserved exactly -- the behaviour is a property of exact
+     // zeros, not of the encoding -- and an evaluator fixture pins
+     // it (scripts/arithmetic-test.js).
+     let j=0;
+     for(let i=0;i<v.idx.length;i++){
+      while(j<p.idx.length&&p.idx[j]<v.idx[i])j++;
+      const pv=j<p.idx.length&&p.idx[j]===v.idx[i]?p.val[j]:0;
+      const d=Math.abs(pv)>1e-6?pv:(pv<0?-1e-6:1e-6);
+      v.val[i]/=d;
+     }
+     for(let k=0;k<sigDim;k++){const pv=p.sig[k];const d=Math.abs(pv)>1e-6?pv:(pv<0?-1e-6:1e-6);v.sig[k]/=d}
+     hrenorm(v,scale);
+    }
     else if(op.kind==='artist'&&(op.relation==='toward'||op.relation==='away')){
      // Movement toward / away from the artist, not addition: the step is
      // the differential against the running vector, so toward with
      // magnitude 1 lands exactly on the artist's vector.
      const f=(op.magnitude??1)*(op.relation==='toward'?1:-1);
-     for(let k=0;k<width;k++)v[k]+=f*(p[k]-v[k]);
+     moveToward(v,p,f);
     }
-    else{const f=op.magnitude??1;for(let k=0;k<width;k++)v[k]+=op.sign*f*p[k]}
+    else{
+     const f=op.sign*(op.magnitude??1);
+     const u=spUnion(v,p,(a,b)=>a+f*b);v.idx=u.idx;v.val=u.val;
+     for(let k=0;k<sigDim;k++)v.sig[k]+=f*p.sig[k];
+    }
    }
    return v;
   }
   async function evalAST(node){
    let v;
-   if(node.base.kind==='artist')v=(await joint(await resolveRef(node.base.target))).slice();
+   if(node.base.kind==='artist')v=await joint(await resolveRef(node.base.target));
    else{
     v=await areaCentroid(node.base.target);
     if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
-    v=v.slice();
+    v=hclone(v);
    }
    return applyOps(v,node.ops||[]);
   }
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
-  if(!vnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
-  const v=await applyOps(baseVec.slice(),ast.ops||[]);
+  if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
+  const v=await applyOps(baseVec,ast.ops||[]);
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
   // that is the geometry, not a bug. (The full matrix stays an optional
@@ -513,15 +609,14 @@ function createGraph(store){
     for(let j=0;j<count;j++)pool.add(ints[off+j]);
    }
   }
-  const exclude=new Set([...sources,...seedIDs]),cand=[...pool].filter(id=>!exclude.has(id)),rn=vnorm(v);
+  const exclude=new Set([...sources,...seedIDs]),cand=[...pool].filter(id=>!exclude.has(id)),rn=hnorm(v);
   if(!rn)return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']};
-  const unit=new Float32Array(width);for(let k=0;k<width;k++)unit[k]=v[k]/rn;
+  const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
   const scored=[];
   for(let i=0;i<cand.length;i++){
    if(i%64===0)progress({message:'Scoring neighbours',visited:i});
-   const cv=await joint(cand[i]),cn=vnorm(cv);if(!cn)continue;
-   let dot=0;for(let k=0;k<width;k++)dot+=unit[k]*cv[k];
-   scored.push([cand[i],dot/cn]);
+   const cv=await joint(cand[i]),cn=hnorm(cv);if(!cn)continue;
+   scored.push([cand[i],hdot(unit,cv)/cn]);
   }
   scored.sort((a,b)=>b[1]-a[1]);
   const top=scored.slice(0,20),people=await artists(top.map(([id])=>id));
