@@ -384,3 +384,22 @@ explicit instance references and half-open Unicode code point spans. A resolved
 compound anchor already includes its modifier: do not apply that modifier twice. The current parser
 continues using its existing tables; no new runtime behavior is enabled by this data.
 The arithmetic test checks parity with the runtime table and validates the references.
+
+## 2.2 — Expanded scoped vocabulary and shared evidence
+
+25 senses / 262 unique surface forms (270 form–sense pairs) cover magnitude
+constraints, relative and postposed forms, and operand time, attribute, region,
+release, exclusion and focus. These are proposed sense candidates, not a list
+of executable transforms. All original 242 anchor values remain unchanged.
+The same form can carry multiple senses; exclusions from standalone dosage still
+hold. Operand representation shapes (point, distribution, mixture, unresolved
+surface) are grounding metadata, not a new arithmetic direction primitive.
+
+Retain original casing and offsets during operand discovery; capitalization,
+token shape, POS and dependencies are optional shared inputs for operand,
+magnitude and scope heads. POS is neither an ontology type nor a hard scope
+mask. A lowercase artist or uppercase common noun must remain possible.
+Optional markup marks candidate occurrences (e.g. (((modifier)))) rather than
+gold edges; train with full, partial and missing hints. Compute lexical features
+on the delexicalized text and preserve raw casing separately. The annotated
+examples use spans and reference IDs, not positional association.

@@ -1,6 +1,6 @@
 {
  "name": "MusicAtlas arithmetic quantity/intensifier lexicon",
- "version": "2.1",
+ "version": "2.2",
  "date": "2026-12-07",
  "scale": "dosage in (0,1); consumed by web/arithmetic.js INTENSIFIERS (longest-match-first, clause-initial) and POSTPOSED (postposed frame), and reusable as magnitude vocabulary for the tiny parser model. v2.0: casual/internet head of usage, postposed forms (frame:'postposed'), spelling aliases (origin:'alias'), and an elongation rule object.",
  "default_magnitude": 0.3,
@@ -1804,7 +1804,13 @@
         "id": "magnitude.restrict",
         "forms": [
           "just",
-          "only"
+          "only",
+          "merely",
+          "simply",
+          "no more than just",
+          "at best",
+          "hardly",
+          "barely"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1820,7 +1826,47 @@
           "incredibly",
           "absurdly",
           "ever so",
-          "even"
+          "even",
+          "particularly",
+          "strongly",
+          "highly",
+          "deeply",
+          "extremely",
+          "intensely",
+          "exceptionally",
+          "ridiculously",
+          "insanely",
+          "wildly",
+          "unbelievably",
+          "enormously",
+          "massively",
+          "far",
+          "way",
+          "much",
+          "awfully",
+          "terribly",
+          "freaking",
+          "hella",
+          "mad",
+          "crazy",
+          "stupid",
+          "dumb",
+          "utterly",
+          "totally",
+          "absolutely",
+          "decidedly",
+          "seriously",
+          "truly",
+          "especially",
+          "extra",
+          "mega",
+          "obscenely",
+          "outrageously",
+          "laughably",
+          "phenomenally",
+          "supremely",
+          "unreasonably",
+          "overwhelmingly"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1830,7 +1876,13 @@
         "id": "magnitude.approach",
         "forms": [
           "almost",
-          "nearly"
+          "nearly",
+          "just shy of",
+          "not quite",
+          "close to",
+          "all but",
+          "practically",
+          "virtually"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1841,7 +1893,13 @@
         "forms": [
           "roughly",
           "approximately",
-          "about"
+          "about",
+          "around",
+          "somewhere around",
+          "in the ballpark of",
+          "give or take",
+          "more or less",
+          "circa"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1851,7 +1909,10 @@
         "id": "magnitude.lower-bound",
         "forms": [
           "at least",
-          "no less than"
+          "no less than",
+          "a minimum of",
+          "not under",
+          "at a minimum"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1861,7 +1922,11 @@
         "id": "magnitude.upper-bound",
         "forms": [
           "at most",
-          "no more than"
+          "no more than",
+          "a maximum of",
+          "not over",
+          "up to",
+          "at a maximum"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1872,7 +1937,9 @@
         "forms": [
           "exactly",
           "literally",
-          "precisely"
+          "precisely",
+          "strictly",
+          "to the letter"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1896,7 +1963,10 @@
       {
         "id": "magnitude.excess",
         "forms": [
-          "too"
+          "too",
+          "overly",
+          "excessively",
+          "unduly"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1923,7 +1993,22 @@
         "forms": [
           "early",
           "late",
-          "classic"
+          "classic",
+          "earliest",
+          "latest",
+          "pre-2010",
+          "post-2010",
+          "modern",
+          "vintage",
+          "old-school",
+          "new-school",
+          "contemporary",
+          "pre-debut",
+          "post-debut",
+          "original-era",
+          "later-era",
+          "early-career",
+          "late-career"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -1934,7 +2019,43 @@
         "forms": [
           "acoustic",
           "instrumental",
-          "live"
+          "live",
+          "unplugged",
+          "electric",
+          "orchestral",
+          "symphonic",
+          "electronic",
+          "analog",
+          "digital",
+          "distorted",
+          "clean",
+          "raw",
+          "polished",
+          "lo-fi",
+          "hi-fi",
+          "vocal",
+          "a cappella",
+          "remixed",
+          "remastered",
+          "demo",
+          "studio",
+          "unreleased",
+          "extended",
+          "edited",
+          "alternate",
+          "re-recorded",
+          "solo",
+          "collaborative",
+          "female-fronted",
+          "male-fronted",
+          "fast",
+          "slow",
+          "heavy",
+          "soft",
+          "melodic",
+          "rhythmic",
+          "dissonant",
+          "experimental"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -1945,7 +2066,21 @@
         "forms": [
           "typical",
           "traditional",
-          "pure"
+          "pure",
+          "canonical",
+          "quintessential",
+          "prototypical",
+          "definitive",
+          "mainstream",
+          "underground",
+          "obscure",
+          "authentic",
+          "conventional",
+          "atypical",
+          "representative",
+          "characteristic",
+          "signature",
+          "essential"
         ],
         "scope": "operand",
         "operation": "contextual",
@@ -1956,7 +2091,12 @@
         "forms": [
           "literally",
           "exactly",
-          "specifically"
+          "specifically",
+          "actual",
+          "original",
+          "the real",
+          "specifically the",
+          "strictly"
         ],
         "scope": "operand",
         "operation": "constraint",
@@ -1966,11 +2106,168 @@
         "id": "operand.exclusive",
         "forms": [
           "only",
-          "exclusively"
+          "exclusively",
+          "solely",
+          "strictly",
+          "nothing but",
+          "just"
         ],
         "scope": "operand",
         "operation": "restrict",
         "note": "Restrict the referenced target or mixture support."
+      },
+      {
+        "id": "magnitude.attenuate",
+        "forms": [
+          "somewhat",
+          "slightly",
+          "mildly",
+          "marginally",
+          "faintly",
+          "gently",
+          "moderately",
+          "partly",
+          "partially",
+          "kind of",
+          "sort of",
+          "kinda",
+          "sorta",
+          "a little",
+          "a bit",
+          "lowkey",
+          "low key"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Possible degree-on-degree sense; not a second standalone dose."
+      },
+      {
+        "id": "magnitude.relative",
+        "forms": [
+          "relatively",
+          "comparatively",
+          "proportionally",
+          "in comparison",
+          "than before",
+          "again",
+          "further",
+          "all the more"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Relative to a contextual baseline; do not invent one."
+      },
+      {
+        "id": "magnitude.range",
+        "forms": [
+          "between",
+          "from",
+          "to",
+          "within",
+          "plus or minus"
+        ],
+        "scope": "magnitude",
+        "operation": "constraint",
+        "note": "A bound or interval needs its numerical arguments and scope; not a standalone multiplier."
+      },
+      {
+        "id": "magnitude.postposed",
+        "forms": [
+          "af",
+          "asf",
+          "as hell",
+          "by a hair",
+          "by a whisker",
+          "by a mile",
+          "by miles"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Existing postposed anchors; when combined with a leading dose the current parser uses max. No new universal transform inferred."
+      },
+      {
+        "id": "operand.exclude",
+        "forms": [
+          "excluding",
+          "except",
+          "without",
+          "other than",
+          "apart from",
+          "minus"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Exclude specified support only when the referenced distribution and excluded component are identified."
+      },
+      {
+        "id": "operand.attribute-focus",
+        "forms": [
+          "especially",
+          "particularly",
+          "primarily",
+          "mostly",
+          "mainly",
+          "chiefly",
+          "predominantly",
+          "emphasizing",
+          "focused on"
+        ],
+        "scope": "operand",
+        "operation": "contextual",
+        "note": "Focus a referenced distribution or mixture component; no invented weights."
+      },
+      {
+        "id": "operand.geography",
+        "forms": [
+          "local",
+          "regional",
+          "British",
+          "American",
+          "Japanese",
+          "European",
+          "Scandinavian",
+          "German",
+          "French",
+          "Brazilian",
+          "Canadian",
+          "Australian"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Geographical restriction requires grounded metadata, not casing or stereotypes."
+      },
+      {
+        "id": "operand.release",
+        "forms": [
+          "first album",
+          "debut",
+          "last album",
+          "second album",
+          "album version",
+          "single version",
+          "live version",
+          "original version",
+          "radio edit",
+          "bonus track",
+          "B-side"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Restrict to recording/release if available, otherwise unresolved."
+      },
+      {
+        "id": "operand.similarity",
+        "forms": [
+          "in the style of",
+          "reminiscent of",
+          "inspired by",
+          "influenced by",
+          "adjacent to",
+          "in the vein of"
+        ],
+        "scope": "operand",
+        "operation": "contextual",
+        "note": "May describe a target distribution or movement relation; do not assume an independent transform without context."
       }
     ],
     "scale_factors": {
@@ -2462,7 +2759,263 @@
           }
         ],
         "status": "ambiguous-illustrative"
+      },
+      {
+        "text": "operand_A but more like operand_B live and less like operand_C",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": null,
+            "sign": 1
+          },
+          {
+            "id": "magnitude_C",
+            "target": "operand_C",
+            "anchor": null,
+            "sign": -1
+          }
+        ],
+        "bindings": [
+          {
+            "form": "live",
+            "modifier": "operand.attribute",
+            "refs": [
+              "operand_B"
+            ],
+            "span": [
+              34,
+              38
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but operand_B and operand_C, both unplugged",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [],
+        "bindings": [
+          {
+            "form": "unplugged",
+            "modifier": "operand.attribute",
+            "refs": [
+              "operand_B",
+              "operand_C"
+            ],
+            "span": [
+              44,
+              53
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like vintage operand_B and modern operand_C",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [],
+        "bindings": [
+          {
+            "form": "vintage",
+            "modifier": "operand.temporal",
+            "refs": [
+              "operand_B"
+            ],
+            "span": [
+              24,
+              31
+            ]
+          },
+          {
+            "form": "modern",
+            "modifier": "operand.temporal",
+            "refs": [
+              "operand_C"
+            ],
+            "span": [
+              46,
+              52
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but about 50% more like operand_B",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "value": 0.5
+          }
+        ],
+        "bindings": [
+          {
+            "form": "about",
+            "modifier": "magnitude.approximate",
+            "refs": [
+              "magnitude_B"
+            ],
+            "span": [
+              14,
+              19
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like operand_B by 50%, approximately",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "value": 0.5
+          }
+        ],
+        "bindings": [
+          {
+            "form": "approximately",
+            "modifier": "magnitude.approximate",
+            "refs": [
+              "magnitude_B"
+            ],
+            "span": [
+              42,
+              55
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like operand_B and operand_C, exclusively instrumental",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [],
+        "bindings": [
+          {
+            "form": "exclusively",
+            "modifier": "operand.exclusive",
+            "refs": [
+              "operand_B",
+              "operand_C"
+            ],
+            "span": [
+              49,
+              60
+            ]
+          },
+          {
+            "form": "instrumental",
+            "modifier": "operand.attribute",
+            "refs": [
+              "operand_B",
+              "operand_C"
+            ],
+            "span": [
+              61,
+              73
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like the original version of operand_B",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": null,
+            "sign": 1
+          }
+        ],
+        "bindings": [
+          {
+            "form": "original version",
+            "modifier": "operand.release",
+            "refs": [
+              "operand_B"
+            ],
+            "span": [
+              28,
+              44
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but a little bit more like operand_B and way less like operand_C",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": "a little bit more",
+            "sign": 1
+          },
+          {
+            "id": "magnitude_C",
+            "target": "operand_C",
+            "anchor": "way",
+            "sign": -1
+          }
+        ],
+        "bindings": [],
+        "status": "illustrative"
       }
-    ]
+    ],
+    "operand_shapes": {
+      "point": "resolved item such as artist, song or recording",
+      "distribution": "area, style, cohort, or concept with grounded support",
+      "mixture": "weighted combination of point/distribution references",
+      "unresolved": "surface expression pending retrieval; not an extra arithmetic type"
+    },
+    "auxiliary_features": {
+      "pos": "optional token-level categorical features shared by all heads; never a semantic label",
+      "case": "original case and shape before operand extraction; preserve offsets and original surface",
+      "markup": "optional occurrence-level hints, with missing or partial hints during training; (((...))) is a display convention, not a required token grammar",
+      "scope": "reference ids and source spans are supervision; no gold scope labels as inference features",
+      "markup_example": {
+        "text": "operand_A but a little bit more like operand_B and way less like operand_C",
+        "display": "{{{OPERAND_A}}} but <<<MAGNITUDE]]] a little bit MORE [[[MAGNITUDE>>> like {{{OPERAND_B}}} and way less like {{{OPERAND_C}}}",
+        "note": "Partial magnitude hint; both moves remain in gold output. Capitalization of MORE is presentation-only, not a numeric signal."
+      }
+    }
   }
 }

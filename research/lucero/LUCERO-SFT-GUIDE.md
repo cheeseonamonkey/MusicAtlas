@@ -711,3 +711,40 @@ neighbourhood is plausible — it does not promise one on this task.
    this campaign's baseline (§0).
 
 *End of guide. Session 1 (§6) is the next action.*
+
+
+## Scope-link pilot — 2026-12-07
+
+Reproduce from repository root: `python3 research/lucero/scope_experiment.py`
+(PyTorch, NumPy, NLTK, averaged_perceptron_tagger_eng). The standalone pilot
+uses 2,400 synthetic training records, 600 validation records, and 800
+per diagnostic slice. One seed, 400 updates, best validation edge F1
+checkpoint. Gold modifier/candidate spans and candidate types are supplied;
+the model predicts zero, one or multiple links via independent sigmoid
+scores. Hashed surface windows, position, NLTK POS and original token
+shape are features. This is not Potion SFT or a full parser benchmark.
+
+| Method | Test F1 | Explicit-cue diagnostic F1 | Displaced/implicit diagnostic F1 |
+|---|---:|---:|---:|
+| Nearest | .548 | .368 | .305 |
+| Fixed structural cues | 1.000 | 1.000 | .305 |
+| Pair scorer, no POS/case | .445 | .398 | .358 |
+| Pair scorer, POS/case | .524 | .408 | .434 |
+| Plain attention, POS/case | .405 | .150 | .013 |
+| Residual attention, no POS/case | .651 | .735 | .271 |
+| Residual attention, POS/case | .620 | .685 | .251 |
+| Residual attention, POS/case 50% channel dropout | .603 | .765 | .245 |
+
+Rules exploit explicit typed, collective and ordinal cues and attain perfect
+results on the regular synthetic templates, but collapse on deliberately
+displaced/implicit links. The hard set is diagnostic (designed after the
+initial pilot), not an independent production test. Neither attention nor
+POS/case is established as superior; the strongest hard-set edge F1 is
+the pair scorer with auxiliaries, but exact graph accuracy is only .156.
+The residual attention variants have 12,705–15,393 parameters.
+Do not promote any model on these results. Use reliable explicit rules as
+high-precision hints and collect ambiguous reference examples that require
+actual contextual reasoning, then compare gated residual scoring against the
+rule baseline on a locked natural-language evaluation. Include missing hints,
+case perturbation, POS ablation and entity extraction as separate evaluations.
+Actual three-head training and raw-token/markup ablations remain future work.
