@@ -1,0 +1,184 @@
+// Evaluator fixtures for the sparse arithmetic geometry (graph.js
+// arithmetic() over the sparse-topk-b64 profile section), run against
+// a fake in-memory store. Pins, per SPARSE-MIGRATION-DESIGN §3:
+//   - base scoring is the joint profile+signals cosine (§4.1),
+//   - toward at magnitude 1 lands exactly on the target,
+//   - area centroids are seed means over the hybrid vector,
+//   - Hadamard is support intersection,
+//   - divide keeps the literal clamped formula, whose character under
+//     exact sparse zeros is relative suppression of the divisor's
+//     support (§3.5) -- this fixture is the pin for that behaviour,
+//   - the popularity axis pushes the signals popularity coordinate,
+//   - a dense-encoded (or absent) profile section reports the
+//     not-published state instead of decoding garbage (Q2 gate).
+// All fixture values are exact in float32 (scale 0.5, small integers),
+// so scores are deterministic at the client's 4-decimal rounding.
+const assert = require('node:assert/strict');
+const { createGraph } = require('../web/graph.js');
+const { ArithmeticParsers } = require('../web/arithmetic.js');
+
+const NAMES = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'];
+const uuid = i => String(i).padStart(8, '0') + '-0000-4000-8000-000000000000';
+const ARTISTS = NAMES.map((name, i) => ({ id: uuid(i), name }));
+
+// Sparse profile rows as [column, int8] pairs at per-row scale 0.5:
+//   Alpha {10:.5, 11:1}  Beta {11:1}  Gamma {11:.5}
+//   Delta {10:.5}        Epsilon {12:.5}  Zeta {} (no embedding)
+const PROFILE = [
+  [[10, 1], [11, 2]], [[11, 2]], [[11, 1]], [[10, 1]], [[12, 1]], [],
+];
+function sparseBlock(rows) {
+  const idx = [], val = [];
+  for (const r of rows) for (const [c, q] of r) { idx.push(c); val.push(q); }
+  return {
+    width: 96, counts: rows.map(r => r.length),
+    indices: Buffer.from(new Int32Array(idx).buffer).toString('base64'),
+    values: Buffer.from(new Int8Array(val)).toString('base64'),
+    scales: rows.map(() => 0.5),
+  };
+}
+// Signals: dim 2, fields [cat:collaborations, popularity]; only Delta
+// carries popularity (sigma 2.0 at scale 0.5 -> joint 1.0 at nn_scale .5).
+const SIGNALS = {
+  dim: 2, scales: NAMES.map(() => 0.5),
+  data: Buffer.from(new Int8Array([0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0])).toString('base64'),
+};
+const NEIGHBORS = {
+  counts: [4, 1, 0, 0, 0, 0],
+  indices: Buffer.from(new Int32Array([2, 3, 4, 1, 2]).buffer).toString('base64'),
+  scores: Buffer.from(new Int8Array(5)).toString('base64'),
+};
+
+function makeStore(profileSection) {
+  const manifest = {
+    stats: { artist: NAMES.length },
+    sections: {
+      artist: { block_size: 512 },
+      signals: { block_size: 512, dim: 2, encoding: 'int8-rowscale-b64' },
+      neighbors: { block_size: 512, count: 50, encoding: 'topk-pairs-b64' },
+      ...(profileSection ? { profile_embedding: profileSection } : {}),
+    },
+    embeddings: { signals: { nn_scale: 0.5, fields: ['cat:collaborations', 'popularity'] } },
+  };
+  const blocks = {
+    artist: [ARTISTS],
+    profile_embedding: [sparseBlock(PROFILE)],
+    signals: [SIGNALS],
+    neighbors: [NEIGHBORS],
+  };
+  return {
+    manifest,
+    rows: async (section, ids) => {
+      assert.equal(section, 'artist');
+      return ids.map(i => ARTISTS[i]);
+    },
+    blocks: async (section, idxs) => idxs.map(i => blocks[section][i]),
+    directory: async name => (name === 'artist_starts' ? [uuid(0)] : {}),
+    resource: async () => { throw Error('no resources in fixture'); },
+  };
+}
+
+const graph = createGraph(makeStore(
+  { block_size: 512, width: 96, encoding: 'sparse-topk-b64' }));
+const byName = out => Object.fromEntries(out.results.map(r => [r.name, r.score]));
+const approx = (a, b) => Math.abs(a - b) <= 0.00015;
+const ref = i => ({ id: uuid(i), name: NAMES[i] });
+
+(async () => {
+  // Base scoring: the joint cosine, signals included in Delta's norm.
+  let out = await graph.arithmetic({ base: ref(0), ops: [] });
+  assert.equal(out.available, true);
+  let s = byName(out);
+  assert.ok(approx(s.Beta, 0.8944) && approx(s.Gamma, 0.8944), s);
+  assert.equal(s.Delta, 0.2);           // 0.25 / (sqrt(1.25) * sqrt(1.25))
+  assert.equal(s.Epsilon, 0);
+
+  // Toward at magnitude 1 lands exactly on the target's vector.
+  out = await graph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'artist', target: ref(1), relation: 'toward', magnitude: 1 }] });
+  s = byName(out);
+  assert.equal(s.Gamma, 1);             // Gamma is parallel to Beta
+  assert.equal(s.Delta, 0);
+
+  // Area centroid of one seed = the seed's point; toward 1.0 lands on it.
+  out = await graph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'direction', target: 'metal', relation: 'toward', magnitude: 1 }] },
+    { metal: { seeds: [uuid(1)] } });
+  assert.equal(byName(out).Gamma, 1);
+
+  // Centroid of two seeds is their hybrid mean (profile + signals).
+  out = await graph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'direction', target: 'metal', relation: 'toward', magnitude: 1 }] },
+    { metal: { seeds: [uuid(1), uuid(3)] } });
+  s = byName(out);
+  assert.ok(approx(s.Delta, 0.7454) && approx(s.Gamma, 0.6667), s);
+  assert.equal(out.results[0].name, 'Delta');
+
+  // Popularity axis: a push along the signals popularity coordinate,
+  // scaled by the entry norm. Delta (the popular candidate) gains
+  // exactly the computed amount; Gamma (no popularity) only dilutes.
+  out = await graph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'axis', target: 'popularity', magnitude: 0.65 }] });
+  s = byName(out);
+  assert.ok(approx(s.Delta, 0.6551), s);
+  assert.ok(approx(s.Gamma, 0.7499), s);
+
+  // An artist with an empty profile row has no embedding.
+  out = await graph.arithmetic({ base: ref(5), ops: [] });
+  assert.deepEqual(out.results, []);
+  assert.ok(out.warnings.some(w => w.includes('no embedding')), out.warnings);
+
+  // Parser end-to-end: Hadamard is support intersection.
+  const ctx = {
+    lookupArtist: async name => {
+      const i = NAMES.indexOf(name);
+      return i < 0 ? null : ref(i);
+    },
+    directions: [{ name: 'metal', seeds: ['Beta'] }],
+  };
+  let parsed = await ArithmeticParsers.parse('Alpha * Beta', ctx);
+  assert.ok(parsed.ast, parsed.clauses);
+  out = await graph.arithmetic(parsed.ast, {});
+  s = byName(out);
+  assert.equal(s.Gamma, 1);             // only column 11 survives
+  assert.equal(s.Delta, 0);             // column 10 is not in Beta
+
+  // Divide pin (§3.5): the literal clamped formula under exact zeros.
+  // Alpha / Beta leaves Alpha's unshared column dominant after
+  // renormalisation -- relative suppression of Beta's support, NOT a
+  // ratio. If divide is ever redefined, this fixture is the decision
+  // record that has to be revisited.
+  parsed = await ArithmeticParsers.parse('Alpha / Beta', ctx);
+  assert.ok(parsed.ast, parsed.clauses);
+  out = await graph.arithmetic(parsed.ast, {});
+  s = byName(out);
+  assert.ok(approx(s.Delta, 0.4472), s);  // Delta lives on the unshared column
+  assert.equal(s.Gamma, 0);               // Gamma lives on Beta's support
+  assert.equal(out.results[0].name, 'Delta');
+
+  // NL surface: 'a bit more' is the .18 anchor; displacement is
+  // toward the area centroid at that magnitude.
+  parsed = await ArithmeticParsers.parse('Alpha but a bit more metal', ctx);
+  assert.ok(parsed.ast, parsed.clauses);
+  assert.equal(parsed.ast.ops[0].kind, 'direction');
+  assert.equal(parsed.ast.ops[0].magnitude, 0.18);
+  out = await graph.arithmetic(parsed.ast, { metal: { seeds: [uuid(1)] } });
+  assert.ok(approx(byName(out).Gamma, 0.9252), byName(out));
+
+  // Like-clauses compile to toward/away movement, not addition.
+  parsed = await ArithmeticParsers.parse('Alpha but more like Beta', ctx);
+  assert.equal(parsed.ast.ops[0].relation, 'toward');
+  assert.equal(parsed.ast.ops[0].magnitude, 0.3);
+
+  // Encoding gate (Q2): dense-encoded or absent profile sections
+  // report the not-published state; nothing decodes garbage.
+  const dense = createGraph(makeStore(
+    { block_size: 512, dim: 128, encoding: 'int8-rowscale-b64' }));
+  assert.deepEqual(await dense.arithmetic({ base: ref(0), ops: [] }),
+    { available: false, reason: 'not-published' });
+  const absent = createGraph(makeStore(null));
+  assert.deepEqual(await absent.arithmetic({ base: ref(0), ops: [] }),
+    { available: false, reason: 'not-published' });
+
+  console.log('arithmetic sparse evaluator fixtures passed');
+})().catch(e => { console.error(e); process.exitCode = 1; });
