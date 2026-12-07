@@ -3,20 +3,27 @@
 
 Reads the topology section of a built static index (the same root/manifest
 layout topology.py rewrites in place), builds the category-weighted
-symmetrised adjacency W, and computes TWO custom embeddings of it, both by
-a randomised range finder with CholeskyQR orthonormalisation (float32
-throughout, block-wise Gram and rotation, so peak memory stays a few GB
-at 1.6M artists):
+symmetrised adjacency W, and computes TWO custom embeddings of it:
 
   spectral   top-128 eigenvectors of the normalised operator
-             D^-1/2 W D^-1/2. Global/community structure; peripheral
-             artists embed well.
-  profile    top-128 eigenvectors of the profile operator P = W^2,
-             applied as two sparse matvecs (W^2 is never materialised),
-             rows L2-normalised. Two artists are close when their
-             length-2 neighbourhoods coincide, which is the geometry
-             that behaves for hubs -- so this embedding, not the
-             spectral one, is the source of the neighbours section.
+             D^-1/2 W D^-1/2, by a randomised range finder with
+             CholeskyQR orthonormalisation (float32 throughout,
+             block-wise Gram and rotation, so peak memory stays a few
+             GB at 1.6M artists). Global/community structure;
+             peripheral artists embed well.
+  profile    each artist's own W^2 row -- their shared-neighbour
+             profile -- truncated to its 96 largest entries and
+             L2-renormalised, stored SPARSE (see the section catalogue
+             below). Two artists are close when their length-2
+             neighbourhoods coincide. This is the validated profile
+             geometry: measured against exact W^2 rows it preserves
+             the space (RV 0.833, NN@10 6.98 at width 96), where every
+             dense factor of the same operator failed (best RV 0.675).
+             A truncated row's information is WHICH artist-columns its
+             entries sit on, so no dense encoding can carry it; the
+             eigenvector construction this replaces scored RV 0.451.
+             The profile rows, not the spectral ones, are the source
+             of the neighbours section.
 
 Adjacency weights are GEOMETRY weights (see GEOMETRY_WEIGHTS below),
 not the connection graph's: the connection graph weights provenance
@@ -48,44 +55,64 @@ are skipped, and the manifest summary records fields, per-field
 coverage, and the skip reasons. Era/date signals are deliberately NOT
 included: dated activity is only partially present in the index.
 
-Neighbours are extracted with an Annoy angular index over the joint
-vector concat[profile, s * signals], where s is derived per snapshot so
-the signals block's average row-norm over indexed artists is 10% of the
+Neighbours are the top-50 of the joint profile+signals cosine,
+computed EXACTLY: the joint cosine is the concatenation cosine expanded
+by blocks -- (profile dot + s^2 * signals dot) / (sqrt(1 + s^2*|sig_a|^2)
+* sqrt(1 + s^2*|sig_b|^2)) -- where s is derived per snapshot so the
+signals block's average row-norm over indexed artists is 10% of the
 profile block's: semantic seasoning, capped well below the
-evidence-based geometry. The profile_embedding section itself is
-unchanged. Annoy is ONLY the indexing/extraction layer over the custom
-vectors -- it is not an embedding method. The index is built on disk
-next to the index root and discarded: at 1.6M rows it is far too large
-to ship, and only the extracted neighbours are written.
+evidence-based geometry. Profile dots come from inverted-index
+accumulation over the truncated rows (block Gram products; rows are
+unit-norm, so an accumulated dot over shared support IS the profile
+cosine and the candidate set is complete -- no approximate funnel can
+miss a true neighbour). Pairs whose only overlap is signals are
+admitted through a bounded fill pass: a signals-only score cannot
+exceed the product of the two artists' signals norm shares, so the
+fill runs only where that bound can reach the written top-50. There
+is no Annoy index and no approximate step anywhere in the extraction.
 
 Writes four new sections into the same root, in the static-index Pack
 format, and registers them in manifest.json (install-index.py rewrites
 all sections generically, so no further wiring is needed to publish):
 
-  embedding / profile_embedding / signals
+  embedding / signals
              one row per artist, block_size 512:
              {"dim":128, "scales":[f,...], "data":"<base64>"}
              data is row-major int8; value = q * scale, where
              scale = max|row| / 127 (0 for all-zero rows).
+  profile_embedding
+             one SPARSE row per artist, block_size 512:
+             {"width":96, "counts":[c,...], "indices":"<base64>",
+              "values":"<base64>", "scales":[f,...]}
+             indices is little-endian int32 (artist columns, strictly
+             ascending within each row), values is int8 with the same
+             per-row scale contract as the dense sections; row r holds
+             counts[r] (<= 96) entries. Isolated artists have count 0.
   neighbors  one row per artist, block_size 512:
              {"counts":[c,...], "indices":"<base64>", "scores":"<base64>"}
              indices is little-endian int32, scores is int8 round(cos*127);
              row r holds counts[r] (<= 50) neighbours, best first,
              excluding the artist itself; isolated artists have count 0.
-             Cosines are over the joint profile+signals vector.
+             Cosines are over the joint profile+signals metric above.
 
 A self-check re-reads all four sections and fails loudly on any
-mismatch: row counts vs manifest stats, finite scales, payload lengths,
-no self-neighbours, in-range indices, non-increasing scores per row,
-written top-1 cosines recomputed from the joint vector, a recall check
--- sampled artists' top-1 cosine must not trail the brute-force best
-over a random 20k-artist candidate subset by > 0.05 -- and the realised
-signals/profile norm ratio within 0.09-0.11.
+mismatch: row counts vs manifest stats, finite scales, payload lengths
+(sparse blocks: counts sum to the indices/values payload lengths,
+indices strictly ascending and in range), no self-neighbours,
+non-increasing scores per row, written top-1 cosines recomputed from
+the joint metric, an exactness check -- sampled artists' written
+neighbour rows must match a from-scratch exact top-50 recomputation
+(indices equal up to score ties, scores within int8 rounding) -- and
+the realised signals norm share: the mean of s^2*|sig|^2 over live
+artists within 0.09^2-0.11^2 against unit profile norms.
 
 Embeddings are a per-snapshot artifact: this script runs against one
 built index root (one corpus snapshot), never as part of a site deploy.
 
 Usage: embeddings.py <index-root> [--dim 128] [--nn 50] [--trees 24]
+(--dim is the spectral width; the profile support cap is PROFILE_WIDTH.
+--trees is accepted for workflow compatibility and ignored: neighbour
+extraction is exact and has no forest.)
 """
 import argparse
 import base64
@@ -125,8 +152,14 @@ BLOCK = 512          # artists per section block, as topology's EDGES
 OVERSAMPLE = 24
 ITERATIONS = 3
 SEED = 11
-TREES = 24           # Annoy forest size for neighbour extraction
-SEARCH_K_FACTOR = 5  # search_k = factor * trees * nn (Annoy default: 1x)
+TREES = 24           # vestigial: --trees default; the flag is accepted
+                     # and ignored (exact extraction has no forest)
+PROFILE_WIDTH = 96   # support cap of the truncated W^2 profile rows
+HEAVY_T = 20_000     # posting-length split in the extraction diagnostic:
+                     # columns appearing in more truncated rows than
+                     # this are the hub columns the cost model watches
+FILL_BLOCK = 64      # query rows per signals-fill block (bounds the
+                     # dense signals score matrix's memory)
 
 
 def log(*a):
@@ -391,23 +424,59 @@ def embed(W, dim):
     return U, evals
 
 
-def embed_profile(W, dim):
-    """Profile-space embedding: top eigenvectors of P = W^2.
+def build_profile_rows(W, width):
+    """Sparse profile rows: the validated profile geometry.
 
-    P is applied as two sparse matvecs; the (dense, huge) W^2 matrix is
-    never formed. Rows are L2-normalised, so cosine between rows of the
-    embedding reflects shared length-2 neighbourhoods.
+    Each artist's row is their W^2 shared-neighbour profile row over
+    the doctrine-weighted adjacency, truncated to its `width` largest
+    entries and L2-renormalised -- the construction GEOMETRY-VALIDATION
+    measured against exact W^2 rows (RV 0.833 / NN@10 6.98 at width
+    96). W^2 is applied block-wise as two sparse matmuls and never
+    materialised whole. Returns (P, stats): P is the (n, n) CSR of
+    truncated rows (indices ascending within each row, as the payload
+    schema requires); stats records total nnz, mean support and the
+    saturated-row count (rows whose exact support reached the cap).
     """
-    def P(X):
-        return W @ (W @ X)
-
-    V, evals = range_eig(P, W.shape[0], dim)
-    log("profile eigh done; top eigenvalues", np.round(evals[:5], 1))
-    assert evals[-1] >= -1e-3 * max(float(evals[0]), 1.0), evals[-1]  # PSD
-    norms = np.linalg.norm(V, axis=1)
-    live = norms > 0
-    V[live] /= norms[live, None]
-    return V, evals
+    n = W.shape[0]
+    indptr = np.zeros(n + 1, dtype=np.int64)
+    idx_parts, val_parts = [], []
+    total_nnz = 0
+    saturated = 0
+    for s in range(0, n, BLOCK):
+        e = min(s + BLOCK, n)
+        B = (W[s:e] @ W).tocsr()
+        bp, bi, bd = B.indptr, B.indices, B.data
+        for r in range(e - s):
+            a, b = bp[r], bp[r + 1]
+            seg_i, seg_v = bi[a:b], bd[a:b]
+            if b - a >= width:
+                saturated += 1
+            if b - a > width:
+                keep = np.argpartition(-seg_v, width)[:width]
+                seg_i, seg_v = seg_i[keep], seg_v[keep]
+            order = np.argsort(seg_i, kind="stable")
+            seg_i, seg_v = seg_i[order], seg_v[order]
+            nrm = float(np.sqrt((seg_v.astype(np.float64) ** 2).sum()))
+            if nrm > 0:
+                seg_v = (seg_v / nrm).astype(np.float32)
+            else:
+                seg_i, seg_v = seg_i[:0], seg_v[:0]
+            idx_parts.append(seg_i.astype(np.int32))
+            val_parts.append(seg_v.astype(np.float32))
+            indptr[s + r + 1] = indptr[s + r] + len(seg_i)
+            total_nnz += len(seg_i)
+        if (s // BLOCK) % 200 == 0:
+            log("profile rows", e, "/", n)
+    P = sparse.csr_matrix(
+        (np.concatenate(val_parts) if val_parts else np.empty(0, np.float32),
+         np.concatenate(idx_parts) if idx_parts else np.empty(0, np.int32),
+         indptr), shape=(n, n))
+    stats = {"width": width, "total_nnz": int(total_nnz),
+             "mean_support": total_nnz / n if n else 0.0,
+             "saturated_rows": int(saturated)}
+    log("profile rows built:", total_nnz, "entries, mean support",
+        round(stats["mean_support"], 2), ", saturated rows", saturated)
+    return P, stats
 
 
 def write_embedding(root, U, name):
@@ -425,51 +494,145 @@ def write_embedding(root, U, name):
     return pack.finish()
 
 
-def nearest_annoy(X, live_ids, nn, trees, root):
-    """Top-nn cosine neighbours of the joint vectors, via Annoy.
+def write_sparse_rows(root, P, name, width):
+    """Write a sparse row section in the neighbors Pack idiom.
 
-    Annoy (angular metric) is purely the extraction index over the
-    custom vectors. Only artists in live_ids (nonzero profile row) are
-    indexed: they are the ones who get neighbours and can be returned
-    as one. The index lives on disk beside the index root and is
-    deleted afterwards -- it is a build scratch artifact, far too
-    large to publish.
+    Block schema: {"width": cap, "counts": [...], "indices": b64 int32
+    LE, "values": b64 int8, "scales": [...]} -- counts/indices/values
+    exactly as write_neighbors, values quantised per row with the
+    dense sections' scale contract (scale = max|row| / 127).
     """
-    from annoy import AnnoyIndex
+    for old in root.glob(name + "-*.bin"):
+        old.unlink()
+    pack = index.Pack(root, name)
+    indptr, indices, data = P.indptr, P.indices, P.data
+    for s in range(0, P.shape[0], BLOCK):
+        e = min(s + BLOCK, P.shape[0])
+        counts = np.diff(indptr[s:e + 1])
+        seg_i = indices[indptr[s]:indptr[e]]
+        seg_v = data[indptr[s]:indptr[e]]
+        scales = np.zeros(e - s)
+        q = np.zeros(len(seg_v), dtype=np.int8)
+        pos = 0
+        for r in range(e - s):
+            c = int(counts[r])
+            if c:
+                row = seg_v[pos:pos + c]
+                sc = float(np.abs(row).max()) / 127.0
+                scales[r] = sc
+                if sc > 0:
+                    q[pos:pos + c] = np.round(row / sc).astype(np.int8)
+            pos += c
+        pack.add({"width": width, "counts": counts.tolist(),
+                  "indices": base64.b64encode(
+                      seg_i.astype("<i4").tobytes()).decode(),
+                  "values": base64.b64encode(q.tobytes()).decode(),
+                  "scales": scales.tolist()})
+    return pack.finish()
 
-    n, dim = X.shape
+
+def nearest_exact(P, S, scale, nn):
+    """Exact top-nn neighbours of the joint profile+signals metric.
+
+    The joint cosine is the concatenation cosine expanded by blocks:
+        (P[a].P[b] + s^2 * S[a].S[b]) / (jn[a] * jn[b]),
+    jn[i] = sqrt(1 + s^2*|S[i]|^2), profile rows unit-norm. Profile
+    dots are accumulated exactly by block Gram products over the
+    truncated rows (an artist sharing no support column with the
+    query has profile cosine exactly 0, so the candidate set is
+    complete); the signals term is a dense dot over each candidate
+    set. Only live artists (nonzero profile row) get neighbours and
+    can be returned as one. Pairs whose ONLY overlap is signals are
+    handled by a bounded fill pass: their score is at most
+    sfac[a] * sfac[b] with sfac[i] = s*|S[i]| / jn[i], so the fill
+    (a dense signals scan) runs only for queries whose written
+    top-nn that bound can still reach.
+    """
+    n = P.shape[0]
+    s2 = float(scale) ** 2
+    if S.shape[1]:
+        sig_ss = s2 * np.einsum("ij,ij->i", S, S).astype(np.float64)
+    else:
+        sig_ss = np.zeros(n, dtype=np.float64)
+    jn = np.sqrt(1.0 + sig_ss)
+    live = np.flatnonzero(np.diff(P.indptr) > 0)
+    live_mask = np.zeros(n, dtype=bool)
+    live_mask[live] = True
+    # Pre-flight instrumentation: the accumulation cost is
+    # sum |posting|^2 over the truncated rows' columns; log it (and
+    # the heavy-column count) before the expensive pass, so a future
+    # denser snapshot shows its diagnosis in the log up front.
+    postings = np.asarray(P.getnnz(axis=0)).ravel().astype(np.int64)
+    log("neighbour extraction: nnz", int(P.nnz), "live artists",
+        len(live), "heavy columns (posting >", HEAVY_T, ")",
+        int((postings > HEAVY_T).sum()), "sum |posting|^2",
+        int((postings ** 2).sum()))
     best_i = np.full((n, nn), -1, dtype=np.int32)
     best_v = np.full((n, nn), -2.0, dtype=np.float32)
-    if len(live_ids) == 0:
+    if len(live) == 0:
         return best_i, best_v
-    path = Path(root) / "annoy-index.tmp"
-    path.unlink(missing_ok=True)
-    idx = AnnoyIndex(dim, "angular")
-    idx.on_disk_build(str(path))
-    for k, a in enumerate(live_ids):
-        idx.add_item(k, X[a].tolist())
-        if (k + 1) % 400_000 == 0:
-            log("annoy add", k + 1, "/", len(live_ids))
-    idx.build(trees)
-    log("annoy index built:", len(live_ids), "items,", trees, "trees")
-    search_k = SEARCH_K_FACTOR * trees * nn
-    for k, a in enumerate(live_ids):
-        ids, dists = idx.get_nns_by_item(k, nn + 1, search_k,
-                                         include_distances=True)
-        out = 0
-        for j, dist in zip(ids, dists):
-            b = int(live_ids[j])
-            if b == a:
+    sfac = np.sqrt(sig_ss) / jn
+    smax = float(sfac[live].max())
+    PT = P.T.tocsr()
+    fill = []
+    for s in range(0, n, BLOCK):
+        e = min(s + BLOCK, n)
+        G = (P[s:e] @ PT).tocsr()
+        for r in range(e - s):
+            a = s + r
+            if not live_mask[a]:
                 continue
-            best_i[a, out] = b
-            best_v[a, out] = 1.0 - 0.5 * float(dist) ** 2  # angular -> cos
-            out += 1
-            if out == nn:
-                break
-        if (k + 1) % 400_000 == 0:
-            log("annoy query", k + 1, "/", len(live_ids))
-    idx.unload()
-    path.unlink(missing_ok=True)
+            lo, hi = G.indptr[r], G.indptr[r + 1]
+            cand, pdot = G.indices[lo:hi], G.data[lo:hi]
+            keep = cand != a
+            cand, pdot = cand[keep], pdot[keep]
+            if S.shape[1] and len(cand):
+                sdot = S[cand] @ S[a]
+            else:
+                sdot = np.zeros(len(cand), dtype=np.float32)
+            scores = (pdot + s2 * sdot) / (jn[a] * jn[cand])
+            pos = scores > 0
+            cand, scores = cand[pos], scores[pos]
+            if len(cand) > nn:
+                top = np.argpartition(-scores, nn)[:nn]
+                cand, scores = cand[top], scores[top]
+            order = np.argsort(-scores, kind="stable")
+            cand, scores = cand[order], scores[order]
+            best_i[a, :len(cand)] = cand
+            best_v[a, :len(cand)] = scores
+            bound = float(sfac[a]) * smax
+            if bound > 0 and (len(cand) < nn or
+                              (len(scores) and scores[-1] <= bound)):
+                fill.append(a)
+        if (s // BLOCK) % 200 == 0:
+            log("neighbour extraction", e, "/", n)
+    if fill:
+        log("signals-only fill for", len(fill), "artists")
+        Sl = S[live]
+        jl = jn[live]
+        for s in range(0, len(fill), FILL_BLOCK):
+            qs = np.array(fill[s:s + FILL_BLOCK])
+            M = (S[qs] @ Sl.T).astype(np.float64)
+            M = M * s2 / (jn[qs][:, None] * jl[None, :])
+            for i, a in enumerate(qs):
+                row = M[i]
+                k = min(nn, len(live))
+                top = np.argpartition(-row, k - 1)[:k] if k else []
+                pool = {}
+                have = best_i[a] >= 0
+                for j, v in zip(best_i[a][have], best_v[a][have]):
+                    pool[int(j)] = float(v)
+                for t in top:
+                    j = int(live[t])
+                    if j != a and row[t] > 0:
+                        pool[j] = max(pool.get(j, 0.0), float(row[t]))
+                items = sorted(pool.items(),
+                               key=lambda kv: -kv[1])[:nn]
+                best_i[a] = -1
+                best_v[a] = -2.0
+                for t, (j, v) in enumerate(items):
+                    best_i[a, t] = j
+                    best_v[a, t] = v
     return best_i, best_v
 
 
@@ -495,10 +658,20 @@ def write_neighbors(root, best_i, best_v):
     return pack.finish()
 
 
-def check(root, m, X, dim, nn, sig_dim):
+def read_dense_rows(root, m, section):
+    """Dequantised rows of a dense int8 section, as one float32 array."""
+    out = []
+    for block in index.read_blocks(root, m, section):
+        raw = np.frombuffer(base64.b64decode(block["data"]), dtype=np.int8)
+        q = raw.reshape(len(block["scales"]), block["dim"]).astype(np.float32)
+        out.append(q * np.asarray(block["scales"], dtype=np.float32)[:, None])
+    return np.concatenate(out) if out else np.zeros((0, 0), np.float32)
+
+
+def check(root, m, P, S, scale, dim, width, nn):
     n = m["stats"]["artist"]
-    for section, want in (("embedding", dim), ("profile_embedding", dim),
-                          ("signals", sig_dim)):
+    sig_dim = int(S.shape[1])
+    for section, want in (("embedding", dim), ("signals", sig_dim)):
         rows = 0
         for block in index.read_blocks(root, m, section):
             raw = base64.b64decode(block["data"])
@@ -507,15 +680,50 @@ def check(root, m, X, dim, nn, sig_dim):
             assert all(np.isfinite(block["scales"]))
             rows += len(block["scales"])
         assert rows == n, (section, rows, n)
-    # realised norm ratio over the indexed (live profile) population
+    # sparse profile section: payload shape per the sparse schema
+    rows = 0
+    for block in index.read_blocks(root, m, "profile_embedding"):
+        assert block["width"] == width, (block["width"], width)
+        counts = block["counts"]
+        idx = np.frombuffer(base64.b64decode(block["indices"]), dtype="<i4")
+        val = np.frombuffer(base64.b64decode(block["values"]), dtype=np.int8)
+        assert len(idx) == len(val) == sum(counts), "sparse payload lengths"
+        assert len(block["scales"]) == len(counts)
+        assert all(np.isfinite(block["scales"]))
+        pos = 0
+        for c in counts:
+            seg = idx[pos:pos + c]
+            assert (seg[:-1] < seg[1:]).all(), "indices not ascending"
+            assert c == 0 or (seg[0] >= 0 and seg[-1] < n), "index range"
+            pos += c
+        rows += len(counts)
+    assert rows == n, ("profile_embedding", rows, n)
+    live = np.diff(P.indptr) > 0
+    s2 = float(scale) ** 2
     if sig_dim:
-        prof = X[:, :dim]
-        live = np.linalg.norm(prof, axis=1) > 0
-        ratio = float(np.linalg.norm(X[live, dim:], axis=1).mean() /
-                      np.linalg.norm(prof[live], axis=1).mean())
-        assert 0.09 <= ratio <= 0.11, ratio
-        log("signals/profile norm ratio:", round(ratio, 4))
-    Xn = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-9)
+        sig_ss = s2 * np.einsum("ij,ij->i", S, S).astype(np.float64)
+    else:
+        sig_ss = np.zeros(n, dtype=np.float64)
+    jn = np.sqrt(1.0 + sig_ss)
+
+    def joint_cos(a, b):
+        pdot = float(P[a].multiply(P[b]).sum())
+        sdot = float(S[a] @ S[b]) if sig_dim else 0.0
+        return (pdot + s2 * sdot) / (jn[a] * jn[b])
+
+    # realised signals norm share over the live population, verified
+    # against the STORED signals: recompute the scale from them by the
+    # build derivation, and confirm the mean of s^2*|sig|^2 sits in the
+    # squared 10% band against unit profile norms.
+    if sig_dim and scale > 0:
+        stored = read_dense_rows(root, m, "signals")
+        denom = float(np.linalg.norm(stored[live], axis=1).mean())
+        recomputed = SIGNALS_RATIO / denom if denom > 0 else 0.0
+        assert abs(recomputed - scale) <= 0.05 * scale, (recomputed, scale)
+        share = float((s2 * np.einsum("ij,ij->i", stored, stored))[live]
+                      .mean())
+        assert 0.09 ** 2 <= share <= 0.11 ** 2, share
+        log("signals squared norm share:", round(share, 5))
     rows = 0
     sampled = []
     for block in index.read_blocks(root, m, "neighbors"):
@@ -530,62 +738,73 @@ def check(root, m, X, dim, nn, sig_dim):
             assert (row[:-1] >= row[1:]).all(), "scores not non-increasing"
             assert rows + r not in idx[pos:pos + c], "self-neighbour"
             if c and len(sampled) < 8 and (rows + r) % 9973 == 0:
-                sampled.append((rows + r, int(idx[pos]), int(row[0])))
+                sampled.append((rows + r, idx[pos:pos + c].copy(),
+                                row.copy()))
             pos += c
         rows += len(counts)
     assert rows == n, (rows, n)
     assert sampled or n <= 20_000, "self-check sampled no neighbours"
-    # written top-1 cosines must match the joint vectors they came from
-    for a, b, s in sampled:
-        cos = float(Xn[a] @ Xn[b])
-        assert abs(cos - s / 127) < 0.02, (a, b, cos, s / 127)
-    # recall: Annoy's top-1 must not trail a dumb 20k-subset scan by much
-    rng = np.random.default_rng(SEED)
-    subset = rng.choice(n, size=min(20_000, n), replace=False)
-    sub = Xn[subset]
-    for a, b, s in sampled:
-        sims = sub @ Xn[a]
-        sims[subset == a] = -2.0
-        best_sub = float(sims.max())
-        cos = float(Xn[a] @ Xn[b])
-        assert cos >= best_sub - 0.05, (a, cos, best_sub)
+    # written top-1 cosines must match the joint metric they came from
+    for a, widx, wsco in sampled:
+        cos = joint_cos(a, int(widx[0]))
+        assert abs(cos - int(wsco[0]) / 127) < 0.02, (a, cos, wsco[0] / 127)
+    # exactness: extraction is exact, so a sampled artist's written row
+    # must match a from-scratch recomputation of the joint metric
+    # against every live artist (indices equal up to score ties,
+    # scores within int8 rounding) -- strictly stronger than the
+    # recall check this replaces.
+    for a, widx, wsco in sampled:
+        pdot = (P @ P[a].T).toarray().ravel()
+        sdot = S @ S[a] if sig_dim else np.zeros(n, dtype=np.float32)
+        exact = (pdot + s2 * sdot) / (jn[a] * jn)
+        exact[~live] = -1.0
+        exact[a] = -1.0
+        written = {int(j): int(s) / 127 for j, s in zip(widx, wsco)}
+        for j, s in written.items():
+            assert abs(exact[j] - s) <= 1 / 127 + 0.002, (a, j, exact[j], s)
+        if written:
+            floor = min(written.values())
+            outside = exact.copy()
+            outside[list(written)] = -1.0
+            assert outside.max() <= floor + 1 / 127 + 0.002, \
+                (a, float(outside.max()), floor)
     log("self-check passed:", n, "artists,", len(sampled), "sampled neighbours")
 
 
 def build(root, dim, nn, trees):
+    log("--trees", trees, "accepted and ignored: neighbour extraction "
+        "is exact and has no forest")
     m = orjson.loads((root / "manifest.json").read_bytes())
     assert m["edge_encoding"] == "category-v1", m["edge_encoding"]
     W, cat_counts = build_adjacency(root, m)
     S, fields, coverage, skipped = build_signals(root, m, cat_counts)
     del cat_counts
     U, evals = embed(W, dim)
-    V, pevals = embed_profile(W, dim)
+    P, pstats = build_profile_rows(W, PROFILE_WIDTH)
     del W
-    # Joint neighbour space: profile rows (unit norm when live) plus the
-    # signals block scaled so its average row-norm over live artists is
-    # SIGNALS_RATIO x the profile block's. The profile section itself
-    # is written unscaled and unchanged.
-    live = np.linalg.norm(V, axis=1) > 0
+    # Joint neighbour metric: profile rows (unit norm when live) plus
+    # the signals block scaled so its average row-norm over live
+    # artists is SIGNALS_RATIO x the profile block's. The profile
+    # section itself is written unscaled and unchanged. Live profile
+    # row norms are 1 by construction (see build_profile_rows).
+    live = np.diff(P.indptr) > 0
     sig_norms = np.linalg.norm(S, axis=1)
     denom = float(sig_norms[live].mean()) if live.any() else 0.0
-    scale = SIGNALS_RATIO * float(np.linalg.norm(V[live], axis=1).mean()) \
-        / denom if denom > 0 else 0.0
-    X = np.concatenate([V, scale * S], axis=1) if S.shape[1] else V
+    scale = SIGNALS_RATIO / denom if denom > 0 else 0.0
     log("signals:", S.shape[1], "dims, scale", round(scale, 6),
         "skipped:", skipped or "none")
     emb = write_embedding(root, U, "embedding")
-    pemb = write_embedding(root, V, "profile_embedding")
+    pemb = write_sparse_rows(root, P, "profile_embedding", PROFILE_WIDTH)
     sig = write_embedding(root, S, "signals")
-    live_ids = np.flatnonzero(live)
-    best_i, best_v = nearest_annoy(X, live_ids, nn, trees, root)
+    best_i, best_v = nearest_exact(P, S, scale, nn)
     nei = write_neighbors(root, best_i, best_v)
     empty = int((best_i[:, 0] < 0).sum())
     del best_i, best_v
     m["sections"]["embedding"] = {**emb, "block_size": BLOCK, "dim": dim,
                                   "encoding": "int8-rowscale-b64"}
     m["sections"]["profile_embedding"] = {**pemb, "block_size": BLOCK,
-                                          "dim": dim,
-                                          "encoding": "int8-rowscale-b64"}
+                                          "width": PROFILE_WIDTH,
+                                          "encoding": "sparse-topk-b64"}
     m["sections"]["signals"] = {**sig, "block_size": BLOCK,
                                 "dim": int(S.shape[1]),
                                 "encoding": "int8-rowscale-b64"}
@@ -600,10 +819,12 @@ def build(root, dim, nn, trees):
             "embedding": "custom spectral: top eigenvectors of "
                          "D^-1/2 W D^-1/2 (randomised range finder, "
                          "CholeskyQR)",
-            "profile_embedding": "custom profile-space: top eigenvectors "
-                                 "of W^2, applied as two sparse matvecs "
-                                 "(randomised range finder, CholeskyQR), "
-                                 "rows L2-normalised",
+            "profile_embedding": "custom profile-space: each artist's "
+                                 "W^2 shared-neighbour row truncated "
+                                 "to its 96 largest entries, rows "
+                                 "L2-normalised, stored sparse "
+                                 "(validated construction: RV 0.833 / "
+                                 "NN@10 6.98 vs exact W^2 at width 96)",
             "signals": "semantic side-vector from index data only "
                        "(category mix, role mix, type facets, "
                        "popularity when a rank index is present in "
@@ -614,18 +835,25 @@ def build(root, dim, nn, trees):
                     "skipped": skipped,
                     "nn_scale": scale, "nn_ratio_target": SIGNALS_RATIO},
         "neighbors": {"source": "profile_embedding + signals "
-                                "(joint vector, signals scaled to "
-                                "10% of profile row-norm)",
-                      "extraction": "Annoy angular index (approximate "
-                                    "nearest-neighbour extraction over "
-                                    "the custom joint vectors)",
-                      "n_trees": trees,
-                      "search_k": SEARCH_K_FACTOR * trees * nn},
+                                "(joint cosine: sparse profile dot "
+                                "plus s^2-weighted signals dot, "
+                                "signals scaled to 10% of profile "
+                                "row-norm)",
+                      "extraction": "exact inverted-index "
+                                    "accumulation over the truncated "
+                                    "profile rows, with a bounded "
+                                    "signals-only fill pass; no "
+                                    "approximate index"},
         "eigenvalues_top": [round(float(x), 6) for x in evals[:8]],
-        "profile_eigenvalues_top": [round(float(x), 3) for x in pevals[:8]],
+        "profile_truncation": {"width": PROFILE_WIDTH,
+                                "total_nnz": pstats["total_nnz"],
+                                "mean_support":
+                                    round(pstats["mean_support"], 3),
+                                "saturated_rows":
+                                    pstats["saturated_rows"]},
         "artists_without_neighbours": empty}
     log("sections written; artists without neighbours:", empty)
-    check(root, m, X, dim, nn, int(S.shape[1]))
+    check(root, m, P, S, scale, dim, PROFILE_WIDTH, nn)
     (root / "manifest.json").write_bytes(orjson.dumps(m))
     print("embeddings complete", m["stats"]["artist"], "artists", flush=True)
 
