@@ -1,7 +1,7 @@
 {
  "name": "MusicAtlas arithmetic quantity/intensifier lexicon",
- "version": "2.0",
- "date": "2026-12-06",
+ "version": "2.1",
+ "date": "2026-12-07",
  "scale": "dosage in (0,1); consumed by web/arithmetic.js INTENSIFIERS (longest-match-first, clause-initial) and POSTPOSED (postposed frame), and reusable as magnitude vocabulary for the tiny parser model. v2.0: casual/internet head of usage, postposed forms (frame:'postposed'), spelling aliases (origin:'alias'), and an elongation rule object.",
  "default_magnitude": 0.3,
  "bands": {
@@ -1782,5 +1782,687 @@
    "far"
   ],
   "note": "Canonical doubles are not elongation: the 'll' in 'really' is base spelling. Collapse maps 'reallyyy' to the alias 'realy' and 'hellaaa' to the alias 'hela', which carry the canonical magnitudes, so the chain lands correctly. Implemented in the parser for the clause's first word; multi-word phrases are reached through their alias entries instead (e.g. 'a lott')."
- }
+ },
+  "modifiers": {
+    "status": "initial research vocabulary; not active parser rules",
+    "types": {
+      "operand": "point or distribution in a shared semantic space",
+      "magnitude": "signed real displacement coefficient; overshoot allowed",
+      "modifier": "typed, reference-bound function or constraint on one or more instances of the same semantic type"
+    },
+    "binding": {
+      "reference": "explicit instance id; never inferred from adjacency alone",
+      "scope": "operand or magnitude, determined per sense",
+      "composition": "ordered nested application when known; otherwise unresolved",
+      "constraints": "retain unresolved bounds/tolerances until a point-valued magnitude is selected",
+      "polarity": "apply degree transformations to absolute dosage then restore sign unless explicitly defined otherwise",
+      "anchor_semantics": "anchor is the resolved quantity phrase, including any compound modifier; bindings annotate scope, not an instruction to apply it twice. value is an explicit signed scalar. null anchor uses the existing default.",
+      "span": "half-open Unicode code point offsets into the exact example text; binding span identifies the modifier occurrence."
+    },
+    "entries": [
+      {
+        "id": "magnitude.restrict",
+        "forms": [
+          "just",
+          "only"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Restrictive or downtoning sense; preserve observed compound anchors; not a universal scale factor."
+      },
+      {
+        "id": "magnitude.emphasis",
+        "forms": [
+          "very",
+          "so",
+          "really",
+          "super",
+          "incredibly",
+          "absurdly",
+          "ever so",
+          "even"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Degree modification of an existing magnitude, distinct from standalone dosage senses."
+      },
+      {
+        "id": "magnitude.approach",
+        "forms": [
+          "almost",
+          "nearly"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Approach a magnitude without asserting equality; no fixed epsilon."
+      },
+      {
+        "id": "magnitude.approximate",
+        "forms": [
+          "roughly",
+          "approximately",
+          "about"
+        ],
+        "scope": "magnitude",
+        "operation": "constraint",
+        "note": "Approximate a reference value; tolerance is contextual."
+      },
+      {
+        "id": "magnitude.lower-bound",
+        "forms": [
+          "at least",
+          "no less than"
+        ],
+        "scope": "magnitude",
+        "operation": "constraint",
+        "note": "Lower bound on the referenced quantity; not clipping a predicted signed displacement."
+      },
+      {
+        "id": "magnitude.upper-bound",
+        "forms": [
+          "at most",
+          "no more than"
+        ],
+        "scope": "magnitude",
+        "operation": "constraint",
+        "note": "Upper bound on the referenced quantity; not clipping a predicted signed displacement."
+      },
+      {
+        "id": "magnitude.exact",
+        "forms": [
+          "exactly",
+          "literally",
+          "precisely"
+        ],
+        "scope": "magnitude",
+        "operation": "constraint",
+        "note": "Exact reading when attached to an explicit magnitude; discourse emphasis alone has no dose."
+      },
+      {
+        "id": "magnitude.scale",
+        "forms": [
+          "half",
+          "twice",
+          "double",
+          "triple",
+          "doubly",
+          "threefold",
+          "tenfold"
+        ],
+        "scope": "magnitude",
+        "operation": "scale",
+        "note": "Exact multiplicative interpretation only when an explicit magnitude is referenced. Standalone exclusions remain."
+      },
+      {
+        "id": "magnitude.excess",
+        "forms": [
+          "too"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Exceeds a contextual threshold; not a universal increase."
+      },
+      {
+        "id": "magnitude.comparative",
+        "forms": [
+          "more"
+        ],
+        "scope": "magnitude",
+        "operation": "contextual",
+        "note": "Explicit comparative in compound quantity anchors; bare more remains a grammatical operator."
+      },
+      {
+        "id": "magnitude.elongation",
+        "forms": [],
+        "scope": "magnitude",
+        "operation": "elongation",
+        "note": "Uses the existing elongation rule; modifies absolute dose before applying polarity."
+      },
+      {
+        "id": "operand.temporal",
+        "forms": [
+          "early",
+          "late",
+          "classic"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Select a temporal subset of the referenced operand; unresolved unless metadata supports it."
+      },
+      {
+        "id": "operand.attribute",
+        "forms": [
+          "acoustic",
+          "instrumental",
+          "live"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Restrict by recording or musical attributes; not a fixed direction."
+      },
+      {
+        "id": "operand.representative",
+        "forms": [
+          "typical",
+          "traditional",
+          "pure"
+        ],
+        "scope": "operand",
+        "operation": "contextual",
+        "note": "Select a representative or more narrowly defined distribution; semantics require grounding."
+      },
+      {
+        "id": "operand.exact",
+        "forms": [
+          "literally",
+          "exactly",
+          "specifically"
+        ],
+        "scope": "operand",
+        "operation": "constraint",
+        "note": "Specify referent identity in a suitable context; does not itself increase dosage."
+      },
+      {
+        "id": "operand.exclusive",
+        "forms": [
+          "only",
+          "exclusively"
+        ],
+        "scope": "operand",
+        "operation": "restrict",
+        "note": "Restrict the referenced target or mixture support."
+      }
+    ],
+    "scale_factors": {
+      "half": 0.5,
+      "twice": 2,
+      "double": 2,
+      "triple": 3,
+      "doubly": 2,
+      "threefold": 3,
+      "tenfold": 10
+    },
+    "observations": [
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "barely",
+        "output": "just barely",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "ever so",
+        "input": "slightly",
+        "output": "ever so slightly",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a tiny bit",
+        "output": "a tiny bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "a touch",
+        "output": "just a touch",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a smidge",
+        "output": "a smidge more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a wee bit",
+        "output": "a wee bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "a tad",
+        "output": "just a tad",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "only",
+        "input": "slightly",
+        "output": "only slightly",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a touch",
+        "output": "a touch more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "slightly",
+        "output": "just slightly",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a shade",
+        "output": "a shade more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a tad",
+        "output": "a tad more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "a little",
+        "output": "just a little",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "just",
+        "input": "a bit",
+        "output": "just a bit",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a little bit",
+        "output": "a little bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a small bit",
+        "output": "a small bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a bit",
+        "output": "a bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a little",
+        "output": "a little more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a fair bit",
+        "output": "a fair bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a good bit",
+        "output": "a good bit more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "ever so",
+        "input": "much",
+        "output": "ever so much",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "so",
+        "input": "much",
+        "output": "so much",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "much",
+        "output": "much more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a good deal",
+        "output": "a good deal more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "very",
+        "input": "so",
+        "output": "so very",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "so",
+        "input": "very",
+        "output": "so very",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "so",
+        "input": "much more",
+        "output": "so much more",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "so much",
+        "output": "so much more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "loads",
+        "output": "loads more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a lot",
+        "output": "a lot more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "tons",
+        "output": "tons more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "very",
+        "input": "much more",
+        "output": "very much more",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a great deal",
+        "output": "a great deal more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "a whole lot",
+        "output": "a whole lot more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "far",
+        "output": "far more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.excess",
+        "form": "too",
+        "input": "much",
+        "output": "too much",
+        "placement": "before",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.comparative",
+        "form": "more",
+        "input": "way",
+        "output": "way more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      }
+    ],
+    "examples": [
+      {
+        "text": "operand_A but only slightly more like operand_B and way less like operand_C",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": "only slightly",
+            "sign": 1
+          },
+          {
+            "id": "magnitude_C",
+            "target": "operand_C",
+            "anchor": "way",
+            "sign": -1
+          }
+        ],
+        "bindings": [
+          {
+            "form": "only",
+            "modifier": "magnitude.restrict",
+            "refs": [
+              "magnitude_B"
+            ],
+            "span": [
+              14,
+              18
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but operand_B af",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": "af",
+            "sign": 1
+          }
+        ],
+        "bindings": [],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but a little bit more like early operand_B and less like operand_C",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "anchor": "a little bit more",
+            "sign": 1
+          },
+          {
+            "id": "magnitude_C",
+            "target": "operand_C",
+            "anchor": null,
+            "sign": -1
+          }
+        ],
+        "bindings": [
+          {
+            "form": "early",
+            "modifier": "operand.temporal",
+            "refs": [
+              "operand_B"
+            ],
+            "span": [
+              37,
+              42
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like operand_B and operand_C, both acoustic",
+        "operands": [
+          "operand_A",
+          "operand_B",
+          "operand_C"
+        ],
+        "magnitudes": [],
+        "bindings": [
+          {
+            "form": "acoustic",
+            "modifier": "operand.attribute",
+            "refs": [
+              "operand_B",
+              "operand_C"
+            ],
+            "span": [
+              54,
+              62
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but exactly 50% more like operand_B",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [
+          {
+            "id": "magnitude_B",
+            "target": "operand_B",
+            "value": 0.5
+          }
+        ],
+        "bindings": [
+          {
+            "form": "exactly",
+            "modifier": "magnitude.exact",
+            "refs": [
+              "magnitude_B"
+            ],
+            "span": [
+              14,
+              21
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "operand_A but more like literally operand_B",
+        "operands": [
+          "operand_A",
+          "operand_B"
+        ],
+        "magnitudes": [],
+        "bindings": [
+          {
+            "form": "literally",
+            "modifier": "operand.exact",
+            "refs": [
+              "operand_B"
+            ],
+            "span": [
+              24,
+              33
+            ]
+          }
+        ],
+        "status": "illustrative"
+      },
+      {
+        "text": "literally operand_A",
+        "operands": [
+          "operand_A"
+        ],
+        "magnitudes": [],
+        "bindings": [],
+        "unbound": [
+          {
+            "form": "literally",
+            "span": [
+              0,
+              9
+            ],
+            "reason": "possible discourse emphasis; no explicit magnitude or forced exact referent"
+          }
+        ],
+        "status": "ambiguous-illustrative"
+      }
+    ]
+  }
 }

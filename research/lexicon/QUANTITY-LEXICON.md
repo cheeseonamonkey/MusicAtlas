@@ -348,3 +348,39 @@ stupid, dumb, hella, far. Canonical doubles are not elongation — the
 | real (adverb sense) | Typed in some dialects ('real more X') but collides head-on with operand text — 'real' begins artist and direction names; the false-positive cost beats the coverage. |
 | simply (bare) | Ambiguous between downtoner ('simply a bit') and emphatic ('simply the best'); no single magnitude is defensible — the 'quite' problem in miniature. |
 | the obscurity tail (bulk) | Dropped by the round-2 obscurity rule — a form that needs a footnote to be recognised is tail, not vocabulary: passing (archaic), wondrously, fearfully / frightfully (dated BrE), jolly (dated BrE), scads / gobs (dated amount nouns), a sight / a power of (dialect amount nouns), a deal (dialect amount noun), odee (hyper-local NYC slang), verily, pure (Glasgow slang intensifier), awful (adverb sense), right / plumb / powerful (dialect adverb senses), a frightful amount, monstrously. |
+
+## 2.1 — Typed, reference-bound modifiers (research)
+
+The numerical anchors above remain unchanged. The quantity JSON now also carries
+`modifiers`: a vocabulary of scoped senses, candidate compound decompositions,
+and illustrative bindings. It is not a new parser grammar or a third source of
+numeric dosage values.
+
+- Operand: a point or distribution in the shared semantic space.
+- Magnitude: a signed real displacement coefficient (including overshoot).
+- Modifier<T>: a transformation or constraint on explicitly referenced instances
+  of T, where T is operand or magnitude. Multiple references are permitted.
+  Surface position is evidence, not the binding contract. Parts of speech,
+  morphology, dependency relations and attention are optional inference signals.
+
+For a move from A toward B, use A + α(B − A), after resolving operand and magnitude
+modifiers. For stacked modifiers retain application order; do not commute arbitrary
+functions. Ordinary degree scaling acts on |α| before restoring its sign. Exact
+multipliers have their mathematical factors; contextual modifiers have no invented
+coefficients. Bounds, exactness and approximate values constrain a magnitude rather
+than silently clamping it. Operand restrictions require appropriate grounding and
+metadata; a missing attribute is not evidence for a replacement target.
+
+A word can have several senses: “literally” may bind to an operand or an explicit
+magnitude, or be discourse emphasis with no semantic effect. The existing exclusions
+still apply to standalone quantities. “More” remains a comparative operator in the
+parser; its observed compound anchor differences are not a universal modifier rule.
+
+The compound observations reference existing input/output phrases by name, preserving
+all 242 numerical anchors and their provenance. They are lexical candidates, not
+verified causal decompositions or independent empirical measurements. Illustrative
+scope bindings are proposed supervision, not corpus annotations. Bindings include
+explicit instance references and half-open Unicode code point spans. A resolved
+compound anchor already includes its modifier: do not apply that modifier twice. The current parser
+continues using its existing tables; no new runtime behavior is enabled by this data.
+The arithmetic test checks parity with the runtime table and validates the references.

@@ -17,6 +17,60 @@ const assert = require('node:assert/strict');
 const { createGraph } = require('../web/graph.js');
 const { ArithmeticParsers } = require('../web/arithmetic.js');
 
+// Research lexicon parity and scope-reference integrity; modifiers are not runtime rules.
+{
+  const { Arithmetic } = require('../web/arithmetic.js');
+  const lexicon = require('../research/lexicon/quantity-lexicon.json');
+  const anchors = new Map(lexicon.entries.map(e => [e.phrase, e]));
+  const runtime = [...Arithmetic.INTENSIFIERS, ...Arithmetic.POSTPOSED];
+  assert.equal(anchors.size, lexicon.entries.length);
+  assert.equal(anchors.size, runtime.length);
+  for (const [phrase, magnitude] of runtime) assert.equal(anchors.get(phrase)?.magnitude, magnitude, phrase);
+  for (const [phrase] of Arithmetic.POSTPOSED) assert.equal(anchors.get(phrase).frame, 'postposed');
+  assert.equal(lexicon.default_magnitude, Arithmetic.DEFAULT_MAGNITUDE);
+  const { entries, observations, examples, scale_factors } = lexicon.modifiers;
+  const modifiers = new Map(entries.map(m => [m.id, m]));
+  assert.equal(modifiers.size, entries.length);
+  for (const m of entries) assert(['operand', 'magnitude'].includes(m.scope));
+  for (const [form, factor] of Object.entries(scale_factors)) {
+    assert(modifiers.get('magnitude.scale').forms.includes(form));
+    assert(Number.isFinite(factor) && factor > 0);
+  }
+  for (const o of observations) {
+    const m = modifiers.get(o.modifier);
+    assert.equal(m?.scope, 'magnitude');
+    assert(m.forms.includes(o.form));
+    assert(anchors.has(o.input) && anchors.has(o.output));
+    assert(['before', 'after'].includes(o.placement));
+    assert.equal(o.output, o.placement === 'before' ? o.form + ' ' + o.input : o.input + ' ' + o.form);
+    assert.equal(o.status, 'lexical-candidate');
+  }
+  for (const example of examples) {
+    const refs = new Map(example.operands.map(id => [id, 'operand']));
+    for (const m of example.magnitudes) {
+      assert(!refs.has(m.id));
+      assert.equal(refs.get(m.target), 'operand');
+      if ('anchor' in m) {
+        if (m.anchor !== null) assert(anchors.has(m.anchor));
+        assert([1, -1].includes(m.sign));
+      } else assert(Number.isFinite(m.value));
+      refs.set(m.id, 'magnitude');
+    }
+    for (const b of example.unbound || []) {
+      assert.equal([...example.text].slice(...b.span).join(''), b.form);
+      assert(b.reason);
+    }
+    for (const b of example.bindings) {
+      const m = modifiers.get(b.modifier);
+      assert(m?.forms.includes(b.form));
+      assert.equal([...example.text].slice(...b.span).join(''), b.form);
+      assert(b.refs.length && new Set(b.refs).size === b.refs.length);
+      for (const id of b.refs) assert.equal(refs.get(id), m.scope);
+    }
+  }
+  console.log('quantity lexicon and modifier references OK');
+}
+
 const NAMES = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'];
 const uuid = i => String(i).padStart(8, '0') + '-0000-4000-8000-000000000000';
 const ARTISTS = NAMES.map((name, i) => ({ id: uuid(i), name }));
