@@ -135,8 +135,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
 
   // Parser end-to-end: Hadamard is support intersection.
   const ctx = {
+    // The production lookup normalises case (and dashes); mirror that
+    // here -- NL clauses reach it lowercased.
     lookupArtist: async name => {
-      const i = NAMES.indexOf(name);
+      const i = NAMES.findIndex(n => n.toLowerCase() === name.toLowerCase());
       return i < 0 ? null : ref(i);
     },
     directions: [{ name: 'metal', seeds: ['Beta'] }],
