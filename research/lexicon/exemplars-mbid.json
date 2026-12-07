@@ -1,0 +1,3192 @@
+{
+ "summary": {
+  "total": 471,
+  "by_resolution": {
+   "exact": 444,
+   "folded": 18,
+   "api": 8,
+   "unresolved": 1
+  },
+  "in_snapshot": 470,
+  "exact_matches_with_name_multiplicity_flagged": 87
+ },
+ "concepts": {
+  "rock": [
+   {
+    "name_as_in_lexicon": "The Beatles",
+    "mbid": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 629); alternatives: 8d3431db-bc83-4dc2-93b8-0e46e31d09f7 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Led Zeppelin",
+    "mbid": "678d88b2-87b0-403b-b63d-5da7465aecc3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Rolling Stones",
+    "mbid": "b071f9fa-14b0-4217-8e97-eb41da73f598",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pink Floyd",
+    "mbid": "83d91898-7763-47d7-b03b-b92132375c47",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 480); alternatives: 46899869-22c3-42f2-af3b-6f91775c90cc (deg 27)"
+   }
+  ],
+  "alternative-rock": [
+   {
+    "name_as_in_lexicon": "R.E.M.",
+    "mbid": "ea4dfa26-f633-4da6-a52a-f49ea4897b58",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Radiohead",
+    "mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Smiths",
+    "mbid": "40f5d9e4-2de7-4f2d-ad41-e31a9a9fea27",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sonic Youth",
+    "mbid": "5cbef01b-cc35-4f52-af7b-d0df0c4f61b9",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "indie-rock": [
+   {
+    "name_as_in_lexicon": "Pavement",
+    "mbid": "36bfa85f-737b-41db-a8fc-b8825850ffc3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Strokes",
+    "mbid": "f181961b-20f7-459e-89de-920ef03c7ed0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Arctic Monkeys",
+    "mbid": "ada7a83c-e3e1-40f1-93f9-3e73dbc9298a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Vampire Weekend",
+    "mbid": "af37c51c-0790-4a29-b995-456f98a6b8c9",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "classic-rock": [
+   {
+    "name_as_in_lexicon": "Led Zeppelin",
+    "mbid": "678d88b2-87b0-403b-b63d-5da7465aecc3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Fleetwood Mac",
+    "mbid": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Eagles",
+    "mbid": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pink Floyd",
+    "mbid": "83d91898-7763-47d7-b03b-b92132375c47",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 480); alternatives: 46899869-22c3-42f2-af3b-6f91775c90cc (deg 27)"
+   }
+  ],
+  "hard-rock": [
+   {
+    "name_as_in_lexicon": "AC/DC",
+    "mbid": "66c662b6-6e2f-4930-8610-912e24c63ed1",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Guns N' Roses",
+    "mbid": "eeb1195b-f213-4ce1-b28c-8565211f8e43",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Guns N’ Roses'"
+   },
+   {
+    "name_as_in_lexicon": "Aerosmith",
+    "mbid": "3d2b98e5-556f-4451-a3ff-c50ea18d57cb",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Deep Purple",
+    "mbid": "79491354-3d83-40e3-9d8e-7592d58d790a",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "progressive-rock": [
+   {
+    "name_as_in_lexicon": "Pink Floyd",
+    "mbid": "83d91898-7763-47d7-b03b-b92132375c47",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 480); alternatives: 46899869-22c3-42f2-af3b-6f91775c90cc (deg 27)"
+   },
+   {
+    "name_as_in_lexicon": "Yes",
+    "mbid": "c1d4f2ba-cf39-460c-9528-6b827d3417a1",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 193); alternatives: 9c3caffa-e533-4096-bc8a-570cea967dc2 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Genesis",
+    "mbid": "8e3fcd7d-bda1-4ca0-b987-b8528d2ee74e",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 207); alternatives: c5725831-2596-48f1-8f1c-ebe237362860 (deg 13), 112ea791-90a5-4665-af51-93ce47dc503b (deg 5), 78a1fff7-c8e1-4bf6-95e8-0a37c22ed9c9 (deg 2), 7e044d09-940f-4e22-9648-1557fa7e6069 (deg 2), 722b2118-a77b-4161-9060-63a1b469e5b2 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "King Crimson",
+    "mbid": "b38225b8-8e5f-42aa-bcdc-7bae5b5bdab3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Rush",
+    "mbid": "534ee493-bfac-4575-a44a-0ae41e2c3fe4",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "8 snapshot artists share this name; chose highest-degree bearer (degree 200); alternatives: abddd730-21df-49eb-b594-ff32c51ef1d6 (deg 28), eb62559f-2fb2-4879-af18-a23ea2ee91b1 (deg 26), 2ee20072-799d-48e8-b699-8596ccac7ba4 (deg 14), e0d00886-c147-453b-be56-aaf4d3e3c09a (deg 4), 69fdb746-8d66-4ccf-bd00-f9d0229b00b2 (deg 2)"
+   }
+  ],
+  "psychedelic-rock": [
+   {
+    "name_as_in_lexicon": "The Doors",
+    "mbid": "9efff43b-3b29-4082-824e-bc82f646f93d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Jefferson Airplane",
+    "mbid": "39c2a93d-9afa-4a22-9bba-c087ab056e1c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tame Impala",
+    "mbid": "63aa26c3-d59b-4da4-84ac-716b54f1ef4d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pink Floyd",
+    "mbid": "83d91898-7763-47d7-b03b-b92132375c47",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 480); alternatives: 46899869-22c3-42f2-af3b-6f91775c90cc (deg 27)"
+   }
+  ],
+  "punk-rock": [
+   {
+    "name_as_in_lexicon": "Ramones",
+    "mbid": "d6ed7887-a401-47a8-893c-34b967444d26",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sex Pistols",
+    "mbid": "e5db18cb-4b1f-496d-a308-548b611090d3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Clash",
+    "mbid": "8f92558c-2baa-4758-8c38-615519e9deda",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Green Day",
+    "mbid": "084308bd-1654-436f-ba03-df6697104e19",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "post-punk": [
+   {
+    "name_as_in_lexicon": "Joy Division",
+    "mbid": "9a58fda3-f4ed-4080-a3a5-f457aac9fcdd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Talking Heads",
+    "mbid": "a94a7155-c79d-4409-9fcf-220cb0e4dc3a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Cure",
+    "mbid": "69ee3720-a7cb-4402-b48d-a02c366f2bcf",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Gang of Four",
+    "mbid": "d8661c02-f423-4d72-8044-40ff05daf7a1",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "grunge": [
+   {
+    "name_as_in_lexicon": "Nirvana",
+    "mbid": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 274); alternatives: 9282c8b4-ca0b-4c6b-b7e3-4f7762dfc4d6 (deg 7)"
+   },
+   {
+    "name_as_in_lexicon": "Pearl Jam",
+    "mbid": "83b9cbe7-9857-49e2-ab8e-b57b01038103",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Soundgarden",
+    "mbid": "153c9281-268f-4cf3-8938-f5a4593e5df4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Alice in Chains",
+    "mbid": "4bd95eea-b9f6-4d70-a36c-cfea77431553",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "glam-rock": [
+   {
+    "name_as_in_lexicon": "David Bowie",
+    "mbid": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "T. Rex",
+    "mbid": "c842d29f-a297-48cd-bb71-4f77fd672b16",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Roxy Music",
+    "mbid": "331ce348-1b08-40b9-8ed7-0763b92bd003",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Slade",
+    "mbid": "2e700147-56a3-416b-a95d-381ea42f947f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "5 snapshot artists share this name; chose highest-degree bearer (degree 67); alternatives: 7c745985-26bf-4448-84d4-0a7dfe574cd3 (deg 7), 600ab03f-f3c5-4824-ae2e-976000e8872d (deg 2), 234e8b9e-cc39-4aee-a474-ef1890dec855 (deg 1), 513da2fa-2da5-428a-8a3f-a5fc8df5d29f (deg 1)"
+   }
+  ],
+  "soft-rock": [
+   {
+    "name_as_in_lexicon": "Fleetwood Mac",
+    "mbid": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Eagles",
+    "mbid": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Billy Joel",
+    "mbid": "64b94289-9474-4d43-8c93-918ccc1920d1",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Toto",
+    "mbid": "aab5c954-cabe-432e-899e-1c4f99757327",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 317); alternatives: a2f39080-627c-424b-a134-82f2c72ae79c (deg 8), 0dd7fc06-7c97-477d-8974-e4d3fba62f06 (deg 1), f7732ea5-065d-4cca-a283-64b595f199de (deg 1)"
+   }
+  ],
+  "garage-rock": [
+   {
+    "name_as_in_lexicon": "The Stooges",
+    "mbid": "794c6bf2-3241-416f-9b8f-24e2d84a1c4b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Sonics",
+    "mbid": "16346cf4-4d2b-40ec-8393-0fc7296d92fe",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 63); alternatives: 6953191d-0646-4f1e-8493-01f05d1ad44c (deg 3)"
+   },
+   {
+    "name_as_in_lexicon": "MC5",
+    "mbid": "08b736bb-1c82-40b4-8b0b-49e2182a067a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The White Stripes",
+    "mbid": "11ae9fbb-f3d7-4a47-936f-4c0a04d3b3b5",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "folk-rock": [
+   {
+    "name_as_in_lexicon": "Bob Dylan",
+    "mbid": "72c536dc-7137-4477-a521-567eeb840fa8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Byrds",
+    "mbid": "2819834e-4e08-47b0-a2c4-b7672318e8f0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Simon & Garfunkel",
+    "mbid": "5d02f264-e225-41ff-83f7-d9b1f0b1874a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Crosby, Stills & Nash",
+    "mbid": "cfafad90-b736-4c74-8ded-f3f4d7b2c792",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "blues-rock": [
+   {
+    "name_as_in_lexicon": "Stevie Ray Vaughan",
+    "mbid": "f5426431-f490-4678-ad44-a75c71097bb4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Allman Brothers Band",
+    "mbid": "72359492-22be-4ed9-aaa0-efa434fb2b01",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "ZZ Top",
+    "mbid": "a81259a0-a2f5-464b-866e-71220f2739f1",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Cream",
+    "mbid": "04cd0cfd-bfd1-4c36-bc38-95c35e2c045f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "7 snapshot artists share this name; chose highest-degree bearer (degree 41); alternatives: 14c66f1d-b6ab-437b-8022-102800a43ed1 (deg 7), dcec906e-c91f-4c80-934f-04fee3daf7d2 (deg 3), 8920ce13-642c-40a0-ad51-6bc4bb41453d (deg 2), 0fef1e55-2eba-4f1f-93db-074f1fd7d975 (deg 1), be212372-2e70-429a-bd5c-86239716edc4 (deg 1)"
+   }
+  ],
+  "southern-rock": [
+   {
+    "name_as_in_lexicon": "Lynyrd Skynyrd",
+    "mbid": "c544ed4d-2390-4442-a83e-1ea2883b09c8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Allman Brothers Band",
+    "mbid": "72359492-22be-4ed9-aaa0-efa434fb2b01",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Creedence Clearwater Revival",
+    "mbid": "109958eb-a335-4c5e-907e-597ff4c6af46",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "krautrock": [
+   {
+    "name_as_in_lexicon": "Can",
+    "mbid": "13501c7d-d181-45ba-af52-5f101d8516a0",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 73); alternatives: 4f440672-0d3c-4f20-ab1d-0f0c225e2ae2 (deg 9), 4fe26b20-99a6-458d-9ae5-641c4bb38968 (deg 5), f3372768-06b5-4b1f-8f85-857dd758c42c (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Kraftwerk",
+    "mbid": "5700dcd4-c139-4f31-aa3e-6382b9af9032",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Neu!",
+    "mbid": "adec1fc3-83c1-48f7-9e49-8347ac6d40b0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Faust",
+    "mbid": "0568e321-d42b-4da4-a025-2643c9fc13dd",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "8 snapshot artists share this name; chose highest-degree bearer (degree 49); alternatives: 24ce1180-7b7f-455a-962a-eac62edede97 (deg 33), a2d6d332-7d8c-422e-adf6-cc7397bf739b (deg 14), cf2d9f2c-af70-4e60-be8c-36e40841f1a1 (deg 9), 59b8c0f2-b963-40a9-89ef-55fcfb83b401 (deg 2), 6cc54dab-a70a-433f-a4a2-b664668b1c89 (deg 2)"
+   }
+  ],
+  "shoegaze": [
+   {
+    "name_as_in_lexicon": "My Bloody Valentine",
+    "mbid": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Slowdive",
+    "mbid": "a16371b9-7d36-497a-a9d4-42b0a0440c5e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Cocteau Twins",
+    "mbid": "000fc734-b7e1-4a01-92d1-f544261b43f5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ride",
+    "mbid": "3f575ecd-627d-4f08-a89f-abd46d469c7e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "emo": [
+   {
+    "name_as_in_lexicon": "My Chemical Romance",
+    "mbid": "c07f0676-9143-4217-8a9f-4c26bd636f13",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Fall Out Boy",
+    "mbid": "516cef4d-0718-4007-9939-f9b38af3f784",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Jimmy Eat World",
+    "mbid": "bbc5b66b-d037-4f26-aecf-0b129e7f876a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "American Football",
+    "mbid": "4ebb5ad3-9018-407d-8c24-c03011ab9ac6",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "pop-punk": [
+   {
+    "name_as_in_lexicon": "Blink-182",
+    "mbid": "0743b15a-3c32-48c8-ad58-cb325350befa",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'blink‐182'"
+   },
+   {
+    "name_as_in_lexicon": "Green Day",
+    "mbid": "084308bd-1654-436f-ba03-df6697104e19",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sum 41",
+    "mbid": "f2eef649-a6d5-4114-afba-e50ab26254d2",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Paramore",
+    "mbid": "44cf61b8-5197-448a-b82b-cef6ee89fac5",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 155); alternatives: 728ea90d-279b-4201-a8c4-597830883150 (deg 1)"
+   }
+  ],
+  "new-wave": [
+   {
+    "name_as_in_lexicon": "Talking Heads",
+    "mbid": "a94a7155-c79d-4409-9fcf-220cb0e4dc3a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Blondie",
+    "mbid": "4d2956d1-a3f7-44bb-9a41-67563e1a0c94",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 225); alternatives: 05b1d3ea-3750-4ca9-abd9-ef61ceb3fa5f (deg 3), b0624aa2-7798-4b72-88f3-81e8b852ba15 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Devo",
+    "mbid": "88775bfe-4bf2-4ef7-a3a4-0ed769d621bb",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 27); alternatives: 608c2606-f75d-4faa-a6a9-260ccf711034 (deg 3)"
+   },
+   {
+    "name_as_in_lexicon": "The Cars",
+    "mbid": "092b603f-eb4c-4958-b10e-02420de5885b",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "hardcore-punk": [
+   {
+    "name_as_in_lexicon": "Black Flag",
+    "mbid": "9941a936-196a-4a62-ae53-a69cbc33f20e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Minor Threat",
+    "mbid": "09037f07-42bc-46ac-a1ee-37f834451fee",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Bad Brains",
+    "mbid": "e919b253-da5b-4aae-a444-6a368376a2d6",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 75); alternatives: 83993d85-f7fc-466e-a368-e8400f31c86f (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Fugazi",
+    "mbid": "233fc3f3-6de2-465c-985e-e721dbabbace",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "heavy-metal": [
+   {
+    "name_as_in_lexicon": "Black Sabbath",
+    "mbid": "5182c1d9-c7d2-4dad-afa0-ccfeada921a8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Iron Maiden",
+    "mbid": "ca891d65-d9b0-4258-89f7-e6ba29d83767",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 478); alternatives: 7c3762a3-51f8-4cf3-8565-1ee26a90efe2 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Judas Priest",
+    "mbid": "6b335658-22c8-485d-93de-0bc29a1d0349",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Motörhead",
+    "mbid": "57961a97-3796-4bf7-9f02-a985a8979ae9",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "thrash-metal": [
+   {
+    "name_as_in_lexicon": "Metallica",
+    "mbid": "65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Slayer",
+    "mbid": "bdacc37b-8633-4bf8-9dd5-4662ee651aec",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 277); alternatives: 1d92eb6a-22a5-4d55-a152-59a97e5c7862 (deg 4), 72de5171-38cf-4734-bc8a-6ac374dea523 (deg 2), 0ae515f5-df75-4303-a39a-683f5b04c61c (deg 1), 681c1ed9-99f0-4a12-9101-28d90c19f16b (deg 1), 8869f326-16e0-4a88-aa8a-bc6fd4db2fe0 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Megadeth",
+    "mbid": "a9044915-8be3-4c7e-b11f-9e2d2ea0a91e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Anthrax",
+    "mbid": "b616d6f0-ec1f-4c69-8a79-12a97ece7372",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 159); alternatives: 315126eb-86bc-475c-a308-b8edfdd6c08c (deg 27), ec87cf44-71d6-408e-ab8e-60052555d09f (deg 16), de56531d-a03c-4f98-9cc8-d1cdb00157f7 (deg 1)"
+   }
+  ],
+  "death-metal": [
+   {
+    "name_as_in_lexicon": "Death",
+    "mbid": "dbb3b771-ae77-4381-b61c-758b5b7898ec",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 159); alternatives: 5bddb294-e04c-4d8f-b9bb-e3b551802ae4 (deg 12), 7dddc852-f2b0-4d59-88c6-955564c7bd0e (deg 9), 579726cb-976d-40e0-bbdf-5e1db76bacb0 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Morbid Angel",
+    "mbid": "4355a36d-805e-478d-8589-64f0292724b2",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Cannibal Corpse",
+    "mbid": "af8e4cc5-ef54-458d-a194-7b210acf638f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Obituary",
+    "mbid": "2e8ac3ed-2a89-4377-ba80-790106aba554",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 38); alternatives: 7e472356-bd1b-426d-80b7-16da047e60ad (deg 2)"
+   }
+  ],
+  "black-metal": [
+   {
+    "name_as_in_lexicon": "Mayhem",
+    "mbid": "c5f9e699-7b0d-4030-86dd-7acc8250d147",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "18 snapshot artists share this name; chose highest-degree bearer (degree 125); alternatives: eadf8abc-71af-4336-b012-61d794e2c991 (deg 55), 203d87d9-608f-43fe-bb79-667471fa38aa (deg 22), 38bb3dcc-8ff2-4fe8-b69f-abc0d69abdd1 (deg 16), ec277bdf-319f-4097-8d2f-39a94f2ea575 (deg 13), 20266bb3-11fa-48dd-9a4e-a69586100ef8 (deg 12)"
+   },
+   {
+    "name_as_in_lexicon": "Emperor",
+    "mbid": "d9951785-7906-4daf-9a60-21753bf64aa9",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 75); alternatives: fffb7cb6-e9cd-42d0-81d0-60e58f13c7e8 (deg 39), 9789915d-d16a-4ce8-80d3-63eda0b44e67 (deg 8)"
+   },
+   {
+    "name_as_in_lexicon": "Darkthrone",
+    "mbid": "af8fd97c-db72-4e30-b2aa-30ebd0c4f1a0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Burzum",
+    "mbid": "49cd96a6-42c3-44f6-ba2a-cd9301046b96",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "doom-metal": [
+   {
+    "name_as_in_lexicon": "Black Sabbath",
+    "mbid": "5182c1d9-c7d2-4dad-afa0-ccfeada921a8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Candlemass",
+    "mbid": "7dba6614-d0bd-4950-8b7b-841b31c413c2",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Electric Wizard",
+    "mbid": "da7d57e6-0619-4f0f-8d15-d0b4195c3f55",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sleep",
+    "mbid": "11bed36a-10ca-43c5-9554-c85ee3eb7de8",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "5 snapshot artists share this name; chose highest-degree bearer (degree 67); alternatives: 6fc69ec6-3e59-4ff7-849d-b5da932abe4d (deg 39), 64033796-678f-43cf-a269-07226697fa81 (deg 6), 3cb781c1-1b29-4794-ba93-0f12821b9539 (deg 1), 8cf197e9-2d34-40d9-8195-ba9c3884d31d (deg 1)"
+   }
+  ],
+  "power-metal": [
+   {
+    "name_as_in_lexicon": "Helloween",
+    "mbid": "765774a0-2060-469b-8b7d-612eea48579b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Blind Guardian",
+    "mbid": "7fa7fc04-1011-4876-8095-ecd232edea87",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "DragonForce",
+    "mbid": "ef58d4c9-0d40-42ba-bfab-9186c1483edd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Iron Maiden",
+    "mbid": "ca891d65-d9b0-4258-89f7-e6ba29d83767",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 478); alternatives: 7c3762a3-51f8-4cf3-8565-1ee26a90efe2 (deg 1)"
+   }
+  ],
+  "nu-metal": [
+   {
+    "name_as_in_lexicon": "Korn",
+    "mbid": "ac865b2e-bba8-4f5a-8756-dd40d5e39f46",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Limp Bizkit",
+    "mbid": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Linkin Park",
+    "mbid": "f59c5520-5f46-4d2c-b2c4-822eabf53419",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Deftones",
+    "mbid": "7527f6c2-d762-4b88-b5e2-9244f1e34c46",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "metalcore": [
+   {
+    "name_as_in_lexicon": "Killswitch Engage",
+    "mbid": "8295ee00-0096-461d-95c7-c2263d2a4c6d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Converge",
+    "mbid": "fa31e7d4-a03a-4110-98fc-f8826e95ec25",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 72); alternatives: b6977bd0-c815-43e8-8414-070b6a3e8c6d (deg 4), 3dcba522-c5d5-4103-9f16-c3c0ea8ea8da (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Bring Me the Horizon",
+    "mbid": "074e3847-f67f-49f9-81f1-8c8cea147e8e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Parkway Drive",
+    "mbid": "a436dd02-0549-4c91-b608-df451217fdeb",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "industrial-metal": [
+   {
+    "name_as_in_lexicon": "Ministry",
+    "mbid": "13df2a46-f72f-40e7-aa63-26fcf62c7048",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nine Inch Nails",
+    "mbid": "b7ffd2af-418f-4be2-bdd1-22f8b48613da",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Rammstein",
+    "mbid": "b2d122f9-eadb-4930-a196-8f221eeb0c66",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Fear Factory",
+    "mbid": "c17f08f4-2542-46fb-97f3-3202d60c225a",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "sludge-metal": [
+   {
+    "name_as_in_lexicon": "Eyehategod",
+    "mbid": "742e54f5-debd-4fc1-a7c1-00edf9b673a5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Crowbar",
+    "mbid": "04fc15f9-2555-4699-9215-2ee6c84a2346",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 44); alternatives: 74e3de96-f394-4aaf-b416-4d04c50b8370 (deg 4), 0223f92a-f0c7-4adc-9789-271ffba5d64b (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Melvins",
+    "mbid": "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Mastodon",
+    "mbid": "bc5e2ad6-0a4a-4d90-b911-e9a7e6861727",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 84); alternatives: e41ca3b3-318b-41a7-93c9-717dae50dc23 (deg 5)"
+   }
+  ],
+  "grindcore": [
+   {
+    "name_as_in_lexicon": "Napalm Death",
+    "mbid": "ce7bba8b-026b-4aa6-bddb-f98ed6d595e4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Carcass",
+    "mbid": "d50a4b89-ff1f-4659-9fde-f76f8d5b3c89",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pig Destroyer",
+    "mbid": "5c0d3974-33d5-4f7a-bebc-8f50c057927e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "folk-metal": [
+   {
+    "name_as_in_lexicon": "Finntroll",
+    "mbid": "14962b84-c46a-490b-b6a0-ee69c78b2291",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Korpiklaani",
+    "mbid": "50eec634-7c42-41ee-9b1f-b41d9ca28b26",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Eluveitie",
+    "mbid": "8000598a-5edb-401c-8e6d-36b167feaf38",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Turisas",
+    "mbid": "1cf39e0b-c595-46f7-9ea8-4d2b14843c81",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "pop": [
+   {
+    "name_as_in_lexicon": "ABBA",
+    "mbid": "d87e52c5-bb8d-4da8-b941-9f4928627dc8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Michael Jackson",
+    "mbid": "f27ec8db-af05-4f36-916e-3d57f91ecf5e",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 708); alternatives: e05cfe05-7e81-430e-a27b-fb910f46f008 (deg 14), ce8f1c65-1c0e-4685-bea5-f7a27a20b3bf (deg 6), f1be8703-f308-425a-ac31-6fb304cfb60c (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Taylor Swift",
+    "mbid": "20244d07-534f-4eff-b4d4-930878889970",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 794); alternatives: 8b0f9e70-2a81-49f5-b7c9-d051572afede (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Katy Perry",
+    "mbid": "122d63fc-8671-43e4-9752-34e846d62a9c",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "synth-pop": [
+   {
+    "name_as_in_lexicon": "Depeche Mode",
+    "mbid": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Human League",
+    "mbid": "7adaabfb-acfb-47bc-8c7c-59471c2f0db8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pet Shop Boys",
+    "mbid": "be540c02-7898-4b79-9acc-c8122c7d9e83",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Robyn",
+    "mbid": "5a8e07d5-d932-4484-a7f7-e700793a9c94",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 230); alternatives: b6297664-f02c-44b7-978d-58db6ce995a1 (deg 1)"
+   }
+  ],
+  "indie-pop": [
+   {
+    "name_as_in_lexicon": "Belle and Sebastian",
+    "mbid": "e5c7b94f-e264-473c-bb0f-37c85d4d5c70",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Smiths",
+    "mbid": "40f5d9e4-2de7-4f2d-ad41-e31a9a9fea27",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Camera Obscura",
+    "mbid": "94219793-a46b-4c39-9397-e05ad633f32d",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 38); alternatives: 322721c7-d798-4a43-8ba7-dc330b3c47c4 (deg 2), 5f2e7aab-eb20-469b-ad4a-72deb3eb89e7 (deg 1), ef43cee7-13f5-4d10-844e-879aba3d8b19 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Alvvays",
+    "mbid": "99450990-b24e-4132-bb68-235f8c3e2564",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "k-pop": [
+   {
+    "name_as_in_lexicon": "BTS",
+    "mbid": "0d79fe8e-ba27-4859-bb8c-2f255f346853",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "BLACKPINK",
+    "mbid": "48646387-1664-4c9a-9139-9bfd091b823c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Girls' Generation",
+    "mbid": "b7442f18-d9be-4185-8b51-482510046156",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Girls’ Generation'"
+   },
+   {
+    "name_as_in_lexicon": "PSY",
+    "mbid": "f99b7d67-4e63-4678-aa66-4c6ac0f7d24a",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 127); alternatives: 20c73d92-93c4-4494-a8cf-52e8ab13021b (deg 1)"
+   }
+  ],
+  "j-pop": [
+   {
+    "name_as_in_lexicon": "Perfume",
+    "mbid": "486067ad-56d6-48b5-957b-d6cfe3e1af73",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 84); alternatives: 842e52f0-fb1d-4900-ab8b-26e60866dd42 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Kyary Pamyu Pamyu",
+    "mbid": "10e2d18c-7a8c-4d26-bb4a-450bb6851cb2",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist 'きゃりーぱみゅぱみゅ'; lexicon name matches its name/sort-name/alias under folding"
+   },
+   {
+    "name_as_in_lexicon": "Hikaru Utada",
+    "mbid": "b539e453-c4fe-47e3-8a07-8517eac74429",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist '宇多田ヒカル'; lexicon name matches its name/sort-name/alias under folding"
+   },
+   {
+    "name_as_in_lexicon": "YOASOBI",
+    "mbid": "df6c619f-4334-43e2-8b6a-4a32af1e4f85",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "dance-pop": [
+   {
+    "name_as_in_lexicon": "Madonna",
+    "mbid": "79239441-bfd5-4981-a70c-55c3f15c1287",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 822); alternatives: 3fd13140-6857-489a-9e53-a4e112b8354b (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Lady Gaga",
+    "mbid": "650e7db6-b795-4eb5-a702-5ea2fc46c848",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Dua Lipa",
+    "mbid": "6f1a58bf-9b1b-49cf-a44a-6cefad7ae04f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Kylie Minogue",
+    "mbid": "2fddb92d-24b2-46a5-bf28-3aed46f4684c",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "art-pop": [
+   {
+    "name_as_in_lexicon": "Björk",
+    "mbid": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Kate Bush",
+    "mbid": "4b585938-f271-45e2-b19a-91c634b5e396",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lady Gaga",
+    "mbid": "650e7db6-b795-4eb5-a702-5ea2fc46c848",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "St. Vincent",
+    "mbid": "5334edc0-5faf-4ca5-b1df-000de3e1f752",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "dream-pop": [
+   {
+    "name_as_in_lexicon": "Cocteau Twins",
+    "mbid": "000fc734-b7e1-4a01-92d1-f544261b43f5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Beach House",
+    "mbid": "d5cc67b8-1cc4-453b-96e8-44487acdebea",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Mazzy Star",
+    "mbid": "c48d4327-8122-4286-af66-05e1ee6ac4d8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lana Del Rey",
+    "mbid": "b7539c32-53e7-4908-bda3-81449c367da6",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "bubblegum": [
+   {
+    "name_as_in_lexicon": "The Archies",
+    "mbid": "623d5f3f-3093-4711-881f-ed33eda10882",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ohio Express",
+    "mbid": "7ba71a5b-f9ee-46f3-9f5d-181cb2aab0bd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aqua",
+    "mbid": "a1ed5e33-22ff-4e7d-a457-42f4309e135f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 108); alternatives: 68fecba9-45dd-445a-bcad-beba9b3d1021 (deg 5), c2aa7d6f-ea94-4ee1-b138-deab27b280d3 (deg 4), caa582d9-a231-4d10-8465-7b743f0d6a5e (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Spice Girls",
+    "mbid": "bf0caafc-2b20-4e07-ab85-87e14ff430ce",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "novelty": [
+   {
+    "name_as_in_lexicon": "\"Weird Al\" Yankovic",
+    "mbid": "7746d775-9550-4360-b8d5-c37bd448ce01",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name '“Weird Al” Yankovic'"
+   },
+   {
+    "name_as_in_lexicon": "Spike Jones",
+    "mbid": "469766dd-1b1b-4c66-af3d-d443e6d49be0",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 71); alternatives: 3c738ed0-fb72-4e3a-a766-745ce07cef54 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Tom Lehrer",
+    "mbid": "359363a8-1dc7-40c9-9337-f5aa507000b6",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ray Stevens",
+    "mbid": "140220f3-95fe-417a-8b66-4102d2deacb9",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "hip-hop": [
+   {
+    "name_as_in_lexicon": "Kendrick Lamar",
+    "mbid": "381086ea-f511-4aba-bdf9-71c753dc5077",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Jay-Z",
+    "mbid": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'JAŸ-Z'; 2 snapshot artists share this name; chose highest-degree bearer (degree 994); alternatives: e1a54a6f-608f-461f-875e-3f55eb1d1144 (deg 8)"
+   },
+   {
+    "name_as_in_lexicon": "Nas",
+    "mbid": "cfbc0924-0035-4d6c-8197-f024653af823",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Public Enemy",
+    "mbid": "bf2e15d0-4b77-469e-bfb4-f8414415baca",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 246); alternatives: 897aa895-896d-4ae5-bf87-c50b55e05859 (deg 1)"
+   }
+  ],
+  "trap": [
+   {
+    "name_as_in_lexicon": "T.I.",
+    "mbid": "f7ba7fbe-c6bd-4ac0-bee9-c25c558d7d62",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 734); alternatives: bdba892d-29d5-45b1-b826-2e653998796c (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Gucci Mane",
+    "mbid": "36494952-f434-45d8-a958-8b4acdbcf8a8",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 998); alternatives: f90b89dc-61f5-4df9-a175-4740f574e4a3 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Future",
+    "mbid": "48262e82-db9f-4a92-b650-dfef979b73ec",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 820); alternatives: 822ae482-d77f-4e93-8d99-267725d65fab (deg 19), 768b4363-8448-4a5b-a5ef-b1f727300a6c (deg 4), 7a7bbe60-1f32-4f7a-b149-b0271d4c3abd (deg 4), 0da064c6-10dd-4f35-a73f-22644bbc366a (deg 1), ee594122-6d73-48c1-87b6-32e3c49c5dba (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Travis Scott",
+    "mbid": "e4a51f17-a57b-47b1-b37b-f552d0f8e9e6",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "boom-bap": [
+   {
+    "name_as_in_lexicon": "Nas",
+    "mbid": "cfbc0924-0035-4d6c-8197-f024653af823",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Gang Starr",
+    "mbid": "9ef8042a-2528-4f5c-b7c1-5e72b1efe170",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Notorious B.I.G.",
+    "mbid": "d5d97b2b-b83b-4976-814a-056d9076c8c3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Wu-Tang Clan",
+    "mbid": "0febdcf7-4e1f-4661-9493-b40427de2c13",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Wu‐Tang Clan'"
+   }
+  ],
+  "gangsta-rap": [
+   {
+    "name_as_in_lexicon": "N.W.A",
+    "mbid": "3a54bffa-2314-44a2-927b-60144119c780",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tupac Shakur",
+    "mbid": "98b5a1d4-3f58-412f-950c-ee9d82743705",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Snoop Dogg",
+    "mbid": "f90e8b26-9e52-4669-a5c9-e28529c47894",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ice-T",
+    "mbid": "8a75ce0d-1df3-47cc-b076-ce2f4e8250f0",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Ice‐T'"
+   }
+  ],
+  "grime": [
+   {
+    "name_as_in_lexicon": "Dizzee Rascal",
+    "mbid": "1a99cc88-aea3-4fe3-96b9-20791667f65f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Wiley",
+    "mbid": "d0f61299-9caa-4e6b-8b10-2839de120b27",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 478); alternatives: cbbc9919-1bda-4126-8e1f-ed1d9c91cb97 (deg 15), a78996df-daea-40a8-99f5-a46712a27dc1 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Stormzy",
+    "mbid": "67fd5116-7a49-4abf-a34f-b08774128a7a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Skepta",
+    "mbid": "38474d18-9204-4f60-a137-1fcc6750b869",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "drill": [
+   {
+    "name_as_in_lexicon": "Chief Keef",
+    "mbid": "9118f524-be76-4eaf-875c-ccf15e2a2ad6",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 287); alternatives: c0e766aa-ab2b-4bc7-be6c-0bedf760f3b7 (deg 3)"
+   },
+   {
+    "name_as_in_lexicon": "Pop Smoke",
+    "mbid": "253c9ae7-850b-46be-8fbb-65e9fa621058",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Central Cee",
+    "mbid": "b0337af1-8d93-4671-b6c9-ba306bf942bf",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "alternative-hip-hop": [
+   {
+    "name_as_in_lexicon": "A Tribe Called Quest",
+    "mbid": "9689aa5a-4471-4fb4-9721-07cecda0fa9f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Outkast",
+    "mbid": "73fdb566-a9b1-494c-9f32-51768ec9fd27",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'OutKast'"
+   },
+   {
+    "name_as_in_lexicon": "De La Soul",
+    "mbid": "a8ebde98-7e91-46c7-992c-90039ba42017",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tyler, the Creator",
+    "mbid": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Tyler, The Creator'"
+   }
+  ],
+  "phonk": [
+   {
+    "name_as_in_lexicon": "Kordhell",
+    "mbid": "e97e9533-a69b-431d-a88f-e9a519be6c0d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "DVRST",
+    "mbid": "b04b7c24-59d2-47f8-8ca8-bcf6f6d106ed",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "MoonDeity",
+    "mbid": "14d5a858-3074-42bc-ae7b-6f76d2e08068",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "electronic": [
+   {
+    "name_as_in_lexicon": "Kraftwerk",
+    "mbid": "5700dcd4-c139-4f31-aa3e-6382b9af9032",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Daft Punk",
+    "mbid": "056e4f3e-d505-4dad-8ec1-d04f521cbb56",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aphex Twin",
+    "mbid": "f22942a1-6f70-4f48-866e-238cb2308fbd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Chemical Brothers",
+    "mbid": "1946a82a-f927-40c2-8235-38d64f50d043",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "house": [
+   {
+    "name_as_in_lexicon": "Frankie Knuckles",
+    "mbid": "b7a98e65-7ce4-4fab-8cf3-6b3ccda6115a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Daft Punk",
+    "mbid": "056e4f3e-d505-4dad-8ec1-d04f521cbb56",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Disclosure",
+    "mbid": "ae65c507-d9a0-4d42-9a6c-2b1f82158b9f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 109); alternatives: b61c18dc-b6a8-457f-bc6a-cd7b184ae3b4 (deg 2), 5b5aac7b-0c4b-47ad-b814-a513fac6fde1 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Larry Heard",
+    "mbid": "4346875a-2bba-4566-8dc1-680c38ba44c6",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "deep-house": [
+   {
+    "name_as_in_lexicon": "Larry Heard",
+    "mbid": "4346875a-2bba-4566-8dc1-680c38ba44c6",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Kerri Chandler",
+    "mbid": "b2233a1e-2b25-4660-a578-b2e2de990792",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Maya Jane Coles",
+    "mbid": "9a6d2343-6595-4bf2-b3d0-efbbd7a8dfd0",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "techno": [
+   {
+    "name_as_in_lexicon": "Jeff Mills",
+    "mbid": "470a4ced-1323-4c91-8fd5-0bb3fb4c932a",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 81); alternatives: b7107003-3919-4c2c-9f16-07922979ed18 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Carl Cox",
+    "mbid": "8f614665-3418-4ca8-aa6a-737b4636b995",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 150); alternatives: 467fa60c-33f6-469d-b175-7aeafef05d28 (deg 12)"
+   },
+   {
+    "name_as_in_lexicon": "Richie Hawtin",
+    "mbid": "76da816f-ea05-4172-ad9e-ffb69c32199f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Charlotte de Witte",
+    "mbid": "1de4e373-e597-4087-bf3d-256ec597749e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "trance": [
+   {
+    "name_as_in_lexicon": "Armin van Buuren",
+    "mbid": "477b8c0c-c5fc-4ad2-b5b2-191f0bf2a9df",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tiësto",
+    "mbid": "aabb1d9f-be12-45b3-a84d-a1fc3e8181fd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Paul van Dyk",
+    "mbid": "092ca127-2e07-4cbd-9cba-e412b4ddddd9",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Above & Beyond",
+    "mbid": "370bd5a3-4abf-4356-8576-3a8fc0c11d65",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "dubstep": [
+   {
+    "name_as_in_lexicon": "Skream",
+    "mbid": "fb5ee67e-e31a-40cf-8b06-5f1a0f53529a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Burial",
+    "mbid": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 32); alternatives: 8306cf3f-80c8-4917-b99b-e512914a4919 (deg 4), 4f4f26e3-c6cf-46a6-8902-4b1bdf9ba694 (deg 1), 836e8de5-cc76-47c1-997a-8b82b525d619 (deg 1), 84b4c071-714d-4169-94e5-c26b0fefc3d2 (deg 1), d45257a6-eeaa-462c-9a09-bbab7a10d9d3 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Skrillex",
+    "mbid": "ae002c5d-aac6-490b-a39a-30aa9e2edf2b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Rusko",
+    "mbid": "ed962474-bb85-47f9-b108-073184f09bc8",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "drum-and-bass": [
+   {
+    "name_as_in_lexicon": "Goldie",
+    "mbid": "c5393047-0c44-48eb-b5a8-070759f04371",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 184); alternatives: a7140b7d-ba59-44c7-8b38-ad455055bc9c (deg 54), 4d4ab11e-a829-4c7f-9cfc-756bd44c3119 (deg 1), 73faddee-c356-4cdf-aa64-0d5423589071 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Andy C",
+    "mbid": "ec853694-30a1-4c7e-84e6-4ca87ee3c314",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 47); alternatives: 51d8877a-49c4-4019-a048-3f329946feaf (deg 7)"
+   },
+   {
+    "name_as_in_lexicon": "LTJ Bukem",
+    "mbid": "28c1b7b7-355a-48b1-b2c4-75b8eb8080ef",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Chase & Status",
+    "mbid": "82e454e2-38ee-4e69-89a6-cc65167753d1",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "ambient": [
+   {
+    "name_as_in_lexicon": "Brian Eno",
+    "mbid": "ff95eb47-41c4-4f7f-a104-cdc30f02e872",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aphex Twin",
+    "mbid": "f22942a1-6f70-4f48-866e-238cb2308fbd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Stars of the Lid",
+    "mbid": "a1154343-1ea1-4007-97d3-2382482a90cd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Hiroshi Yoshimura",
+    "mbid": "36603896-c0d4-4778-9882-cfeb92045dad",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "idm": [
+   {
+    "name_as_in_lexicon": "Aphex Twin",
+    "mbid": "f22942a1-6f70-4f48-866e-238cb2308fbd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Autechre",
+    "mbid": "410c9baf-5469-44f6-9852-826524b80c61",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Squarepusher",
+    "mbid": "4d86ad4e-28d8-4e9f-8cf4-735c57060fdc",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Boards of Canada",
+    "mbid": "69158f97-4c07-4c4e-baf8-4e4ab1ed666e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "synthwave": [
+   {
+    "name_as_in_lexicon": "Kavinsky",
+    "mbid": "eb6de5f6-98f8-4b5a-bfdc-f87fa4936baa",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Perturbator",
+    "mbid": "45c25199-fa62-4d4c-b0a2-11eeed6923c3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Carpenter Brut",
+    "mbid": "303abdee-ffca-4685-a582-6aaaefd81b01",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Gunship",
+    "mbid": "df1356d3-3c66-48bc-ac79-475c6cf76266",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'GUNSHIP'"
+   }
+  ],
+  "trip-hop": [
+   {
+    "name_as_in_lexicon": "Massive Attack",
+    "mbid": "10adbe5e-a2c0-4bf3-8249-2b4cbf6e6ca8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Portishead",
+    "mbid": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tricky",
+    "mbid": "5bf64d94-efd9-4334-96fd-e6197b0b02b8",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 311); alternatives: f5236303-ba14-4cc3-aa32-3d1569d30814 (deg 11), f9b0d9b4-1842-49c8-8f1e-550870c5e49f (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "DJ Shadow",
+    "mbid": "efa2c11a-1a35-4b60-bc1b-66d37de88511",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 282); alternatives: c3ba6292-def9-4e42-b14f-d23c31e00f19 (deg 5)"
+   }
+  ],
+  "electro": [
+   {
+    "name_as_in_lexicon": "Afrika Bambaataa",
+    "mbid": "fe3503fb-146f-4d68-a591-a7e5798c321f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Kraftwerk",
+    "mbid": "5700dcd4-c139-4f31-aa3e-6382b9af9032",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Cybotron",
+    "mbid": "cd1a3be7-a10b-499c-acdd-1defaea473f8",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 25); alternatives: 5201721c-bdcd-47a4-a230-cf3d386d34c4 (deg 3)"
+   },
+   {
+    "name_as_in_lexicon": "Egyptian Lover",
+    "mbid": "31200780-d9e5-4c34-a022-064410996ee0",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API match 'The Egyptian Lover': sole API candidate present in snapshot"
+   }
+  ],
+  "vaporwave": [
+   {
+    "name_as_in_lexicon": "Macintosh Plus",
+    "mbid": "bb29e072-dfed-4dcc-bced-ebc63ef81c41",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Chuck Person",
+    "mbid": "c31d465a-e38c-4e45-9742-c3077b2ffbd2",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "HOME",
+    "mbid": "d7604213-38a4-4372-b682-16f9b831d3a8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Blank Banshee",
+    "mbid": "8626ae12-6dd3-4a0c-8e83-ac9e6f0a32ef",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "chiptune": [
+   {
+    "name_as_in_lexicon": "Anamanaguchi",
+    "mbid": "e4d7cfe5-0bed-46cf-acad-ab9a4dcb7aa6",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Chipzel",
+    "mbid": "a09cea0e-9d05-48f7-9507-7f60532cf53f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nullsleep",
+    "mbid": "cc1ff172-ac70-42b8-bbb8-6ff9b4b15614",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "jazz": [
+   {
+    "name_as_in_lexicon": "Miles Davis",
+    "mbid": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "John Coltrane",
+    "mbid": "b625448e-bf4a-41c3-a421-72ad46cdb831",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Duke Ellington",
+    "mbid": "3af06bc4-68ad-4cae-bb7a-7eeeb45e411f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Thelonious Monk",
+    "mbid": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "bebop": [
+   {
+    "name_as_in_lexicon": "Charlie Parker",
+    "mbid": "c7356af9-9ea6-4a78-a55b-c73775716312",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 490); alternatives: 55e33230-0aa7-4461-931f-ea5e74fefa39 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Dizzy Gillespie",
+    "mbid": "e9ba8ccb-505f-4e5c-b909-65998d0d35b5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Thelonious Monk",
+    "mbid": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Bud Powell",
+    "mbid": "dbc5809c-7837-4b6f-961e-340d64fbb41c",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "swing": [
+   {
+    "name_as_in_lexicon": "Duke Ellington",
+    "mbid": "3af06bc4-68ad-4cae-bb7a-7eeeb45e411f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Count Basie",
+    "mbid": "0dbd6300-efdc-420b-857e-895e18fad317",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Benny Goodman",
+    "mbid": "b09ae88f-4156-4caa-b129-1cacb5e1632e",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 688); alternatives: 684f4d40-08f0-4eb6-9f36-f788013ed4dc (deg 26), ea24fa17-ed0d-480f-928b-d789245caeca (deg 16)"
+   },
+   {
+    "name_as_in_lexicon": "Glenn Miller",
+    "mbid": "7b353d3c-2bd9-40e3-a21d-b7da3f941339",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 284); alternatives: 7b4eb415-28e4-44d1-b105-e3cb9006d0da (deg 9), ba26a1e4-ff39-456c-a8e3-1352ed991a1f (deg 1)"
+   }
+  ],
+  "free-jazz": [
+   {
+    "name_as_in_lexicon": "Ornette Coleman",
+    "mbid": "169c0d1b-fcb8-4a43-9097-829aa7b39205",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Albert Ayler",
+    "mbid": "b2dcc67a-45f9-4b9f-8221-3da4e0d32491",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Cecil Taylor",
+    "mbid": "0d06bb57-c3b6-4188-9b73-826c41c3e29e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "John Coltrane",
+    "mbid": "b625448e-bf4a-41c3-a421-72ad46cdb831",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "jazz-fusion": [
+   {
+    "name_as_in_lexicon": "Miles Davis",
+    "mbid": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Weather Report",
+    "mbid": "0f9997bd-e079-429e-8ccd-9378c9b0c746",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Herbie Hancock",
+    "mbid": "27613b78-1b9d-4ec3-9db5-fa0743465fdd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Mahavishnu Orchestra",
+    "mbid": "a2be74f5-0735-46f7-a295-7e41aab30029",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "smooth-jazz": [
+   {
+    "name_as_in_lexicon": "Kenny G",
+    "mbid": "4cd556a5-db82-43f6-8d55-99598b42da8f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 406); alternatives: e2ad4f2f-adee-45e9-8950-543e4c04be55 (deg 3), fee75de5-8e3f-4dfa-b821-35c0a00e33e7 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "George Benson",
+    "mbid": "467f69b6-8d6d-4d2c-bfad-e89adf2806ff",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 701); alternatives: 127f82a0-6184-4888-adec-c8b85b180368 (deg 6), 99bf0cfe-1b4c-4f2e-8bea-b4565cd318b8 (deg 5), cbfba39e-8051-4aa2-bfbc-d67003546e1e (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Grover Washington Jr.",
+    "mbid": "c60e178f-36f1-4169-9c03-84addbdbf104",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Grover Washington, Jr.'"
+   },
+   {
+    "name_as_in_lexicon": "Dave Koz",
+    "mbid": "461b7812-cc9c-4e30-ab22-1b42bdba15fd",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "latin-jazz": [
+   {
+    "name_as_in_lexicon": "Tito Puente",
+    "mbid": "f19ad155-d809-4770-ab8d-7579467d9f55",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Dizzy Gillespie",
+    "mbid": "e9ba8ccb-505f-4e5c-b909-65998d0d35b5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Machito",
+    "mbid": "8b280260-dacb-4195-a34d-16e5068de288",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 79); alternatives: 4cb7d10a-94e1-4675-b86d-ddf086942aab (deg 5)"
+   },
+   {
+    "name_as_in_lexicon": "Poncho Sanchez",
+    "mbid": "62da2ead-f055-4ad0-b939-3274bb2c54b2",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "classical": [
+   {
+    "name_as_in_lexicon": "Johann Sebastian Bach",
+    "mbid": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ludwig van Beethoven",
+    "mbid": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Wolfgang Amadeus Mozart",
+    "mbid": "b972f589-fb0e-474e-b64a-803b0364fa75",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Frédéric Chopin",
+    "mbid": "09ff1fe8-d61c-4b98-bb82-18487c74d7b7",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist 'Fryderyk Chopin'; lexicon name matches its name/sort-name/alias under folding"
+   }
+  ],
+  "baroque": [
+   {
+    "name_as_in_lexicon": "Johann Sebastian Bach",
+    "mbid": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "George Frideric Handel",
+    "mbid": "27870d47-bb98-42d1-bf2b-c7e972e6befc",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Antonio Vivaldi",
+    "mbid": "ad79836d-9849-44df-8789-180bbc823f3c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Henry Purcell",
+    "mbid": "ddea5540-2c7d-4266-8507-b367c2635d35",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "romantic-era": [
+   {
+    "name_as_in_lexicon": "Frédéric Chopin",
+    "mbid": "09ff1fe8-d61c-4b98-bb82-18487c74d7b7",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist 'Fryderyk Chopin'; lexicon name matches its name/sort-name/alias under folding"
+   },
+   {
+    "name_as_in_lexicon": "Franz Liszt",
+    "mbid": "2cd475bb-1abd-40c4-9904-6d4b691c752c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Johannes Brahms",
+    "mbid": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pyotr Ilyich Tchaikovsky",
+    "mbid": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist 'Пётр Ильич Чайковский'; lexicon name matches its name/sort-name/alias under folding"
+   }
+  ],
+  "opera": [
+   {
+    "name_as_in_lexicon": "Giuseppe Verdi",
+    "mbid": "f1bedf1f-4445-4651-9c35-f4a3f3860a13",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Richard Wagner",
+    "mbid": "eefd7c1e-abcf-4ccc-ba60-0fd435c9061f",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 448); alternatives: 49985de7-e42f-4e8a-9d28-b5ab356d235e (deg 2), f0248942-d9e0-4ffa-8b02-de5ce358c397 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Giacomo Puccini",
+    "mbid": "a693df4a-8762-4a45-b7fd-6695b558385e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Maria Callas",
+    "mbid": "9dee40b2-25ad-404c-9c9a-139feffd4b57",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "minimalism": [
+   {
+    "name_as_in_lexicon": "Steve Reich",
+    "mbid": "a3031680-c359-458f-a641-70ccbaec6a74",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Philip Glass",
+    "mbid": "5ae54dee-4dba-49c0-802a-a3b3b3adfe9b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Terry Riley",
+    "mbid": "7bf257bf-19a8-4205-8ae8-98511e50b719",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "La Monte Young",
+    "mbid": "40fa96a1-d9c0-4092-a0f9-ca1de5aa125a",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "choral": [
+   {
+    "name_as_in_lexicon": "Mormon Tabernacle Choir",
+    "mbid": "1cd2add9-3340-4f88-8227-1c1563cef062",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Tallis Scholars",
+    "mbid": "22437443-0e53-487b-aad0-87c851fbfeb0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Eric Whitacre",
+    "mbid": "50da04cf-cc25-4313-ac1a-99e84f18cca7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Arvo Pärt",
+    "mbid": "ae0b2424-d4c5-4c54-82ac-fe3be5453270",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "contemporary-classical": [
+   {
+    "name_as_in_lexicon": "Max Richter",
+    "mbid": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ólafur Arnalds",
+    "mbid": "6655955b-1c1e-4bcb-84e4-81bcd9efab30",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nils Frahm",
+    "mbid": "d03a54bc-6e07-4c04-a8d4-7fbf2bd07a01",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ludovico Einaudi",
+    "mbid": "fa34b363-79df-434f-a5b8-be4e6898543f",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "country": [
+   {
+    "name_as_in_lexicon": "Johnny Cash",
+    "mbid": "d43d12a1-2dc9-4257-a2fd-0a3bb1081b86",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Dolly Parton",
+    "mbid": "1d543e07-d0d2-4834-a8db-d65c50c2a856",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Hank Williams",
+    "mbid": "906bddec-bc73-49f8-ac1e-eaee691c6cf9",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Willie Nelson",
+    "mbid": "668fd73c-bf54-4310-a139-305517f05311",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "bluegrass": [
+   {
+    "name_as_in_lexicon": "Bill Monroe",
+    "mbid": "2a2be593-6984-4640-8cf1-717ec7a6e18b",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 252); alternatives: 9442d479-71d8-4473-859c-7193e28b00b2 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Alison Krauss",
+    "mbid": "6b064ead-91a4-4ac8-8076-b1febe4f4aac",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Earl Scruggs",
+    "mbid": "71fcf554-e192-49d0-8cae-060ac46b1083",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nickel Creek",
+    "mbid": "365144f7-85af-4c83-b24b-b1d0b26160bb",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "americana": [
+   {
+    "name_as_in_lexicon": "Gillian Welch",
+    "mbid": "2ff49515-1701-4bac-a53a-04345893f3f3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Jason Isbell",
+    "mbid": "4c501a41-5f23-41c9-a36a-5b86e894e08d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Band",
+    "mbid": "8c90ad8c-9150-4c51-a1eb-342232e99d06",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 167); alternatives: e573580b-616f-4218-b34b-bbcee6b3a532 (deg 7), 712463f7-4e96-44b0-9a0b-efe42f208820 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Lucinda Williams",
+    "mbid": "21685b15-3074-446e-aa1d-ff7157014f53",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "outlaw-country": [
+   {
+    "name_as_in_lexicon": "Willie Nelson",
+    "mbid": "668fd73c-bf54-4310-a139-305517f05311",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Waylon Jennings",
+    "mbid": "1a46826b-4d73-4e04-8590-f36c9d832f9e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Merle Haggard",
+    "mbid": "deb2448c-6fdf-4d31-921e-757630515dbd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Hank Williams Jr.",
+    "mbid": "1d8010a0-b642-4c8f-9c8d-8dc66b7bb81a",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Hank Williams, Jr.'"
+   }
+  ],
+  "alt-country": [
+   {
+    "name_as_in_lexicon": "Wilco",
+    "mbid": "9e53f84d-ef44-4c16-9677-5fd4d78cbd7d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Uncle Tupelo",
+    "mbid": "95c043f1-0bdd-403a-b714-663908d7e4fc",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ryan Adams",
+    "mbid": "c80f38a6-9980-485d-997c-5c1a9cbd0d64",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Neko Case",
+    "mbid": "e13d2935-8c42-4c0a-96d7-654062acf106",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "folk": [
+   {
+    "name_as_in_lexicon": "Bob Dylan",
+    "mbid": "72c536dc-7137-4477-a521-567eeb840fa8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Woody Guthrie",
+    "mbid": "cbd827e1-4e38-427e-a436-642683433732",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Joan Baez",
+    "mbid": "92d37892-6186-4459-9cc1-f0dde57652d0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pete Seeger",
+    "mbid": "af18a9bc-e4ab-4068-9489-b64e8186fcf1",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "singer-songwriter": [
+   {
+    "name_as_in_lexicon": "Joni Mitchell",
+    "mbid": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Leonard Cohen",
+    "mbid": "65314b12-0e08-43fa-ba33-baaa7b874c15",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nick Drake",
+    "mbid": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 138); alternatives: c57ebf38-079f-40a1-abee-2fee4c276d00 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Carole King",
+    "mbid": "bf6c29f5-b69f-4842-9031-37f9645d365d",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 432); alternatives: a3a318a1-c0d0-4c95-9dad-0b474f5a0c99 (deg 1)"
+   }
+  ],
+  "indie-folk": [
+   {
+    "name_as_in_lexicon": "Bon Iver",
+    "mbid": "437a0e49-c6ae-42f6-a6c1-84f25ed366bc",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Fleet Foxes",
+    "mbid": "fa97dd36-1b82-43d7-a6e4-2adeafd59cef",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sufjan Stevens",
+    "mbid": "01d3c51b-9b98-418a-8d8e-37f6fab59d8c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Iron & Wine",
+    "mbid": "c3f28da8-662d-4f09-bdc7-3084bf685930",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "celtic-folk": [
+   {
+    "name_as_in_lexicon": "The Dubliners",
+    "mbid": "d201e6c0-103d-4a9a-9969-909bd421ddad",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Clannad",
+    "mbid": "d45641da-371c-430e-8907-6086590ab282",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lúnasa",
+    "mbid": "f27ab860-84e3-43c4-872a-a8181192d24a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Mary Black",
+    "mbid": "dcc0e816-31d2-4501-93c6-b5b64fcda39f",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "blues": [
+   {
+    "name_as_in_lexicon": "B.B. King",
+    "mbid": "dcb03ce3-67a5-4eb3-b2d1-2a12d93a38f3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Muddy Waters",
+    "mbid": "f86f1f07-d182-45ce-ae93-ef610880ca72",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Robert Johnson",
+    "mbid": "436742b2-eb19-484e-86f3-a83dfa817f76",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "17 snapshot artists share this name; chose highest-degree bearer (degree 42); alternatives: 8a8bbba6-72f7-4900-a306-c40b94f2631b (deg 41), 8162fd70-fb10-4747-b0d3-a556d3f5d3d2 (deg 38), 6d48fb7a-5863-412a-9994-5acb700c2cad (deg 37), 1a01ad8c-fb1b-4f29-bf04-1b96acc352f0 (deg 24), a54b793b-ae83-4261-ad4d-604f43acbb16 (deg 22)"
+   },
+   {
+    "name_as_in_lexicon": "Howlin' Wolf",
+    "mbid": "ca5b38c2-f39d-45a4-ad3d-daf4448846ef",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Howlin’ Wolf'"
+   }
+  ],
+  "delta-blues": [
+   {
+    "name_as_in_lexicon": "Robert Johnson",
+    "mbid": "436742b2-eb19-484e-86f3-a83dfa817f76",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "17 snapshot artists share this name; chose highest-degree bearer (degree 42); alternatives: 8a8bbba6-72f7-4900-a306-c40b94f2631b (deg 41), 8162fd70-fb10-4747-b0d3-a556d3f5d3d2 (deg 38), 6d48fb7a-5863-412a-9994-5acb700c2cad (deg 37), 1a01ad8c-fb1b-4f29-bf04-1b96acc352f0 (deg 24), a54b793b-ae83-4261-ad4d-604f43acbb16 (deg 22)"
+   },
+   {
+    "name_as_in_lexicon": "Son House",
+    "mbid": "8c87dda0-be58-4e48-a3b5-2626f26364c7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Charley Patton",
+    "mbid": "c71b4f57-29da-4bf2-bccb-9dc81cd2d905",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Skip James",
+    "mbid": "f205743d-4441-471d-a3af-66f584738e29",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "chicago-blues": [
+   {
+    "name_as_in_lexicon": "Muddy Waters",
+    "mbid": "f86f1f07-d182-45ce-ae93-ef610880ca72",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Howlin' Wolf",
+    "mbid": "ca5b38c2-f39d-45a4-ad3d-daf4448846ef",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Howlin’ Wolf'"
+   },
+   {
+    "name_as_in_lexicon": "Buddy Guy",
+    "mbid": "4336a134-d091-4e54-9967-c7c433db6d4e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Little Walter",
+    "mbid": "5545a012-0977-46ff-9d69-39bf5952616f",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "r-and-b": [
+   {
+    "name_as_in_lexicon": "Beyoncé",
+    "mbid": "859d0860-d480-4efd-970c-c05d5f1776b8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Usher",
+    "mbid": "3414d446-735a-443c-931f-10634f57e5b9",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 574); alternatives: ca2bdfe4-c53a-4ffe-b233-7d23d413428f (deg 4), 87fce1e9-692f-47a1-a72b-3139191e3094 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Alicia Keys",
+    "mbid": "8ef1df30-ae4f-4dbd-9351-1a32b208a01e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Frank Ocean",
+    "mbid": "e520459c-dff4-491d-a6e4-c97be35e0044",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "soul": [
+   {
+    "name_as_in_lexicon": "Aretha Franklin",
+    "mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Otis Redding",
+    "mbid": "82b1f5fd-cd31-41a9-b5d4-7e33f0eb9751",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sam Cooke",
+    "mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Marvin Gaye",
+    "mbid": "afdb7919-059d-43c1-b668-ba1d265e7e42",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "funk": [
+   {
+    "name_as_in_lexicon": "James Brown",
+    "mbid": "20ff3303-4fe2-4a47-a1b6-291e26aa3438",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "14 snapshot artists share this name; chose highest-degree bearer (degree 549); alternatives: fb54b139-3c1e-4002-b878-4dcc5dd51ae4 (deg 46), 6201b756-8e66-462c-bf14-f124e096b101 (deg 29), 8ce7626a-23b4-4cb2-95a5-63b1b07bbd49 (deg 12), 2eb98393-a338-450a-baa0-9f835b40f1e5 (deg 7), 41f7808d-8d95-4377-9005-8d5059e56ed0 (deg 7)"
+   },
+   {
+    "name_as_in_lexicon": "Parliament",
+    "mbid": "d1947987-9614-49ae-bd36-8000e6b6f7d0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Funkadelic",
+    "mbid": "cf042013-3edd-46c4-9b0e-a62faac98d0b",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 131); alternatives: bd1d4b6e-c2d9-4b98-bee5-a5372cb4962d (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Sly & The Family Stone",
+    "mbid": "b7ec4c54-1f93-4bf2-957f-7b9921ab84ea",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Sly & the Family Stone'"
+   }
+  ],
+  "disco": [
+   {
+    "name_as_in_lexicon": "Bee Gees",
+    "mbid": "bf0f7e29-dfe1-416c-b5c6-f9ebc19ea810",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Donna Summer",
+    "mbid": "b60527cc-54f3-4bbe-a01b-dcf34c95ae14",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 264); alternatives: 5c01ba41-ab67-47c4-ba4c-4f40b2724afd (deg 5)"
+   },
+   {
+    "name_as_in_lexicon": "Chic",
+    "mbid": "a4ed036b-5f18-439c-b1e1-96d205bab255",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 108); alternatives: 2cb0bcf1-63fb-4d20-8b3d-393bed88f681 (deg 2), 68045178-990a-4399-af07-7c8cd05da2b4 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "ABBA",
+    "mbid": "d87e52c5-bb8d-4da8-b941-9f4928627dc8",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "motown": [
+   {
+    "name_as_in_lexicon": "The Supremes",
+    "mbid": "c1aa2ec9-53e7-4d90-8d36-bac75832e986",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "3 snapshot artists share this name; chose highest-degree bearer (degree 186); alternatives: 83251559-2873-446c-8d80-d887116df53e (deg 3), 188ebb26-eacb-4f0b-8916-44d250960774 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Marvin Gaye",
+    "mbid": "afdb7919-059d-43c1-b668-ba1d265e7e42",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Stevie Wonder",
+    "mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Temptations",
+    "mbid": "d8df96ae-8fcf-4997-b3e6-e5d1aaf0f69e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "neo-soul": [
+   {
+    "name_as_in_lexicon": "Erykah Badu",
+    "mbid": "321531fc-db73-4ffa-a959-61a61a2908c1",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "D'Angelo",
+    "mbid": "41c38419-cd66-4c67-bffd-88767d49963b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Maxwell",
+    "mbid": "d8b62389-9499-41f8-9e9a-6d017928a1a4",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "5 snapshot artists share this name; chose highest-degree bearer (degree 66); alternatives: d252cca8-8214-43e5-b81a-101eb4a1447e (deg 26), 970a6347-a319-4714-ac05-7d0900b910bf (deg 4), 4e627652-2fb2-4a6b-aca0-cf9254c968d8 (deg 2), f84d9e19-7ef6-433e-9ca4-3c2cd899e02e (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Jill Scott",
+    "mbid": "b1fb6a18-1626-4011-80fb-eaf83dfebcb6",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "gospel": [
+   {
+    "name_as_in_lexicon": "Mahalia Jackson",
+    "mbid": "1bebb19e-9305-4da8-a3fd-5dd40a6e517e",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Staple Singers",
+    "mbid": "3d49e36a-cc9e-411e-93c6-d1646ba5bd3a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Kirk Franklin",
+    "mbid": "685332a4-12ed-4c3b-8d0e-04e6a37e28f0",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aretha Franklin",
+    "mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "new-jack-swing": [
+   {
+    "name_as_in_lexicon": "Bobby Brown",
+    "mbid": "d11f9c07-0eac-4a1f-a443-19cd0f63d5f0",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 184); alternatives: 71bc1462-44d2-45df-a5d1-168e3a20ec3e (deg 11), e527af1a-6d6e-4214-bfe7-c8ab528db108 (deg 6), 816ea6a3-ff6f-44af-9c66-345ca0d90390 (deg 1), c3d6e6d5-5da7-433e-908f-1a2aff9efa94 (deg 1), f36a01de-16b3-4e64-99df-64df36b0509f (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Janet Jackson",
+    "mbid": "6be2828f-6c0d-4059-99d4-fa18acf1a296",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Keith Sweat",
+    "mbid": "33ecb3d1-9ece-4462-b231-ce6e7a82dd50",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Bell Biv DeVoe",
+    "mbid": "9b16908a-a78c-45a7-8366-d2a41967f745",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "contemporary-christian": [
+   {
+    "name_as_in_lexicon": "Hillsong Worship",
+    "mbid": "dabaab7a-e807-435e-b2d7-1403fcdc0671",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Chris Tomlin",
+    "mbid": "b50b36b5-aec1-401f-a722-e5ab673af14d",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Amy Grant",
+    "mbid": "3cd18a93-1797-4bbb-9b8a-c096d5e7864c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Michael W. Smith",
+    "mbid": "1f444240-5397-4e63-a3e8-a3eac2aace32",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "reggae": [
+   {
+    "name_as_in_lexicon": "Bob Marley",
+    "mbid": "ed2ac1e9-d51d-4eff-a2c2-85e81abd6360",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 179); alternatives: c33627c6-ef0d-49de-9ef0-c4804190040f (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Peter Tosh",
+    "mbid": "7db6aae5-6644-4513-9bfc-ca2e79d4469c",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Burning Spear",
+    "mbid": "16dad944-c492-43dd-88ed-e0b7ac520c40",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lee \"Scratch\" Perry",
+    "mbid": "af75ebe4-3ab1-423d-a499-2a6f9d011ce2",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Lee “Scratch” Perry'"
+   }
+  ],
+  "dub": [
+   {
+    "name_as_in_lexicon": "King Tubby",
+    "mbid": "576134a6-9f1f-4bfa-af04-4848195849ca",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lee \"Scratch\" Perry",
+    "mbid": "af75ebe4-3ab1-423d-a499-2a6f9d011ce2",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Lee “Scratch” Perry'"
+   },
+   {
+    "name_as_in_lexicon": "Scientist",
+    "mbid": "90d63976-5e70-4c73-a500-eb67997d6ed2",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "4 snapshot artists share this name; chose highest-degree bearer (degree 62); alternatives: 76b5389c-f5d2-40a0-ab72-e8ed17407e72 (deg 12), 4b3ea39d-2300-435d-adf8-635bc473f827 (deg 7), 133bf731-17eb-4f07-aac2-70a579d20aee (deg 4)"
+   },
+   {
+    "name_as_in_lexicon": "Augustus Pablo",
+    "mbid": "e2f9c452-7eb0-4782-bc3e-36f2c456ffe0",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "dancehall": [
+   {
+    "name_as_in_lexicon": "Yellowman",
+    "mbid": "870ec051-e50e-4bf9-b704-6098fe0e0297",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Shabba Ranks",
+    "mbid": "c0336f2a-610f-4b38-bc13-eb07393425a7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Sean Paul",
+    "mbid": "c3da3346-2643-48a7-93cd-011f6834b3d7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Vybz Kartel",
+    "mbid": "7cc385f3-333c-48de-b341-3d728de74973",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "ska": [
+   {
+    "name_as_in_lexicon": "The Skatalites",
+    "mbid": "87ac7e25-f278-47a0-b109-5eb131dc96b6",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "The Specials",
+    "mbid": "07eb40a2-2914-439c-a01d-15a685b84ddf",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 110); alternatives: 5a102204-f28f-40aa-adac-e70cf6818acd (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Madness",
+    "mbid": "5f58803e-8c4c-478e-8b51-477f38483ede",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "6 snapshot artists share this name; chose highest-degree bearer (degree 229); alternatives: b933968d-edcf-45fc-9a42-34f70021f6bd (deg 11), 0fdbc692-f908-462b-abed-0bc328fdd04b (deg 8), 5d2421bb-17d7-4c0a-96a8-bf4076709397 (deg 4), 5d500d2e-f779-4444-a93a-e61ace50abe5 (deg 1), c3c711cc-c313-4364-b6be-88e49f98f7b7 (deg 1)"
+   },
+   {
+    "name_as_in_lexicon": "Toots and the Maytals",
+    "mbid": "29730ee3-e1c7-4e28-9ccd-3a0e6b0e8103",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API match 'Toots & The Maytals': sole API candidate present in snapshot"
+   }
+  ],
+  "latin": [
+   {
+    "name_as_in_lexicon": "Celia Cruz",
+    "mbid": "7b8e1188-9ca4-4aa5-8393-172de6fa04de",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Marc Anthony",
+    "mbid": "25607613-aceb-445a-8519-83a2ee0f8402",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 177); alternatives: cc1cac7b-f129-4861-a6ec-576723b7b81c (deg 19)"
+   },
+   {
+    "name_as_in_lexicon": "Shakira",
+    "mbid": "bf24ca37-25f4-4e34-9aec-460b94364cfc",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 412); alternatives: 726cb350-d775-4e07-b006-898555f24b0d (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Bad Bunny",
+    "mbid": "89aa5ecb-59ad-46f5-b3eb-2d424e941f19",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "salsa": [
+   {
+    "name_as_in_lexicon": "Celia Cruz",
+    "mbid": "7b8e1188-9ca4-4aa5-8393-172de6fa04de",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Héctor Lavoe",
+    "mbid": "2cf18512-c129-482b-aff1-7430a1a7850b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Fania All-Stars",
+    "mbid": "4b61339a-4074-43a6-bf6b-7f9d0d5d530f",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Marc Anthony",
+    "mbid": "25607613-aceb-445a-8519-83a2ee0f8402",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "2 snapshot artists share this name; chose highest-degree bearer (degree 177); alternatives: cc1cac7b-f129-4861-a6ec-576723b7b81c (deg 19)"
+   }
+  ],
+  "reggaeton": [
+   {
+    "name_as_in_lexicon": "Daddy Yankee",
+    "mbid": "2f522f5c-111c-4ce8-8bd0-d82e97c227ad",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Bad Bunny",
+    "mbid": "89aa5ecb-59ad-46f5-b3eb-2d424e941f19",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Wisin & Yandel",
+    "mbid": "3deeb747-c228-4d33-9892-f0aa081783c3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Karol G",
+    "mbid": "0f1a58c0-be64-4fb3-9332-e741ad50768f",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "bossa-nova": [
+   {
+    "name_as_in_lexicon": "João Gilberto",
+    "mbid": "286ec4c2-b5ca-4f85-b331-280a6d73dd14",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Stan Getz",
+    "mbid": "8f2422ab-0ec6-4c92-80c4-afe9622fab32",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Astrud Gilberto",
+    "mbid": "8d08cabf-03a3-4f38-a815-8197a0984f19",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tom Jobim",
+    "mbid": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+    "resolution": "api",
+    "in_snapshot": true,
+    "ambiguity_note": "API-verified: MBID is snapshot artist 'Antônio Carlos Jobim'; lexicon name matches its name/sort-name/alias under folding"
+   }
+  ],
+  "cumbia": [
+   {
+    "name_as_in_lexicon": "Carlos Vives",
+    "mbid": "ac367c2e-7783-41e5-a184-131da6b0c166",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Los Ángeles Azules",
+    "mbid": "dcb5e5c6-5f21-4266-b5b6-556f54a6b6b5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aniceto Molina",
+    "mbid": "a6826425-4f0e-40c7-bce7-dcb763e7ed5a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Selena",
+    "mbid": "03746227-c9f9-4b3b-b2c6-9b31f79564f7",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "5 snapshot artists share this name; chose highest-degree bearer (degree 81); alternatives: bbb49620-f06e-4771-b122-864f91d05568 (deg 3), 04b97d63-b900-4e2e-92dc-a4331ddc95a6 (deg 2), 6bf7be42-29a8-430a-be10-5748fce70eaf (deg 1), df11091f-521a-4c93-912e-a4ca7a5c9eca (deg 1)"
+   }
+  ],
+  "bachata": [
+   {
+    "name_as_in_lexicon": "Romeo Santos",
+    "mbid": "35f343df-3b87-4475-b0e4-d2ba5cc26eea",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Aventura",
+    "mbid": "5f2cb99a-7e59-429f-a44d-3a880edccfb1",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Juan Luis Guerra",
+    "mbid": "c3dcad1b-1380-4a94-98d8-3f8272f19df6",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Prince Royce",
+    "mbid": "d1689304-23ac-4eae-a147-bd2e4100581a",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "mariachi": [
+   {
+    "name_as_in_lexicon": "Vicente Fernández",
+    "mbid": "3b829056-d975-4ae7-be3c-20661ce980e8",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Mariachi Vargas de Tecalitlán",
+    "mbid": "0af02af6-311a-4ce3-a3e3-9b17c498f297",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Pedro Infante",
+    "mbid": "35b17a3b-601b-4049-9bdd-4933d8ec4e10",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Linda Ronstadt",
+    "mbid": "498f2581-be21-4eef-8756-fbb89d79b1c0",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "afrobeat": [
+   {
+    "name_as_in_lexicon": "Fela Kuti",
+    "mbid": "6514cffa-fbe0-4965-ad88-e998ead8a82a",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tony Allen",
+    "mbid": "ea524cc6-191a-4c05-ab88-3bb5c0880ca5",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "9 snapshot artists share this name; chose highest-degree bearer (degree 320); alternatives: 60935ccf-448b-4126-b8a2-a366a99a1ca5 (deg 8), 413cc877-274f-4e95-beda-4a407e6e6197 (deg 5), a0f92141-d8e8-42e2-9cea-d2a9d0d8cf95 (deg 5), 2406265f-6961-41bd-905b-72b67147a824 (deg 3), 6f029b07-1898-4dd7-9a81-a56ce0d57148 (deg 2)"
+   },
+   {
+    "name_as_in_lexicon": "Antibalas",
+    "mbid": "33c2a158-a788-44e5-81ab-142d544a165b",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Seun Kuti",
+    "mbid": "02e5d1fe-db84-450d-b58f-b4f5a34a7a35",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "flamenco": [
+   {
+    "name_as_in_lexicon": "Paco de Lucía",
+    "mbid": "7bc8dd01-35ea-4b18-a64d-3a364dc76a52",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Camarón de la Isla",
+    "mbid": "1f25c419-4084-40bc-9bac-c39f375384c5",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Tomatito",
+    "mbid": "9b7e97d3-8653-4d28-8d67-cdfcfac372e4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Rosalía",
+    "mbid": "2ffc92fa-e51e-45ed-8a90-fa494aab50de",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "indian-classical": [
+   {
+    "name_as_in_lexicon": "Ravi Shankar",
+    "mbid": "697f8b9f-0454-40f2-bba2-58f35668cdbe",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Zakir Hussain",
+    "mbid": "a198b33b-a907-462d-a437-b6cc1b98b8f7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "L. Subramaniam",
+    "mbid": "747b15b3-81c6-43a5-881e-82cd16d9f5f3",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Anoushka Shankar",
+    "mbid": "40ee8fa3-c6d7-4556-b4e2-9f4114565043",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "chanson": [
+   {
+    "name_as_in_lexicon": "Édith Piaf",
+    "mbid": "4f8ef4a3-40fa-46b5-8773-97686a8424f4",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Jacques Brel",
+    "mbid": "91eda19b-1437-42cd-b7af-69df24b7f275",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Charles Aznavour",
+    "mbid": "5f264b87-d5f6-487d-aa3e-ae4c5f0c6fc9",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Serge Gainsbourg",
+    "mbid": "b21ef19b-c6aa-4775-90d3-3cc3e067ce6d",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "highlife": [
+   {
+    "name_as_in_lexicon": "E.T. Mensah",
+    "mbid": "23c8fdc8-e593-48df-87f4-df448a85ba43",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Osibisa",
+    "mbid": "b1355867-16a1-4863-ae3b-6a8be122eaaa",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Nana Ampadu",
+    "mbid": "5e1ea663-c5ab-48ec-a867-32b65631a2b2",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Rex Lawson",
+    "mbid": "301fa750-69ab-4870-b865-4f345aee646f",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "soundtrack": [
+   {
+    "name_as_in_lexicon": "John Williams",
+    "mbid": "53b106e7-0cc6-42cc-ac95-ed8d30a3a98e",
+    "resolution": "exact",
+    "in_snapshot": true,
+    "ambiguity_note": "18 snapshot artists share this name; chose highest-degree bearer (degree 814); alternatives: 8b8a38a9-a290-4560-84f6-3d4466e8d791 (deg 208), 47a7bb01-92cb-4999-9886-117a7c3f76a6 (deg 105), 044736f4-188e-47df-9ad9-a0e136ba67d2 (deg 73), df386fc6-666a-4a4b-ba94-c8fbe71bc85b (deg 61), eb5d7680-0c00-4b0c-b6eb-9605ff77723d (deg 47)"
+   },
+   {
+    "name_as_in_lexicon": "Hans Zimmer",
+    "mbid": "e6de1f3b-6484-491c-88dd-6d619f142abc",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Ennio Morricone",
+    "mbid": "a16e47f5-aa54-47fe-87e4-bb8af91a9fdd",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Bernard Herrmann",
+    "mbid": "74cad662-0eb6-4044-908e-04680457957a",
+    "resolution": "exact",
+    "in_snapshot": true
+   }
+  ],
+  "musical-theatre": [
+   {
+    "name_as_in_lexicon": "Stephen Sondheim",
+    "mbid": "bcd6af9f-afa8-43fd-b1be-acbbbb2f7dc7",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Andrew Lloyd Webber",
+    "mbid": "980ee2d8-2ee9-407b-b48e-48360fbc7437",
+    "resolution": "exact",
+    "in_snapshot": true
+   },
+   {
+    "name_as_in_lexicon": "Lin-Manuel Miranda",
+    "mbid": "925c7673-0e85-410f-b7e4-d9705a7aa619",
+    "resolution": "folded",
+    "in_snapshot": true,
+    "ambiguity_note": "folded match to snapshot name 'Lin‐Manuel Miranda'"
+   },
+   {
+    "name_as_in_lexicon": "Rodgers and Hammerstein",
+    "mbid": null,
+    "resolution": "unresolved",
+    "in_snapshot": false,
+    "ambiguity_note": "no MusicBrainz artist entity for the Rodgers & Hammerstein duo was found; the snapshot holds Richard Rodgers alone, which is a different entity and was not substituted"
+   }
+  ]
+ }
+}
