@@ -106,13 +106,18 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     { metal: { seeds: [uuid(1)] } });
   assert.equal(byName(out).Gamma, 1);
 
-  // Centroid of two seeds is their hybrid mean (profile + signals).
+  // Centroid of two seeds is their hybrid mean (profile + signals):
+  // Gamma's 0.6667 only holds if the centroid's norm includes the
+  // averaged signals part (0.5), not just the profile mean. Direction
+  // seeds are excluded from the results (§3.3), so Delta -- a seed
+  // here -- must NOT appear even though the centroid leans on it.
   out = await graph.arithmetic({ base: ref(0), ops: [
     { sign: 1, kind: 'direction', target: 'metal', relation: 'toward', magnitude: 1 }] },
     { metal: { seeds: [uuid(1), uuid(3)] } });
   s = byName(out);
-  assert.ok(approx(s.Delta, 0.7454) && approx(s.Gamma, 0.6667), s);
-  assert.equal(out.results[0].name, 'Delta');
+  assert.ok(approx(s.Gamma, 0.6667), s);
+  assert.ok(!('Delta' in s), s);
+  assert.equal(out.results[0].name, 'Gamma');
 
   // Popularity axis: a push along the signals popularity coordinate,
   // scaled by the entry norm. Delta (the popular candidate) gains
