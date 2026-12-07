@@ -1,0 +1,61 @@
+{
+  "counts": {
+    "magnitude-train.jsonl": {
+      "magnitude-exact": 40000
+    },
+    "magnitude-dev.jsonl": {
+      "magnitude-exact": 1600
+    },
+    "magnitude-test.jsonl": {
+      "magnitude-exact": 1600
+    },
+    "magnitude-novel.jsonl": {
+      "magnitude-exact": 1600
+    },
+    "magnitude-paraphrase.jsonl": {
+      "magnitude-exact": 8000
+    },
+    "magnitude-challenge.jsonl": {
+      "magnitude-exact": 1600
+    },
+    "dependency-train.jsonl": {
+      "dependency": 12544
+    },
+    "dependency-dev.jsonl": {
+      "dependency": 2001
+    },
+    "dependency-test.jsonl": {
+      "dependency": 2077
+    },
+    "word-relations-train.jsonl": {
+      "descriptor-coarea": 939,
+      "word-area-distribution": 431,
+      "word-sense-candidate": 682,
+      "area-contrast": 130,
+      "compound-candidate": 46
+    },
+    "movement-train.jsonl": {
+      "movement-reference": 6000
+    }
+  },
+  "sha256": {
+    "magnitude-train.jsonl": "ef458687c70bfc81ebef94213c06816840665bc8d45dbe738f39d893d9c61412",
+    "magnitude-dev.jsonl": "d72ed4995f6b674f625451fe1cb1cf167d82b72566bcfc32aeb6e45c4589d875",
+    "magnitude-test.jsonl": "a35a8b3c002dac66afdac76a23b0efb88912a968351a874c79965ee79e5031f8",
+    "magnitude-novel.jsonl": "d568cf77a18fa42bc7b02dd517f509cb541467525a17204ececdc54f3b5ca164",
+    "magnitude-paraphrase.jsonl": "ab17b430e3f0465eb9fadcdde44dd740de0d7f49a8630ec4c966e395005e9140",
+    "magnitude-challenge.jsonl": "12dc63d3de5eef8799a10c0fc1254d0534de8011d909a52147c20398911bea29",
+    "dependency-train.jsonl": "a687f762fa7a7639ce25f8237be920b6ef289ab9a01c6b86cf4c29559d6230d3",
+    "dependency-dev.jsonl": "d1fa23b43edbbdb7fbeecb316b99056649c8d2df38be4bd4beb3fa06625ed84b",
+    "dependency-test.jsonl": "70a1a1eaf2e9faadba25c1782ad3fc2ed90a0b0ae23b527b0decab0a06d9de07",
+    "word-relations-train.jsonl": "5dc381a62422cd1c92f47e15525f62f621731332e9bd4f302043d62944c19993",
+    "movement-train.jsonl": "7470fc33cdd5edd276ec811956ff9877c69be7b0441bfc496bac62440a12f5be"
+  },
+  "ud_source": "https://github.com/UniversalDependencies/UD_English-EWT/tree/r2.17",
+  "ud_sha256": {
+    "train": "6fe5692f2e02198262483daba0626efe346dd19f0ce6c3ee7728b08af9b90a9c",
+    "dev": "de507882611c54f19934f9a65d654b37f55a5c315da1794b9f13348b28b39c12",
+    "test": "b837531faddd54f5c89cf5259cfe5306b075556a9ff19b2271393df29c6b02f8"
+  },
+  "numeric_policy": "disjoint integer operands by residue; novel is unseen wording, shares test operand pool; exact rational labels; not human-calibrated lexical doses"
+}

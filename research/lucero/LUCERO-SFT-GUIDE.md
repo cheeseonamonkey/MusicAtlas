@@ -820,3 +820,93 @@ labels are supervision, not deployment features.
   Lock a human-reviewed natural-query test set before tuning; avoid
   selecting on synthetic-only exact scores. No promotion without
   independent evaluation and a verified export without auxiliary head.
+
+## Quantity and dependency campaign — 2026-12-07
+
+Additional independent training tasks, generated with
+`python3 research/lucero/build_quantity_tasks.py OUT --ud UD_DIRECTORY`
+(NLTK WordNet 3.0 installed; UD English-EWT r2.17 train/dev/test CoNLL-U).
+Keep these tasks distinct from corpus v1 and the 15,600-row supplement.
+The generator and `quantity-tasks-manifest.json` describe exactly what
+was produced; generated JSONL lives on the VPS, not in Git.
+
+| Training stream | Records |
+|---|---:|
+| Exact scalar expressions | 40,000 |
+| Additional paraphrase families | 8,000 |
+| Real UD sentences | 12,544 |
+| Explicit movement/reference examples | 6,000 |
+| Descriptor co-area pairs | 939 |
+| Word-to-area support sets | 431 |
+| WordNet candidate senses | 682 |
+| Authored area contrasts | 130 |
+| Compound quantity candidates | 46 |
+| Total | 68,772 |
+
+The 6,400 numeric diagnostic rows and 4,078 UD dev/test sentences are
+not training records. Numeric operands are disjoint between train and
+held-out splits; familiar wording and novel wording are evaluated
+separately. Exact rational arithmetic provides programmatic supervision,
+not evidence that subjective degree words have an exact measured value.
+
+Each movement row retains original entity names and a placeholder view,
+with reference IDs and offsets in the original text. Sample either view
+during training, but do not count both as independent evidence. For
+sequential moves, B can be the same or a different target. Two successive
+moves toward the same B with coefficients a and b have effective
+coefficient a+b-ab. Common-origin additive displacement is an explicitly
+marked exploratory operation, not current product semantics. Do not
+infer simultaneous movement from a bare conjunction. Reference expressions
+("half that amount", "the same target") have explicit antecedent labels.
+No final coordinates or unresolved cultural/temporal transformations are
+invented. Known v1 identity and family holdouts are respected for these
+movement records; exact cross-corpus duplication remains unverified.
+
+WordNet full-form candidate senses preserve glosses, related forms, and
+antonyms without choosing a musical sense automatically. Co-area pairs
+are related evidence, not synonym identity. Area contrasts preserve the
+original authored notes. Missing associations are unknown, not negatives.
+None of this establishes artist- or track-level descriptors without the
+missing raw harvest and frozen geometry.
+
+### Measured pilot results
+
+The two standalone pilot scripts consume the existing frozen 12D Potion
+table from the compressed checkpoint. They train fresh heads; no existing
+operand/magnitude/scope weights were modified. Set POTION_SNAPSHOT,
+LUCERO_CHECKPOINT, LUCERO_TASKS and optionally IDIOTO_PATH, then execute
+quantity_pilot.py screen / confirm / paraphrase or dependency_pilot.py
+screen / confirm from an experiment output directory. Use IDIOTO 1.3.0
+and the actual checkpoint identified in the results file.
+
+- Quantity: six 48-update screens, followed by three 300-update seeds.
+  The winning 22,923-parameter head predicts soft weights over a fixed
+  bank of arithmetic functions using parsed input numbers. Mean familiar
+  frame held-out MAE .00364, sign accuracy 1.0; novel wording MAE .954.
+  This is a function selector, not full language understanding, and
+  explicit arithmetic parsing remains a necessary deterministic baseline.
+  A matched 300-update seed-17 paraphrase ablation worsened novel MAE
+  .935 -> 1.566 and fresh challenge MAE 1.001 -> 2.112. More generated
+  examples are not automatically better. Dropout .5 also lost at short
+  fidelity; longer matched-update/epoch experiments are needed.
+- Dependency: four 48-update screens, then one 240-update selected run.
+  Attention (49,073 parameters, .25 dropout) beat local context alone
+  on dev labeled attachment .200 vs .189 at short fidelity. Selected
+  test UAS .456, coarse LAS .362 on 6,967 tokens. The model predicts
+  heads and labels using original tokens, no gold POS or arcs at inference.
+  Relation labels are coarsened; subject/object/root are syntax, not
+  semantic role labels. Gold heads are used for label training, predicted
+  heads at evaluation. Longer sentences were excluded. This is not a
+  production parser, and no demonstrated transfer to Lucero yet.
+
+Next comparative campaign: pretrain a disposable dependency arc/label
+head sharing the actual Lucero trunk; freeze the other heads for exact
+scalar pretraining; compare joint vs alternating updates; retain an
+explicit numeric parser and weak interval/ordinal loss for lexical
+quantities, including abstention for unsupported scope. Test raw and
+placeholder views with matched sampling and musical grounding separately.
+Do not tune on the already-inspected novel/challenge sets; create a new
+locked natural-language benchmark. Separate candidate span supervision
+from actual span extraction and evaluate both. The prior 550K deployment
+budget remains the target; these standalone pilot sizes are not additive
+production parameter commitments.

@@ -1,0 +1,504 @@
+{
+  "quantity-screen": [
+    {
+      "mode": "direct",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22657,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.39691645419225097,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.8634001016616821,
+        "sign": 0.9212499856948853,
+        "overshoot_mae": 0.9559265375137329,
+        "within_005": 0.06187500059604645
+      }
+    },
+    {
+      "mode": "direct",
+      "drop": 0.5,
+      "loss": "balanced",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22657,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.24671937990933657,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 1.079492211341858,
+        "sign": 0.9206249713897705,
+        "overshoot_mae": 1.185448169708252,
+        "within_005": 0.03125
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.23254465288482606,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.34957846999168396,
+        "sign": 0.9762499928474426,
+        "overshoot_mae": 0.36741986870765686,
+        "within_005": 0.296875
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.5,
+      "loss": "huber",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.21724823582917452,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.5157678127288818,
+        "sign": 0.981249988079071,
+        "overshoot_mae": 0.596728503704071,
+        "within_005": 0.29875001311302185
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.5,
+      "loss": "balanced",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.25671083596535027,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.5211064219474792,
+        "sign": 0.981249988079071,
+        "overshoot_mae": 0.5911843180656433,
+        "within_005": 0.3043749928474426
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.35,
+      "loss": "balanced",
+      "scale": 0.16,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 0.2875160160474479,
+        "total_steps": 300,
+        "step_fraction": 0.16,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.4504721164703369,
+        "sign": 0.981249988079071,
+        "overshoot_mae": 0.5025908350944519,
+        "within_005": 0.2574999928474426
+      }
+    }
+  ],
+  "quantity-confirm": [
+    {
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 1,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 300,
+        "steps": 300,
+        "seconds": 1.3787159530911595,
+        "total_steps": 300,
+        "step_fraction": 1.0,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.0026996701490134,
+        "sign": 1.0,
+        "overshoot_mae": 0.002413249108940363,
+        "within_005": 0.9856250286102295
+      },
+      "test": {
+        "mae": 0.0027187750674784184,
+        "sign": 1.0,
+        "overshoot_mae": 0.002392189111560583,
+        "within_005": 0.9856250286102295
+      },
+      "novel": {
+        "mae": 0.9350728392601013,
+        "sign": 0.8243749737739563,
+        "overshoot_mae": 0.9332898855209351,
+        "within_005": 0.24687500298023224
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 1,
+      "seed": 29,
+      "params": 22923,
+      "idioto": {
+        "budget": 300,
+        "steps": 300,
+        "seconds": 1.428540175082162,
+        "total_steps": 300,
+        "step_fraction": 1.0,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.002340080915018916,
+        "sign": 1.0,
+        "overshoot_mae": 0.00257320050150156,
+        "within_005": 0.9918749928474426
+      },
+      "test": {
+        "mae": 0.0022924221120774746,
+        "sign": 1.0,
+        "overshoot_mae": 0.0024895742535591125,
+        "within_005": 0.9918749928474426
+      },
+      "novel": {
+        "mae": 1.2124885320663452,
+        "sign": 0.8243749737739563,
+        "overshoot_mae": 1.0396422147750854,
+        "within_005": 0.05249999836087227
+      }
+    },
+    {
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 1,
+      "seed": 43,
+      "params": 22923,
+      "idioto": {
+        "budget": 300,
+        "steps": 300,
+        "seconds": 1.4077603660989553,
+        "total_steps": 300,
+        "step_fraction": 1.0,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.005860361270606518,
+        "sign": 1.0,
+        "overshoot_mae": 0.00500784395262599,
+        "within_005": 0.9800000190734863
+      },
+      "test": {
+        "mae": 0.005897205322980881,
+        "sign": 1.0,
+        "overshoot_mae": 0.004936882760375738,
+        "within_005": 0.9793750047683716
+      },
+      "novel": {
+        "mae": 0.7152807116508484,
+        "sign": 0.8224999904632568,
+        "overshoot_mae": 0.6803719401359558,
+        "within_005": 0.08124999701976776
+      }
+    }
+  ],
+  "quantity-paraphrase": [
+    {
+      "augmented": false,
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 1,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 300,
+        "steps": 300,
+        "seconds": 1.4474693380761892,
+        "total_steps": 300,
+        "step_fraction": 1.0,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.0026996701490134,
+        "sign": 1.0,
+        "overshoot_mae": 0.002413249108940363,
+        "within_005": 0.9856250286102295
+      },
+      "test": {
+        "mae": 0.0027187750674784184,
+        "sign": 1.0,
+        "overshoot_mae": 0.002392189111560583,
+        "within_005": 0.9856250286102295
+      },
+      "novel": {
+        "mae": 0.9350728392601013,
+        "sign": 0.8243749737739563,
+        "overshoot_mae": 0.9332898855209351,
+        "within_005": 0.24687500298023224
+      },
+      "challenge": {
+        "mae": 1.000594139099121,
+        "sign": 0.8218749761581421,
+        "overshoot_mae": 0.9558541774749756,
+        "within_005": 0.26875001192092896
+      }
+    },
+    {
+      "augmented": true,
+      "mode": "basis",
+      "drop": 0.2,
+      "loss": "huber",
+      "scale": 1,
+      "seed": 17,
+      "params": 22923,
+      "idioto": {
+        "budget": 300,
+        "steps": 300,
+        "seconds": 1.4893944158684462,
+        "total_steps": 300,
+        "step_fraction": 1.0,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "mae": 0.007838556542992592,
+        "sign": 1.0,
+        "overshoot_mae": 0.006957186385989189,
+        "within_005": 0.971875011920929
+      },
+      "test": {
+        "mae": 0.007921617478132248,
+        "sign": 1.0,
+        "overshoot_mae": 0.006907367613166571,
+        "within_005": 0.971875011920929
+      },
+      "novel": {
+        "mae": 1.5657638311386108,
+        "sign": 0.824999988079071,
+        "overshoot_mae": 2.106411933898926,
+        "within_005": 0.3162499964237213
+      },
+      "challenge": {
+        "mae": 2.1122426986694336,
+        "sign": 0.503125011920929,
+        "overshoot_mae": 2.7107768058776855,
+        "within_005": 0.011874999850988388
+      }
+    }
+  ],
+  "dependency-screen": [
+    {
+      "config": [
+        "local",
+        0.25,
+        false
+      ],
+      "seed": 17,
+      "params": 32433,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 1.1486297941301018,
+        "total_steps": 240,
+        "step_fraction": 0.2,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "tokens": 6860,
+        "uas": 0.3040816326530612,
+        "las": 0.18935860058309037,
+        "role_las": {
+          "root": 0.31833333333333336,
+          "nsubj": 0.21598639455782312,
+          "obj": 0.037037037037037035,
+          "amod": 0.10136986301369863,
+          "advmod": 0.008645533141210375
+        }
+      }
+    },
+    {
+      "config": [
+        "attention",
+        0.25,
+        false
+      ],
+      "seed": 17,
+      "params": 49073,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 1.475852248026058,
+        "total_steps": 240,
+        "step_fraction": 0.2,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "tokens": 6860,
+        "uas": 0.3151603498542274,
+        "las": 0.20043731778425655,
+        "role_las": {
+          "root": 0.33,
+          "nsubj": 0.23129251700680273,
+          "obj": 0.012345679012345678,
+          "amod": 0.07123287671232877,
+          "advmod": 0.025936599423631124
+        }
+      }
+    },
+    {
+      "config": [
+        "attention",
+        0.35,
+        true
+      ],
+      "seed": 17,
+      "params": 50178,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 1.6003680678550154,
+        "total_steps": 240,
+        "step_fraction": 0.2,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "tokens": 6860,
+        "uas": 0.30553935860058307,
+        "las": 0.18746355685131194,
+        "role_las": {
+          "root": 0.35,
+          "nsubj": 0.21258503401360543,
+          "obj": 0.0030864197530864196,
+          "amod": 0.024657534246575342,
+          "advmod": 0.002881844380403458
+        }
+      }
+    },
+    {
+      "config": [
+        "attention",
+        0.5,
+        true
+      ],
+      "seed": 17,
+      "params": 50178,
+      "idioto": {
+        "budget": 48,
+        "steps": 48,
+        "seconds": 1.6281323859002441,
+        "total_steps": 240,
+        "step_fraction": 0.2,
+        "device_requested": null,
+        "chaos_bits": null
+      },
+      "dev": {
+        "tokens": 6860,
+        "uas": 0.27653061224489794,
+        "las": 0.1555393586005831,
+        "role_las": {
+          "root": 0.25333333333333335,
+          "nsubj": 0.14285714285714285,
+          "obj": 0.0,
+          "amod": 0.0,
+          "advmod": 0.0
+        }
+      }
+    }
+  ],
+  "dependency-confirm": {
+    "config": [
+      "attention",
+      0.25,
+      false
+    ],
+    "seed": 17,
+    "params": 49073,
+    "idioto": {
+      "budget": 240,
+      "steps": 240,
+      "seconds": 7.506146442145109,
+      "total_steps": 240,
+      "step_fraction": 1.0,
+      "device_requested": null,
+      "chaos_bits": null
+    },
+    "dev": {
+      "tokens": 6860,
+      "uas": 0.4720116618075802,
+      "las": 0.37026239067055394,
+      "role_las": {
+        "root": 0.5083333333333333,
+        "nsubj": 0.42517006802721086,
+        "obj": 0.2191358024691358,
+        "amod": 0.4054794520547945,
+        "advmod": 0.35446685878962536
+      }
+    },
+    "test": {
+      "tokens": 6967,
+      "uas": 0.4564374910291374,
+      "las": 0.3621357829768911,
+      "role_las": {
+        "root": 0.43166666666666664,
+        "nsubj": 0.439469320066335,
+        "obj": 0.24477611940298508,
+        "amod": 0.3944099378881988,
+        "advmod": 0.371900826446281
+      }
+    }
+  },
+  "provenance": {
+    "source_checkpoint_sha256": "9421e7717af89dfd803e28c3cc7e5d2835f8256b0fec4d38bb8888ff5bd786a8",
+    "idioto": "1.3.0",
+    "notes": "Frozen compressed table; separate new heads, not integrated SFT. Dependency single seed; magnitude three-seed confirmation. No production model promoted."
+  }
+}
