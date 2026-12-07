@@ -1,0 +1,1786 @@
+{
+ "name": "MusicAtlas arithmetic quantity/intensifier lexicon",
+ "version": "2.0",
+ "date": "2026-12-06",
+ "scale": "dosage in (0,1); consumed by web/arithmetic.js INTENSIFIERS (longest-match-first, clause-initial) and POSTPOSED (postposed frame), and reusable as magnitude vocabulary for the tiny parser model. v2.0: casual/internet head of usage, postposed forms (frame:'postposed'), spelling aliases (origin:'alias'), and an elongation rule object.",
+ "default_magnitude": 0.3,
+ "bands": {
+  "minimizer": [
+   0.01,
+   0.09
+  ],
+  "small": [
+   0.1,
+   0.29
+  ],
+  "medium": [
+   0.3,
+   0.49
+  ],
+  "large": [
+   0.5,
+   0.79
+  ],
+  "extreme": [
+   0.8,
+   0.99
+  ]
+ },
+ "origin_key": {
+  "anchor": "one of the original 15 table entries; value frozen",
+  "literature": "attested in the verbal-quantifier / magnitude-modifier literature; value follows its consensus ordering",
+  "interpolated": "placed by interpolation between attested neighbours; no direct literature value claimed",
+  "alias": "common misspelling or clipped/variant spelling of a canonical entry; magnitude copied from the canonical entry (see alias_of)"
+ },
+ "entries": [
+  {
+   "phrase": "scarcely",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "literature",
+   "note": "formal/dated; often negation-adjacent"
+  },
+  {
+   "phrase": "barely",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "literature"
+  },
+  {
+   "phrase": "just barely",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "negligibly",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "formal/technical register"
+  },
+  {
+   "phrase": "a scintilla",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "formal; usually 'a scintilla of'"
+  },
+  {
+   "phrase": "a speck",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "barly",
+   "magnitude": 0.02,
+   "band": "minimizer",
+   "origin": "alias",
+   "alias_of": "barely",
+   "note": "misspelling of 'barely'"
+  },
+  {
+   "phrase": "an iota",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "formal; usually under negation"
+  },
+  {
+   "phrase": "a jot",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "dated; usually under negation"
+  },
+  {
+   "phrase": "a fraction",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a trace",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "hardly",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "literature",
+   "note": "often negation-adjacent ('hardly more')"
+  },
+  {
+   "phrase": "a teeny tiny bit",
+   "magnitude": 0.03,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "stacked minimizer; playful"
+  },
+  {
+   "phrase": "a hair",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a whisker",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "a smidge",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "informal, esp. AmE"
+  },
+  {
+   "phrase": "a smidgen",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "variant spelling of smidge"
+  },
+  {
+   "phrase": "a drop",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "ever so slightly",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "BrE-leaning"
+  },
+  {
+   "phrase": "a teeny bit",
+   "magnitude": 0.04,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a tiny bit",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "a dab",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a pinch",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a hint",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a soupçon",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "formal/French loan; playful register"
+  },
+  {
+   "phrase": "a tiny bit more",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition of 'a tiny bit'"
+  },
+  {
+   "phrase": "just a touch",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition: downtoner + a touch"
+  },
+  {
+   "phrase": "by a hair",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed margin phrase: 'more metal by a hair'"
+  },
+  {
+   "phrase": "by a whisker",
+   "magnitude": 0.05,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed margin phrase; informal"
+  },
+  {
+   "phrase": "a touch",
+   "magnitude": 0.06,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a shade",
+   "magnitude": 0.06,
+   "band": "minimizer",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "faintly",
+   "magnitude": 0.06,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "more natural before adjectives than before 'more'"
+  },
+  {
+   "phrase": "a smidge more",
+   "magnitude": 0.06,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition of 'a smidge'"
+  },
+  {
+   "phrase": "a wee bit",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "anchor",
+   "note": "Scots/BrE flavour; also common in AmE speech"
+  },
+  {
+   "phrase": "a notch",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "'a notch more'"
+  },
+  {
+   "phrase": "a trifle",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "dated BrE"
+  },
+  {
+   "phrase": "a wee bit more",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition of 'a wee bit'"
+  },
+  {
+   "phrase": "a rung",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "domain: ladder metaphor, 'a rung more'"
+  },
+  {
+   "phrase": "just a tad",
+   "magnitude": 0.07,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition: downtoner + a tad"
+  },
+  {
+   "phrase": "a tad",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "a tad bit",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "redundant colloquial form of 'a tad'/'a bit'"
+  },
+  {
+   "phrase": "marginally",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "literature"
+  },
+  {
+   "phrase": "only slightly",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition: downtoner + slightly"
+  },
+  {
+   "phrase": "a touch more",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition; sits above bare 'a touch' because the comparative is explicit"
+  },
+  {
+   "phrase": "merely",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "literature",
+   "note": "downtoner"
+  },
+  {
+   "phrase": "just slightly",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition: downtoner + slightly"
+  },
+  {
+   "phrase": "a shade more",
+   "magnitude": 0.08,
+   "band": "minimizer",
+   "origin": "interpolated",
+   "note": "composition of 'a shade'"
+  },
+  {
+   "phrase": "slightly",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "a tad more",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition"
+  },
+  {
+   "phrase": "just",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "bare downtoner: 'just more X' = merely more X"
+  },
+  {
+   "phrase": "a step",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "domain: step metaphor, 'a step more'"
+  },
+  {
+   "phrase": "slighly",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "alias",
+   "alias_of": "slightly",
+   "note": "misspelling of 'slightly'"
+  },
+  {
+   "phrase": "slighty",
+   "magnitude": 0.1,
+   "band": "small",
+   "origin": "alias",
+   "alias_of": "slightly",
+   "note": "misspelling of 'slightly'"
+  },
+  {
+   "phrase": "a little bit",
+   "magnitude": 0.12,
+   "band": "small",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "just a little",
+   "magnitude": 0.12,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition: downtoner + a little"
+  },
+  {
+   "phrase": "a lil bit",
+   "magnitude": 0.12,
+   "band": "small",
+   "origin": "alias",
+   "alias_of": "a little bit",
+   "note": "clipped spelling of 'a little bit'"
+  },
+  {
+   "phrase": "a small bit",
+   "magnitude": 0.13,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "just a bit",
+   "magnitude": 0.13,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition: downtoner + a bit"
+  },
+  {
+   "phrase": "a bit",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "a little",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "mildly",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "literature"
+  },
+  {
+   "phrase": "a little bit more",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition of 'a little bit'; among the most common typed forms"
+  },
+  {
+   "phrase": "a small bit more",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition of 'a small bit'"
+  },
+  {
+   "phrase": "lil",
+   "magnitude": 0.15,
+   "band": "small",
+   "origin": "alias",
+   "alias_of": "a little",
+   "note": "clipped spelling of 'little', constant in typed text"
+  },
+  {
+   "phrase": "lightly",
+   "magnitude": 0.16,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "gently",
+   "magnitude": 0.16,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a small amount",
+   "magnitude": 0.18,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a bit more",
+   "magnitude": 0.18,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition; explicit comparative nudges bare 'a bit' up slightly"
+  },
+  {
+   "phrase": "a little more",
+   "magnitude": 0.18,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "composition; explicit comparative nudges bare 'a little' up slightly"
+  },
+  {
+   "phrase": "kind of",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "literature",
+   "note": "informal hedge; also spelled 'kinda'"
+  },
+  {
+   "phrase": "kinda",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "informal spelling of 'kind of'"
+  },
+  {
+   "phrase": "sort of",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "literature",
+   "note": "informal hedge"
+  },
+  {
+   "phrase": "modestly",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "partly",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "literature"
+  },
+  {
+   "phrase": "sorta",
+   "magnitude": 0.2,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "fused spelling of 'sort of'"
+  },
+  {
+   "phrase": "in part",
+   "magnitude": 0.22,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "partially",
+   "magnitude": 0.22,
+   "band": "small",
+   "origin": "literature"
+  },
+  {
+   "phrase": "to some extent",
+   "magnitude": 0.25,
+   "band": "small",
+   "origin": "literature",
+   "note": "formal"
+  },
+  {
+   "phrase": "relatively",
+   "magnitude": 0.25,
+   "band": "small",
+   "origin": "literature"
+  },
+  {
+   "phrase": "comparatively",
+   "magnitude": 0.25,
+   "band": "small",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "lowkey",
+   "magnitude": 0.25,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "internet/AAVE-origin hedge: 'lowkey more X' = somewhat, half-secretly"
+  },
+  {
+   "phrase": "low key",
+   "magnitude": 0.25,
+   "band": "small",
+   "origin": "interpolated",
+   "note": "spaced variant of 'lowkey'"
+  },
+  {
+   "phrase": "somewhat",
+   "magnitude": 0.3,
+   "band": "medium",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "somewat",
+   "magnitude": 0.3,
+   "band": "medium",
+   "origin": "alias",
+   "alias_of": "somewhat",
+   "note": "misspelling of 'somewhat'"
+  },
+  {
+   "phrase": "fairly",
+   "magnitude": 0.32,
+   "band": "medium",
+   "origin": "literature",
+   "note": "BrE speakers often rate 'fairly' a touch lower than AmE"
+  },
+  {
+   "phrase": "to a moderate degree",
+   "magnitude": 0.35,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "moderately",
+   "magnitude": 0.35,
+   "band": "medium",
+   "origin": "literature"
+  },
+  {
+   "phrase": "distinctly",
+   "magnitude": 0.35,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "a moderate amount",
+   "magnitude": 0.36,
+   "band": "medium",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "reasonably",
+   "magnitude": 0.36,
+   "band": "medium",
+   "origin": "literature"
+  },
+  {
+   "phrase": "rather",
+   "magnitude": 0.38,
+   "band": "medium",
+   "origin": "literature",
+   "note": "BrE 'rather' is stronger than AmE 'rather'"
+  },
+  {
+   "phrase": "noticeably",
+   "magnitude": 0.4,
+   "band": "medium",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "decently",
+   "magnitude": 0.4,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "a fair amount",
+   "magnitude": 0.4,
+   "band": "medium",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "ever so",
+   "magnitude": 0.4,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "BrE softener frame: 'ever so more X'"
+  },
+  {
+   "phrase": "a fair bit",
+   "magnitude": 0.42,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "common BrE; less common in AmE"
+  },
+  {
+   "phrase": "notably",
+   "magnitude": 0.42,
+   "band": "medium",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a good bit",
+   "magnitude": 0.44,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "AmE, esp. Southern/Midland; rarer in BrE"
+  },
+  {
+   "phrase": "pretty",
+   "magnitude": 0.45,
+   "band": "medium",
+   "origin": "anchor",
+   "note": "informal AmE intensifier; the adjective sense never reaches this table (clause-initial position only)"
+  },
+  {
+   "phrase": "a fair bit more",
+   "magnitude": 0.45,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "composition of 'a fair bit'"
+  },
+  {
+   "phrase": "markedly",
+   "magnitude": 0.45,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "prety",
+   "magnitude": 0.45,
+   "band": "medium",
+   "origin": "alias",
+   "alias_of": "pretty",
+   "note": "misspelling of 'pretty'"
+  },
+  {
+   "phrase": "appreciably",
+   "magnitude": 0.46,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "materially",
+   "magnitude": 0.46,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "formal/legal register"
+  },
+  {
+   "phrase": "a good bit more",
+   "magnitude": 0.47,
+   "band": "medium",
+   "origin": "interpolated",
+   "note": "composition of 'a good bit'"
+  },
+  {
+   "phrase": "considerably",
+   "magnitude": 0.48,
+   "band": "medium",
+   "origin": "literature",
+   "note": "contested: some speaker samples rate it up with the large band (~.6); placed at the top of medium as a compromise"
+  },
+  {
+   "phrase": "even more",
+   "magnitude": 0.5,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition: 'even' amplifies an implied comparison; context-dependent, mid-scale by convention here"
+  },
+  {
+   "phrase": "decidedly",
+   "magnitude": 0.5,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a bunch",
+   "magnitude": 0.52,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal AmE"
+  },
+  {
+   "phrase": "particularly",
+   "magnitude": 0.52,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "deeply",
+   "magnitude": 0.54,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "formal/emotional register"
+  },
+  {
+   "phrase": "very",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "significantly",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "literature",
+   "note": "also a statistical term of art; dosage sense only here"
+  },
+  {
+   "phrase": "so",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "bare 'so' as intensifier; also an elongation base ('sooo')"
+  },
+  {
+   "phrase": "ever so much",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "BrE composition"
+  },
+  {
+   "phrase": "uncommonly",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "dated/literary"
+  },
+  {
+   "phrase": "verry",
+   "magnitude": 0.55,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "very",
+   "note": "misspelling of 'very'"
+  },
+  {
+   "phrase": "strongly",
+   "magnitude": 0.57,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "awfully",
+   "magnitude": 0.58,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "dated BrE intensifier; semantically bleached"
+  },
+  {
+   "phrase": "a load",
+   "magnitude": 0.58,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal BrE, singular of 'loads'"
+  },
+  {
+   "phrase": "a large amount",
+   "magnitude": 0.58,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "terribly",
+   "magnitude": 0.59,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "dated BrE intensifier; semantically bleached"
+  },
+  {
+   "phrase": "really",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "much",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "highly",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "a good deal",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "substantially",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "more and more",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "escalating comparative; treated as a single strong dose"
+  },
+  {
+   "phrase": "a slew",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal; 'a slew more'"
+  },
+  {
+   "phrase": "realy",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "really",
+   "note": "misspelling of 'really'; also where elongation collapse of 'reallyyy' lands"
+  },
+  {
+   "phrase": "relly",
+   "magnitude": 0.6,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "really",
+   "note": "misspelling of 'really'"
+  },
+  {
+   "phrase": "plenty",
+   "magnitude": 0.61,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal; 'plenty more'"
+  },
+  {
+   "phrase": "greatly",
+   "magnitude": 0.62,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "lots",
+   "magnitude": 0.62,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "truly",
+   "magnitude": 0.62,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "literary-leaning"
+  },
+  {
+   "phrase": "so much",
+   "magnitude": 0.63,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "seriously",
+   "magnitude": 0.64,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal intensifier"
+  },
+  {
+   "phrase": "super",
+   "magnitude": 0.64,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "seriusly",
+   "magnitude": 0.64,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "seriously",
+   "note": "misspelling of 'seriously'"
+  },
+  {
+   "phrase": "a great deal",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a lot",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "loads",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal BrE"
+  },
+  {
+   "phrase": "oodles",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "playful/dated informal"
+  },
+  {
+   "phrase": "much more",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'much'"
+  },
+  {
+   "phrase": "alot",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "a lot",
+   "note": "the classic misspelling of 'a lot'"
+  },
+  {
+   "phrase": "a lott",
+   "magnitude": 0.65,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "a lot",
+   "note": "misspelling of 'a lot'"
+  },
+  {
+   "phrase": "extra",
+   "magnitude": 0.66,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "slang"
+  },
+  {
+   "phrase": "a ton",
+   "magnitude": 0.66,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "a good deal more",
+   "magnitude": 0.66,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'a good deal'"
+  },
+  {
+   "phrase": "so very",
+   "magnitude": 0.66,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition: 'so' + 'very'"
+  },
+  {
+   "phrase": "a boatload",
+   "magnitude": 0.66,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "bucketloads",
+   "magnitude": 0.67,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal BrE"
+  },
+  {
+   "phrase": "tons",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "heaps",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal, esp. AusE/BrE"
+  },
+  {
+   "phrase": "hecka",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "minced variant of 'hella', NorCal AmE"
+  },
+  {
+   "phrase": "mightily",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "literary/dated; also Southern US"
+  },
+  {
+   "phrase": "an awful lot",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "BrE-leaning composition"
+  },
+  {
+   "phrase": "a truckload",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "so much more",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'so much'"
+  },
+  {
+   "phrase": "loads more",
+   "magnitude": 0.68,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'loads'"
+  },
+  {
+   "phrase": "far",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "anchor",
+   "note": "comparative frame: 'far more'"
+  },
+  {
+   "phrase": "massively",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a whole lot",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "tremendously",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "mega",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "slang, esp. BrE youth"
+  },
+  {
+   "phrase": "a lot more",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'a lot'"
+  },
+  {
+   "phrase": "all the more",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "idiom: 'all the more X'"
+  },
+  {
+   "phrase": "highkey",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "internet/AAVE-origin: openly, a lot and not hiding it"
+  },
+  {
+   "phrase": "high key",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "spaced variant of 'highkey'"
+  },
+  {
+   "phrase": "mad",
+   "magnitude": 0.7,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "NYC/internet slang intensifier: 'mad more X'"
+  },
+  {
+   "phrase": "hugely",
+   "magnitude": 0.71,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "tons more",
+   "magnitude": 0.71,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'tons'"
+  },
+  {
+   "phrase": "enormously",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "immensely",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "very much more",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'very' + 'much'"
+  },
+  {
+   "phrase": "hella",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "NorCal AmE slang: 'hella more X'; an elongation base ('hellaaa')"
+  },
+  {
+   "phrase": "wicked",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "New England AmE intensifier"
+  },
+  {
+   "phrase": "freaking",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "minced-oath intensifier"
+  },
+  {
+   "phrase": "a great deal more",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'a great deal'"
+  },
+  {
+   "phrase": "a huge amount",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "hela",
+   "magnitude": 0.72,
+   "band": "large",
+   "origin": "alias",
+   "alias_of": "hella",
+   "note": "misspelling of 'hella'; also where elongation collapse of 'hellaaa' lands"
+  },
+  {
+   "phrase": "vastly",
+   "magnitude": 0.73,
+   "band": "large",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "a whole lot more",
+   "magnitude": 0.74,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'a whole lot'"
+  },
+  {
+   "phrase": "way",
+   "magnitude": 0.75,
+   "band": "large",
+   "origin": "anchor",
+   "note": "informal AmE comparative frame: 'way more'"
+  },
+  {
+   "phrase": "far more",
+   "magnitude": 0.75,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "composition of 'far'"
+  },
+  {
+   "phrase": "miles",
+   "magnitude": 0.75,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "BrE comparative frame: 'miles more X'"
+  },
+  {
+   "phrase": "exceptionally",
+   "magnitude": 0.76,
+   "band": "large",
+   "origin": "literature"
+  },
+  {
+   "phrase": "a hell of a lot",
+   "magnitude": 0.76,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "profane informal"
+  },
+  {
+   "phrase": "too much",
+   "magnitude": 0.78,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "carries an overshoot connotation but is typed as a plain large dose"
+  },
+  {
+   "phrase": "a shitload",
+   "magnitude": 0.78,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "profane informal"
+  },
+  {
+   "phrase": "dumb",
+   "magnitude": 0.78,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "slang intensifier: 'dumb more X'"
+  },
+  {
+   "phrase": "crazy",
+   "magnitude": 0.78,
+   "band": "large",
+   "origin": "interpolated",
+   "note": "slang intensifier: 'crazy more X'; an elongation base ('crazyyy')"
+  },
+  {
+   "phrase": "dramatically",
+   "magnitude": 0.8,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "change-focused"
+  },
+  {
+   "phrase": "way more",
+   "magnitude": 0.8,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "composition of 'way'; informal AmE"
+  },
+  {
+   "phrase": "by a mile",
+   "magnitude": 0.8,
+   "band": "extreme",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed margin phrase: 'more metal by a mile'"
+  },
+  {
+   "phrase": "exceedingly",
+   "magnitude": 0.8,
+   "band": "extreme",
+   "origin": "literature",
+   "note": "formal"
+  },
+  {
+   "phrase": "stupid",
+   "magnitude": 0.8,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "slang intensifier: 'stupid more X'"
+  },
+  {
+   "phrase": "laughably",
+   "magnitude": 0.81,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "incredibly",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "wildly",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "unreasonably",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "as hell",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed: 'metal as hell', 'more metal as hell'"
+  },
+  {
+   "phrase": "a fuckton",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "profane informal"
+  },
+  {
+   "phrase": "incredably",
+   "magnitude": 0.82,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "incredibly",
+   "note": "misspelling of 'incredibly'"
+  },
+  {
+   "phrase": "crazily",
+   "magnitude": 0.83,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "by miles",
+   "magnitude": 0.83,
+   "band": "extreme",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed margin phrase; BrE"
+  },
+  {
+   "phrase": "ridiculously",
+   "magnitude": 0.84,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "informal"
+  },
+  {
+   "phrase": "unbelievably",
+   "magnitude": 0.84,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "absurdly",
+   "magnitude": 0.84,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "thoroughly",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "by far",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "superlative/comparative frame: 'by far the most'"
+  },
+  {
+   "phrase": "downright",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "usually pre-adjective; emphatic"
+  },
+  {
+   "phrase": "af",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "interpolated",
+   "frame": "postposed",
+   "note": "postposed suffix intensifier with its own frame, no 'more': 'metal af'; variant spelling 'asf'"
+  },
+  {
+   "phrase": "insanely",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "slang-leaning"
+  },
+  {
+   "phrase": "outrageously",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "asf",
+   "magnitude": 0.85,
+   "band": "extreme",
+   "origin": "alias",
+   "frame": "postposed",
+   "alias_of": "af",
+   "note": "variant spelling of 'af'; same postposed frame"
+  },
+  {
+   "phrase": "phenomenally",
+   "magnitude": 0.86,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "drastically",
+   "magnitude": 0.86,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "change-focused"
+  },
+  {
+   "phrase": "radically",
+   "magnitude": 0.86,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "obscenely",
+   "magnitude": 0.86,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "extraordinarily",
+   "magnitude": 0.88,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "utterly",
+   "magnitude": 0.88,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "immeasurably",
+   "magnitude": 0.88,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "extremely",
+   "magnitude": 0.9,
+   "band": "extreme",
+   "origin": "anchor"
+  },
+  {
+   "phrase": "supremely",
+   "magnitude": 0.9,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "formal"
+  },
+  {
+   "phrase": "infinitely",
+   "magnitude": 0.9,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "'infinitely more X'"
+  },
+  {
+   "phrase": "extemely",
+   "magnitude": 0.9,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "extremely",
+   "note": "misspelling of 'extremely'"
+  },
+  {
+   "phrase": "extremly",
+   "magnitude": 0.9,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "extremely",
+   "note": "misspelling of 'extremely'"
+  },
+  {
+   "phrase": "overwhelmingly",
+   "magnitude": 0.91,
+   "band": "extreme",
+   "origin": "interpolated"
+  },
+  {
+   "phrase": "absolutely",
+   "magnitude": 0.92,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "totally",
+   "magnitude": 0.92,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "absolutly",
+   "magnitude": 0.92,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "absolutely",
+   "note": "misspelling of 'absolutely'"
+  },
+  {
+   "phrase": "totaly",
+   "magnitude": 0.92,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "totally",
+   "note": "misspelling of 'totally'"
+  },
+  {
+   "phrase": "completely",
+   "magnitude": 0.95,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "entirely",
+   "magnitude": 0.95,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "fully",
+   "magnitude": 0.95,
+   "band": "extreme",
+   "origin": "literature"
+  },
+  {
+   "phrase": "all the way",
+   "magnitude": 0.95,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "idiom"
+  },
+  {
+   "phrase": "completly",
+   "magnitude": 0.95,
+   "band": "extreme",
+   "origin": "alias",
+   "alias_of": "completely",
+   "note": "misspelling of 'completely'"
+  },
+  {
+   "phrase": "to the max",
+   "magnitude": 0.96,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "slang"
+  },
+  {
+   "phrase": "completely and utterly",
+   "magnitude": 0.97,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "composition: stacked absolutes"
+  },
+  {
+   "phrase": "as much as possible",
+   "magnitude": 0.98,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "idiom; ceiling of the scale"
+  },
+  {
+   "phrase": "maximally",
+   "magnitude": 0.98,
+   "band": "extreme",
+   "origin": "interpolated",
+   "note": "formal/technical"
+  }
+ ],
+ "excluded": [
+  {
+   "phrase": "quite",
+   "reason": "Bare 'quite' is a downtoner in BrE ('quite good' = moderately good) and an intensifier in AmE; no single magnitude is defensible. Excluded from the parser table."
+  },
+  {
+   "phrase": "quite a bit / quite a lot / quite a few",
+   "reason": "Inherit the BrE/AmE split of 'quite'; excluded with it."
+  },
+  {
+   "phrase": "not much / not very / not at all / not in the slightest",
+   "reason": "Negation is the parser's sign machinery, not a magnitude; a negated intensifier in this table would double-negate."
+  },
+  {
+   "phrase": "in the slightest",
+   "reason": "Only idiomatic under negation ('not in the slightest')."
+  },
+  {
+   "phrase": "a couple / a few / several / many / a dozen",
+   "reason": "Count quantifiers over discrete nouns; a direction has no countable units to count."
+  },
+  {
+   "phrase": "half / twice / double / triple",
+   "reason": "Numeric multipliers, already expressible exactly via the symbolic % / scalar syntax."
+  },
+  {
+   "phrase": "dead / proper / well (intensifier senses)",
+   "reason": "BrE slang pre-adjective intensifiers ('dead good', 'well good'); they modify adjectives directly and do not compose with the 'more/less + direction' frame of this grammar."
+  },
+  {
+   "phrase": "more / most (bare)",
+   "reason": "Operators of the grammar itself, not magnitudes."
+  },
+  {
+   "phrase": "increasingly / progressively / ever more",
+   "reason": "Trend adverbs describing change over time, not a dose."
+  },
+  {
+   "phrase": "a mere touch",
+   "reason": "Redundant with 'a touch' at this granularity."
+  },
+  {
+   "phrase": "damn / bloody (intensifier senses)",
+   "reason": "Pre-adjective emphatics ('damn good', 'bloody good'); they do not compose with the 'more/less + direction' frame, the same reason as dead/proper/well."
+  },
+  {
+   "phrase": "worlds apart / a world apart",
+   "reason": "Describes the size of a gap between two entities, not a dose toward a direction; there is no 'more/less' frame for it."
+  },
+  {
+   "phrase": "deadass / no cap / fr / on god",
+   "reason": "Affirmation and sincerity markers ('seriously, I mean it'), not magnitudes; they vouch for the sentence, they do not dose it."
+  },
+  {
+   "phrase": "literally / actually / basically / honestly (bare)",
+   "reason": "Discourse markers. Typed constantly, but none carries a standalone dose; 'literally' as typed flags emphasis on the whole sentence, not on the direction."
+  },
+  {
+   "phrase": "pretty much",
+   "reason": "Near-completeness idiom ('pretty much done'); in the more/less frame it hedges the whole claim rather than dosing the direction."
+  },
+  {
+   "phrase": "doubly / threefold / tenfold",
+   "reason": "Multipliers, with the half/twice class: exact numeric scaling belongs to the symbolic % / scalar syntax."
+  },
+  {
+   "phrase": "exponentially",
+   "reason": "Growth-rate adverb, with the increasingly/progressively class: describes change over time, not a dose."
+  },
+  {
+   "phrase": "gonna / wanna / gotta",
+   "reason": "Auxiliary contractions marking tense and intention, not degree; 'gonna more X' is a future claim, not a dose."
+  },
+  {
+   "phrase": "real (adverb sense)",
+   "reason": "Typed in some dialects ('real more X') but collides head-on with operand text — 'real' begins artist and direction names; the false-positive cost beats the coverage."
+  },
+  {
+   "phrase": "simply (bare)",
+   "reason": "Ambiguous between downtoner ('simply a bit') and emphatic ('simply the best'); no single magnitude is defensible — the 'quite' problem in miniature."
+  },
+  {
+   "phrase": "the obscurity tail (bulk)",
+   "reason": "Dropped by the round-2 obscurity rule — a form that needs a footnote to be recognised is tail, not vocabulary: passing (archaic), wondrously, fearfully / frightfully (dated BrE), jolly (dated BrE), scads / gobs (dated amount nouns), a sight / a power of (dialect amount nouns), a deal (dialect amount noun), odee (hyper-local NYC slang), verily, pure (Glasgow slang intensifier), awful (adverb sense), right / plumb / powerful (dialect adverb senses), a frightful amount, monstrously."
+  }
+ ],
+ "elongation": {
+  "rule": "A word typed with a letter repeated 3+ times ('wayyyyy', 'sooo', 'veeery') is an elongated spelling of a base intensifier, not a distinct entry. The parser collapses each run of 3+ identical letters toward the base spelling, looks the base up, and scales its magnitude: each letter beyond the canonical run adds the step below, saturating at the cap. Elongation never lowers a magnitude and never fires without a 3+ run.",
+  "bonus_per_extra_letter": 0.04,
+  "cap": 0.97,
+  "accepts": [
+   "way",
+   "so",
+   "very",
+   "really",
+   "super",
+   "crazy",
+   "mad",
+   "stupid",
+   "dumb",
+   "hella",
+   "far"
+  ],
+  "note": "Canonical doubles are not elongation: the 'll' in 'really' is base spelling. Collapse maps 'reallyyy' to the alias 'realy' and 'hellaaa' to the alias 'hela', which carry the canonical magnitudes, so the chain lands correctly. Implemented in the parser for the clause's first word; multi-word phrases are reached through their alias entries instead (e.g. 'a lott')."
+ }
+}
