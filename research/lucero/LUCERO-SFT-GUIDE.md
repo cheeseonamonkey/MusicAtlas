@@ -748,3 +748,75 @@ actual contextual reasoning, then compare gated residual scoring against the
 rule baseline on a locked natural-language evaluation. Include missing hints,
 case perturbation, POS ablation and entity extraction as separate evaluations.
 Actual three-head training and raw-token/markup ablations remain future work.
+
+## Training supplement and generalization gate — 2026-12-07
+
+This update extends corpus v1 rather than replacing it. The full v1 JSONL,
+SPLADE vectors and 10.26M raw word associations are not available in this
+checkout/VPS search. Do not confuse the documentation with the actual data.
+
+From repository root:
+```sh
+python3 research/lucero/build_supplement.py /path/to/supplement
+```
+The manifest records the seed, counts and SHA-256 digests. 12,000 generated
+compilation examples + 3,600 single-perturbation children (1.3x), with 280
+unambiguous artist exemplars and 111 allowed genre areas. 2,542 lexical rows
+are separate tasks: 713 area word associations, 306 artist-area exemplars,
+343 recording-credit relations, 242 quantity anchors, 98 weak intervals,
+26 WordNet sense links and 814 candidate modifier senses. Recording titles
+are NOT sound/lyric descriptor labels. Never transfer genre descriptors to
+every exemplar artist or track as facts. Preserve source/fence and mask
+unresolved transforms; the raw word harvest must be recovered before any
+full word-to-space experiment.
+
+The supplement schema is typed spans and move references, not a drop-in
+replacement for corpus v1 clauses. A training adapter must strip gold
+identity, sense, reference and graph labels from model inputs. Candidate
+spans/markup must be predicted or independently available at inference.
+Unresolved operand transforms cannot supervise resolved geometry.
+Approximation is a prior, not an exact target. Candidate lexical sense
+rows are weak, potentially multi-label; absence is not a negative.
+The dataset is research-fenced. The original split policy filters known
+artist IDs, named holdouts, families and reserved template frames, but
+exact cross-corpus leakage cannot be checked until v1 files are recovered.
+Synthetic grammatical and semantic correctness beyond the audited samples
+is not guaranteed. Keep parent/child groups together.
+
+Positional priors use UD English-EWT r2.17, CC BY-SA 4.0, in the research
+fence. Obtain train/dev/test CoNLL-U from its tagged repository; run
+`python3 research/lucero/positional_priors.py /path/to/ud-ewt /path/to/priors.json`.
+Train-only counts, separate dev/test evaluation; 138,081 selected train
+dependency edges, 83.7% test head-side prediction vs 69.5% global baseline,
+conditional on supplied POS of both tokens and a true dependency edge.
+It is not a full dependency parser result. Use smoothed signed-distance
+log priors with bounded learned strength. A temporary dependency arc/label
+head can learn from real treebank labels; discard at export. Gold POS/arc
+labels are supervision, not deployment features.
+
+### Generalization protocol (proposed; not yet trained)
+
+- Target ~550K deployed parameters, including frozen compressed token table,
+  origin/target split, magnitude and scope heads. Exclude disposable head
+  from deployed count; report memory including tokenizer/map.
+- Compare baseline, 1.0x and 1.3x training-only perturbation with matched
+  optimizer-update budgets, and separately with matched epochs. Parent
+  groups never straddle splits. Preserve rare patterns, long-range scopes,
+  non-left origins, and signed overshoot.
+- Shared trunk dropout {0.2,0.35,0.5}; head dropout {0.1,0.2,0.3};
+  AdamW decay {0.001,0.01,0.03}; trunk LR {0.1,0.3,1} times head LR.
+  Channel dropout on POS/case/raw sketches/markup (0.1–0.5), not labels.
+  Freeze other heads in two specialization rounds versus joint training
+  with matched per-head update exposure; final joint calibration arm.
+- Compare relative/typed attention with pairwise and no-global-attention
+  baselines; auxiliary dependency loss {0,0.05,0.15,0.3}. Keep temporary
+  head entirely separate from inference. Gradient clipping and early
+  stopping on validation only. Train-only weak interval loss; never
+  replace an established anchor with a synonym's guessed dosage.
+- IDIOTO multi-fidelity screens, promote on validation only; repeat best
+  configs across >=3 seeds. Report per-head metrics, joint exact graph,
+  reference-edge F1, multi-reference exact, abstention, signed magnitude
+  MAE, and performance on unmarked/case-perturbed/held-out templates.
+  Lock a human-reviewed natural-query test set before tuning; avoid
+  selecting on synthetic-only exact scores. No promotion without
+  independent evaluation and a verified export without auxiliary head.

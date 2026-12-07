@@ -1,6 +1,6 @@
 {
  "name": "MusicAtlas arithmetic quantity/intensifier lexicon",
- "version": "2.2",
+ "version": "2.3",
  "date": "2026-12-07",
  "scale": "dosage in (0,1); consumed by web/arithmetic.js INTENSIFIERS (longest-match-first, clause-initial) and POSTPOSED (postposed frame), and reusable as magnitude vocabulary for the tiny parser model. v2.0: casual/internet head of usage, postposed forms (frame:'postposed'), spelling aliases (origin:'alias'), and an elongation rule object.",
  "default_magnitude": 0.3,
@@ -1810,7 +1810,16 @@
           "no more than just",
           "at best",
           "hardly",
-          "barely"
+          "barely",
+          "a mere",
+          "a scant",
+          "nothing more than",
+          "no more than",
+          "no greater than",
+          "just about",
+          "but a",
+          "only just",
+          "just enough"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1866,7 +1875,43 @@
           "phenomenally",
           "supremely",
           "unreasonably",
-          "overwhelmingly"
+          "overwhelmingly",
+          "remarkably",
+          "unusually",
+          "notably",
+          "appreciably",
+          "materially",
+          "considerably",
+          "substantially",
+          "significantly",
+          "markedly",
+          "strikingly",
+          "spectacularly",
+          "astonishingly",
+          "astoundingly",
+          "staggeringly",
+          "impressively",
+          "monumentally",
+          "profoundly",
+          "tremendously",
+          "dramatically",
+          "drastically",
+          "radically",
+          "immensely",
+          "uncommonly",
+          "distinctly",
+          "downright",
+          "thoroughly",
+          "exceedingly",
+          "beyond belief",
+          "to an extraordinary degree",
+          "to a remarkable degree",
+          "by a considerable margin",
+          "so much",
+          "even so",
+          "all that much",
+          "ever more",
+          "a whole lot"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1882,7 +1927,16 @@
           "close to",
           "all but",
           "practically",
-          "virtually"
+          "virtually",
+          "almost exactly",
+          "not quite as much as",
+          "within a hair of",
+          "within reach of",
+          "just below",
+          "just under",
+          "a little short of",
+          "on the verge of",
+          "nearly all the way"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -1899,7 +1953,16 @@
           "in the ballpark of",
           "give or take",
           "more or less",
-          "circa"
+          "circa",
+          "approximately speaking",
+          "ballpark",
+          "round about",
+          "on the order of",
+          "something like",
+          "or thereabouts",
+          "or so",
+          "in the vicinity of",
+          "roughly speaking"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1912,7 +1975,14 @@
           "no less than",
           "a minimum of",
           "not under",
-          "at a minimum"
+          "at a minimum",
+          "greater than or equal to",
+          "not below",
+          "no fewer than",
+          "or more",
+          "or greater",
+          "minimum",
+          "starting at"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1926,7 +1996,14 @@
           "a maximum of",
           "not over",
           "up to",
-          "at a maximum"
+          "at a maximum",
+          "less than or equal to",
+          "not above",
+          "no higher than",
+          "or less",
+          "or smaller",
+          "maximum",
+          "capped at"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1939,7 +2016,13 @@
           "literally",
           "precisely",
           "strictly",
-          "to the letter"
+          "to the letter",
+          "bang on",
+          "spot on",
+          "right on",
+          "dead on",
+          "no more and no less",
+          "to the nearest"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -1966,7 +2049,12 @@
           "too",
           "overly",
           "excessively",
-          "unduly"
+          "unduly",
+          "in excess of",
+          "beyond",
+          "more than enough",
+          "disproportionately",
+          "unnecessarily"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -2008,7 +2096,39 @@
           "original-era",
           "later-era",
           "early-career",
-          "late-career"
+          "late-career",
+          "pre-war",
+          "post-war",
+          "pre-breakup",
+          "post-breakup",
+          "pre-hiatus",
+          "post-hiatus",
+          "mid-career",
+          "first-era",
+          "second-era",
+          "formative",
+          "mature",
+          "recent",
+          "older",
+          "newer",
+          "original-lineup",
+          "classic-era",
+          "golden-era",
+          "late-period",
+          "early-period",
+          "retro",
+          "historic",
+          "pre-commercial",
+          "post-commercial",
+          "pre-fame",
+          "post-fame",
+          "1960s",
+          "1970s",
+          "1980s",
+          "1990s",
+          "2000s",
+          "2010s",
+          "2020s"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2055,7 +2175,82 @@
           "melodic",
           "rhythmic",
           "dissonant",
-          "experimental"
+          "experimental",
+          "acoustic-only",
+          "guitar-led",
+          "piano-led",
+          "bass-heavy",
+          "drum-heavy",
+          "synth-heavy",
+          "sample-based",
+          "sample-free",
+          "beat-driven",
+          "riff-driven",
+          "riff-heavy",
+          "string-led",
+          "horn-led",
+          "brass-heavy",
+          "percussion-heavy",
+          "keyboard-driven",
+          "vocal-led",
+          "spoken-word",
+          "choral",
+          "harmonized",
+          "monophonic",
+          "polyphonic",
+          "atonal",
+          "tonal",
+          "microtonal",
+          "minimalist",
+          "maximalist",
+          "sparse",
+          "dense",
+          "layered",
+          "stripped-down",
+          "overproduced",
+          "underproduced",
+          "dry",
+          "reverberant",
+          "reverb-heavy",
+          "echoey",
+          "fuzzy",
+          "gritty",
+          "crunchy",
+          "warm",
+          "cold",
+          "bright",
+          "dark",
+          "mellow",
+          "aggressive",
+          "noisy",
+          "clean-toned",
+          "distortion-heavy",
+          "dynamic",
+          "compressed",
+          "drumless",
+          "bassless",
+          "vocalless",
+          "unprocessed",
+          "processed",
+          "programmed",
+          "improvised",
+          "syncopated",
+          "offbeat",
+          "uptempo",
+          "downtempo",
+          "midtempo",
+          "double-time",
+          "half-time",
+          "upbeat",
+          "downbeat",
+          "groovy",
+          "driving",
+          "pulsating",
+          "swinging",
+          "straight-time",
+          "four-on-the-floor",
+          "breakbeat-driven",
+          "odd-metered"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2080,7 +2275,34 @@
           "representative",
           "characteristic",
           "signature",
-          "essential"
+          "essential",
+          "archetypal",
+          "textbook",
+          "standard",
+          "orthodox",
+          "unorthodox",
+          "core",
+          "fundamental",
+          "stereotypical",
+          "classic",
+          "recognizable",
+          "defining",
+          "iconic",
+          "seminal",
+          "pioneering",
+          "established",
+          "foundational",
+          "avant-garde",
+          "crossover",
+          "hybrid",
+          "eclectic",
+          "commercial",
+          "accessible",
+          "niche",
+          "independent",
+          "cult",
+          "pop-oriented",
+          "radio-friendly"
         ],
         "scope": "operand",
         "operation": "contextual",
@@ -2096,7 +2318,16 @@
           "original",
           "the real",
           "specifically the",
-          "strictly"
+          "strictly",
+          "genuine",
+          "unmodified",
+          "unaltered",
+          "as recorded",
+          "as performed",
+          "the actual",
+          "the original",
+          "not a cover",
+          "rather than a cover"
         ],
         "scope": "operand",
         "operation": "constraint",
@@ -2110,7 +2341,15 @@
           "solely",
           "strictly",
           "nothing but",
-          "just"
+          "just",
+          "entirely",
+          "purely",
+          "all",
+          "restricted to",
+          "limited to",
+          "confined to",
+          "nothing other than",
+          "with no other"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2135,7 +2374,31 @@
           "a little",
           "a bit",
           "lowkey",
-          "low key"
+          "low key",
+          "modestly",
+          "fractionally",
+          "minimally",
+          "imperceptibly",
+          "negligibly",
+          "subtly",
+          "delicately",
+          "incrementally",
+          "relatively",
+          "fairly",
+          "reasonably",
+          "a tad",
+          "a touch",
+          "a smidge",
+          "a shade",
+          "a little bit",
+          "a tiny bit",
+          "a fraction",
+          "by a fraction",
+          "a hair",
+          "a wee bit",
+          "a notch",
+          "a trifle",
+          "a hint"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -2151,7 +2414,17 @@
           "than before",
           "again",
           "further",
-          "all the more"
+          "all the more",
+          "than previously",
+          "relative to",
+          "compared with",
+          "compared to",
+          "on top of that",
+          "additional",
+          "additionally",
+          "incrementally",
+          "by another",
+          "another"
         ],
         "scope": "magnitude",
         "operation": "contextual",
@@ -2164,7 +2437,12 @@
           "from",
           "to",
           "within",
-          "plus or minus"
+          "plus or minus",
+          "somewhere between",
+          "in the range of",
+          "ranging from",
+          "no closer than",
+          "no farther than"
         ],
         "scope": "magnitude",
         "operation": "constraint",
@@ -2193,7 +2471,18 @@
           "without",
           "other than",
           "apart from",
-          "minus"
+          "minus",
+          "but not",
+          "except for",
+          "leaving out",
+          "omitting",
+          "excluding the",
+          "free of",
+          "devoid of",
+          "stripped of",
+          "remove",
+          "subtract",
+          "rather than"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2210,7 +2499,20 @@
           "chiefly",
           "predominantly",
           "emphasizing",
-          "focused on"
+          "focused on",
+          "with an emphasis on",
+          "centered on",
+          "centred on",
+          "weighted toward",
+          "built around",
+          "led by",
+          "dominated by",
+          "favoring",
+          "favouring",
+          "foregrounding",
+          "highlighting",
+          "leaning on",
+          "with a touch of"
         ],
         "scope": "operand",
         "operation": "contextual",
@@ -2230,7 +2532,54 @@
           "French",
           "Brazilian",
           "Canadian",
-          "Australian"
+          "Australian",
+          "African",
+          "West African",
+          "South African",
+          "North African",
+          "Latin American",
+          "Caribbean",
+          "Mexican",
+          "Cuban",
+          "Jamaican",
+          "Irish",
+          "Scottish",
+          "Welsh",
+          "English",
+          "Italian",
+          "Spanish",
+          "Portuguese",
+          "Greek",
+          "Turkish",
+          "Arabic",
+          "Middle Eastern",
+          "Israeli",
+          "Indian",
+          "Pakistani",
+          "Korean",
+          "Chinese",
+          "Taiwanese",
+          "Indonesian",
+          "Filipino",
+          "Thai",
+          "Vietnamese",
+          "Finnish",
+          "Swedish",
+          "Norwegian",
+          "Danish",
+          "Icelandic",
+          "Dutch",
+          "Belgian",
+          "Polish",
+          "Czech",
+          "Russian",
+          "Ukrainian",
+          "New Zealand",
+          "West Coast",
+          "East Coast",
+          "Southern",
+          "Northern",
+          "Midwestern"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2249,7 +2598,32 @@
           "original version",
           "radio edit",
           "bonus track",
-          "B-side"
+          "B-side",
+          "acoustic version",
+          "instrumental version",
+          "demo version",
+          "alternate take",
+          "original mix",
+          "extended mix",
+          "club mix",
+          "remix",
+          "remaster",
+          "deluxe edition",
+          "anniversary edition",
+          "mono mix",
+          "stereo mix",
+          "session recording",
+          "bootleg",
+          "soundtrack version",
+          "concert version",
+          "cover version",
+          "reprise",
+          "rework",
+          "outtake",
+          "unreleased take",
+          "early demos",
+          "first EP",
+          "final album"
         ],
         "scope": "operand",
         "operation": "restrict",
@@ -2263,11 +2637,253 @@
           "inspired by",
           "influenced by",
           "adjacent to",
-          "in the vein of"
+          "in the vein of",
+          "evocative of",
+          "in the spirit of",
+          "with shades of",
+          "inspired by the work of",
+          "influenced by the work of",
+          "along the lines of",
+          "in the tradition of",
+          "akin to",
+          "resembling",
+          "in the manner of"
         ],
         "scope": "operand",
         "operation": "contextual",
         "note": "May describe a target distribution or movement relation; do not assume an independent transform without context."
+      },
+      {
+        "id": "magnitude.minimum-change",
+        "scope": "magnitude",
+        "operation": "contextual",
+        "forms": [
+          "enough",
+          "sufficiently",
+          "just enough",
+          "adequately",
+          "as needed"
+        ],
+        "note": "Contextual threshold; no universal dosage."
+      },
+      {
+        "id": "magnitude.ambiguous-degree",
+        "scope": "magnitude",
+        "operation": "contextual",
+        "forms": [
+          "quite",
+          "rather",
+          "pretty much",
+          "pretty",
+          "fairly",
+          "simply",
+          "real",
+          "well",
+          "dead",
+          "proper",
+          "bloody",
+          "damn"
+        ],
+        "note": "Dialect, scope and lexicalized expressions can change sense. Existing standalone exclusions remain."
+      },
+      {
+        "id": "magnitude.offset",
+        "scope": "magnitude",
+        "operation": "contextual",
+        "forms": [
+          "plus",
+          "minus",
+          "add another",
+          "subtract another",
+          "increase by",
+          "decrease by",
+          "by an extra"
+        ],
+        "note": "Requires an explicit amount and existing reference; distinguish scalar offset from target movement."
+      },
+      {
+        "id": "magnitude.comparison-limit",
+        "scope": "magnitude",
+        "operation": "constraint",
+        "forms": [
+          "less than",
+          "more than",
+          "under",
+          "over",
+          "below",
+          "above",
+          "not as much as",
+          "as much as"
+        ],
+        "note": "Open or closed bound depends on syntax; no clipping or implicit number."
+      },
+      {
+        "id": "operand.personnel",
+        "scope": "operand",
+        "operation": "restrict",
+        "forms": [
+          "with the original singer",
+          "with the original lineup",
+          "with the original members",
+          "with the new singer",
+          "with the old singer",
+          "with a different drummer",
+          "with guest vocals",
+          "without guest vocals",
+          "featuring",
+          "produced by",
+          "arranged by",
+          "conducted by",
+          "fronted by",
+          "written by",
+          "performed by"
+        ],
+        "note": "Restrict or relate the target using verified credits; arguments required for named people."
+      },
+      {
+        "id": "operand.language",
+        "scope": "operand",
+        "operation": "restrict",
+        "forms": [
+          "English-language",
+          "Spanish-language",
+          "French-language",
+          "German-language",
+          "Japanese-language",
+          "Korean-language",
+          "Portuguese-language",
+          "Arabic-language",
+          "instrumental-only",
+          "wordless",
+          "multilingual",
+          "bilingual"
+        ],
+        "note": "Language and vocal content must be supported by metadata."
+      },
+      {
+        "id": "operand.affect",
+        "scope": "operand",
+        "operation": "contextual",
+        "forms": [
+          "melancholic",
+          "wistful",
+          "nostalgic",
+          "euphoric",
+          "joyful",
+          "somber",
+          "sombre",
+          "brooding",
+          "angsty",
+          "tense",
+          "peaceful",
+          "serene",
+          "tranquil",
+          "dreamy",
+          "ethereal",
+          "haunting",
+          "ominous",
+          "foreboding",
+          "menacing",
+          "playful",
+          "whimsical",
+          "romantic",
+          "sentimental",
+          "cathartic",
+          "introspective",
+          "uplifting",
+          "triumphant",
+          "dramatic",
+          "epic",
+          "moody",
+          "atmospheric",
+          "restless",
+          "meditative",
+          "hypnotic",
+          "soothing",
+          "intimate",
+          "energetic",
+          "exuberant",
+          "frantic",
+          "anxious",
+          "abrasive",
+          "bittersweet",
+          "desolate",
+          "despairing",
+          "celebratory"
+        ],
+        "note": "May be a target concept itself or a modifier; ground as a distribution, not a fixed vector."
+      },
+      {
+        "id": "operand.texture",
+        "scope": "operand",
+        "operation": "contextual",
+        "forms": [
+          "airy",
+          "hazy",
+          "lush",
+          "shimmering",
+          "glassy",
+          "sparkling",
+          "muddy",
+          "murky",
+          "thin",
+          "thick",
+          "full-bodied",
+          "punchy",
+          "snappy",
+          "boomy",
+          "buzzy",
+          "grainy",
+          "saturated",
+          "crisp",
+          "silky",
+          "sweeping",
+          "spacious",
+          "claustrophobic",
+          "harsh",
+          "piercing",
+          "grating",
+          "smooth",
+          "rough",
+          "jangly",
+          "angular",
+          "swirling",
+          "droning",
+          "squelchy",
+          "organic",
+          "synthetic",
+          "mechanical"
+        ],
+        "note": "Conditional descriptors; no numeric operation implied."
+      },
+      {
+        "id": "operand.arrangement",
+        "scope": "operand",
+        "operation": "restrict",
+        "forms": [
+          "solo piano",
+          "solo guitar",
+          "string quartet",
+          "full orchestra",
+          "small ensemble",
+          "big band",
+          "power trio",
+          "duet",
+          "trio",
+          "quartet",
+          "quintet",
+          "choir",
+          "a cappella ensemble",
+          "with strings",
+          "with horns",
+          "without drums",
+          "without vocals",
+          "with piano",
+          "with guitar",
+          "with electronics",
+          "with synthesizers"
+        ],
+        "note": "Grounded instrumentation/arrangement restriction; may also be an independent operand."
       }
     ],
     "scale_factors": {
@@ -2573,6 +3189,78 @@
         "form": "more",
         "input": "way",
         "output": "way more",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.restrict",
+        "form": "barely",
+        "input": "just",
+        "output": "just barely",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "much",
+        "input": "ever so",
+        "output": "ever so much",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.emphasis",
+        "form": "much",
+        "input": "so",
+        "output": "so much",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "slightly",
+        "input": "ever so",
+        "output": "ever so slightly",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "slightly",
+        "input": "just",
+        "output": "just slightly",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "a little",
+        "input": "just",
+        "output": "just a little",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "a bit",
+        "input": "just",
+        "output": "just a bit",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "a tad",
+        "input": "just",
+        "output": "just a tad",
+        "placement": "after",
+        "status": "lexical-candidate"
+      },
+      {
+        "modifier": "magnitude.attenuate",
+        "form": "a touch",
+        "input": "just",
+        "output": "just a touch",
         "placement": "after",
         "status": "lexical-candidate"
       }
@@ -3017,5 +3705,1321 @@
         "note": "Partial magnitude hint; both moves remain in gold output. Capitalization of MORE is presentation-only, not a numeric signal."
       }
     }
-  }
+  },
+  "quantity_candidates": [
+    {
+      "phrase": "next to nothing",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "almost nothing",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a mere trace",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a mere fraction",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a sliver",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a soupcon",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a scintilla more",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a tiny fraction",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a microscopic amount",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "the tiniest bit",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a minuscule amount",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a crumb",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a whisper",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a breath",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a grain",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a speck more",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a teeny tiny amount",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a hair more",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a mere hint",
+      "band": "minimizer",
+      "interval": [
+        0.01,
+        0.09
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a little touch",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a little tad",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a modest amount",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a slight amount",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a small degree",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a limited amount",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a modest degree",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a tiny increment",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a subtle amount",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a slight degree",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a slight bit",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a minor amount",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "fractionally",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "subtly",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a small nudge",
+      "band": "small",
+      "interval": [
+        0.1,
+        0.29
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to some degree",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a fair degree",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a reasonable degree",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to an appreciable degree",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a middling amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a reasonable amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an appreciable amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a noticeable amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a perceptible amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a decent amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a decent bit",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a respectable amount",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "perceptibly",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "observably",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "passably",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "middling",
+      "band": "medium",
+      "interval": [
+        0.3,
+        0.49
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a substantial amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a significant amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a considerable amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a sizable amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a sizeable amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a hefty amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a generous amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a major amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a significant degree",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a considerable degree",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an ample amount",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a good chunk",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a large chunk",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a whole bunch",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "much much more",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a big step",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a big jump",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a large degree",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a substantial degree",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a great extent",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a large extent",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a considerable extent",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "remarkably",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "strikingly",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "profoundly",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "monumentally",
+      "band": "large",
+      "interval": [
+        0.5,
+        0.79
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to an extreme degree",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to an extraordinary degree",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to an enormous degree",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to a staggering degree",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to an astonishing degree",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an immense amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a staggering amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an overwhelming amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an enormous amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a colossal amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a ridiculous amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an absurd amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an obscene amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "a ludicrous amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an astronomical amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "an incredible amount",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "staggeringly",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "astonishingly",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "astoundingly",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "ludicrously",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "colossally",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    },
+    {
+      "phrase": "to the fullest extent",
+      "band": "extreme",
+      "interval": [
+        0.8,
+        0.99
+      ],
+      "status": "proposed-ordinal",
+      "source": "editorial extension; not measured",
+      "note": "Weak interval prior; not a runtime anchor."
+    }
+  ],
+  "quantity_sense_links": [
+    {
+      "phrase": "observably",
+      "anchor": "noticeably",
+      "synset": "perceptibly.r.01",
+      "gloss": "in a noticeable manner",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "perceptibly",
+      "anchor": "noticeably",
+      "synset": "perceptibly.r.01",
+      "gloss": "in a noticeable manner",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "fairly",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "jolly",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "middling",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "passably",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "pretty",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "reasonably",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "somewhat",
+      "anchor": "moderately",
+      "synset": "reasonably.r.01",
+      "gloss": "to a moderately sufficient extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "more or less",
+      "anchor": "slightly",
+      "synset": "slightly.r.01",
+      "gloss": "to a small degree or extent",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "somewhat",
+      "anchor": "slightly",
+      "synset": "slightly.r.01",
+      "gloss": "to a small degree or extent",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "hardly",
+      "anchor": "barely",
+      "synset": "barely.r.01",
+      "gloss": "only a very short time before; ; ; ; ; - W.B.Yeats",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "just",
+      "anchor": "barely",
+      "synset": "barely.r.01",
+      "gloss": "only a very short time before; ; ; ; ; - W.B.Yeats",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "scarce",
+      "anchor": "barely",
+      "synset": "barely.r.01",
+      "gloss": "only a very short time before; ; ; ; ; - W.B.Yeats",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "scarcely",
+      "anchor": "barely",
+      "synset": "barely.r.01",
+      "gloss": "only a very short time before; ; ; ; ; - W.B.Yeats",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "substantially",
+      "anchor": "considerably",
+      "synset": "considerably.r.01",
+      "gloss": "to a great extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "well",
+      "anchor": "considerably",
+      "synset": "considerably.r.01",
+      "gloss": "to a great extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "highly",
+      "anchor": "extremely",
+      "synset": "extremely.r.01",
+      "gloss": "to a high degree or extent; favorably or with much respect",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "all",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "altogether",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "entirely",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "totally",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "whole",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "wholly",
+      "anchor": "completely",
+      "synset": "completely.r.01",
+      "gloss": "to a complete degree or to the full or entire extent (`whole' is often used informally for `wholly')",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "considerably",
+      "anchor": "substantially",
+      "synset": "substantially.r.01",
+      "gloss": "to a great extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    },
+    {
+      "phrase": "well",
+      "anchor": "substantially",
+      "synset": "substantially.r.01",
+      "gloss": "to a great extent or degree",
+      "status": "sense-candidate",
+      "source": "Princeton WordNet 3.0",
+      "fence": "research"
+    }
+  ]
 }

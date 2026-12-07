@@ -1,0 +1,28 @@
+{
+  "seed": 20261207,
+  "artist_pool": 280,
+  "area_pool": 111,
+  "counts": {
+    "base": 12000,
+    "rephrase": 719,
+    "drop-modifier": 362,
+    "swap-operand": 719,
+    "change-dose": 740,
+    "insert-modifier": 293,
+    "change-polarity": 767,
+    "augmented": 3600,
+    "recording-credit": 343,
+    "artist-area-exemplar": 306,
+    "grounding": 713,
+    "quantity-anchor": 242,
+    "quantity-interval": 98,
+    "sense-relation": 26,
+    "modifier-sense-candidate": 814
+  },
+  "split": "train supplement only; original corpus unchanged and not available here",
+  "holdouts": "corpus v1 concept-family and artist-MBID rules; ambiguous exemplar matches excluded",
+  "outputs": {
+    "semantic-train.jsonl": "4b43d3adad5ab33ee362e12600ce5e24cf515b4a5ed844effefda2c5b3d61684",
+    "lexical-train.jsonl": "8949b6e1a7efef840da1266f1f9cb1e30bc3ea76f349036fa2a99dbd305bfc53"
+  }
+}

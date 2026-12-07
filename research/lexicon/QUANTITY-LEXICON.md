@@ -403,3 +403,19 @@ Optional markup marks candidate occurrences (e.g. (((modifier)))) rather than
 gold edges; train with full, partial and missing hints. Compute lexical features
 on the delexicalized text and preserve raw casing separately. The annotated
 examples use spans and reference IDs, not positional association.
+
+## 2.3 — Expanded research vocabulary
+
+34 scoped senses, 798 distinct case-folded modifier forms (814 form-sense
+pairs), 46 compound candidates, 98 provisional quantity intervals and 26
+sense-specific WordNet links. The original 242 runtime anchors and exclusions
+are unchanged. New forms are candidate senses, not unconditional functions;
+intervals are editorial weak labels, not empirical measurements, and must not
+be collapsed to point targets. WordNet links preserve sense identifiers and
+glosses, not numerical equivalence. Directional/ambiguous proposals were
+removed after review. Use multi-label sense supervision and contextual
+disambiguation; do not treat another plausible sense as a negative.
+
+The positional evidence is external research data, kept in
+../lucero/positional-priors.json with source, license, and train-only counts.
+POS and syntactic distance are soft priors, not types or forced bindings.
