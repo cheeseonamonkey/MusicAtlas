@@ -247,6 +247,34 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.ok(!rowNamesAfter.some(t=>t.includes('Adam Jones')),'the list still excludes members with the graph slider up');
     assert.ok((await page.locator('#arith-result').textContent()).includes('aren’t listed'),'the list disclosure line stays with the graph slider up');
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'the Members slider move never recomputes');
+    // Bracketed placement: a bracketed array as the whole input
+    // places a SET of points together and compares them; the
+    // same list without brackets is not a placement. Placed
+    // points arrive connected, and the graph's density sliders
+    // govern them by class as they govern computed points.
+    await editor.fill('[Tom Morello, David Bowie, metal]');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Placed set'),null,{timeout:WAIT});
+    assert.match(await page.locator('#arith-result').textContent(),/is more .+ than/,'the comparison panel names a differential');
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:metal')),'the placed genre point is on the graph');
+    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'no placed point arrives alone');
+    // The Artists slider caps placed artists by class: at 1,
+    // one artist point leaves the graph, the genre point stays.
+    await setSlider('artist',1);
+    await page.waitForFunction(()=>[...model.nodes.values()].filter(n=>n.kind==='artist').length===1,null,{timeout:WAIT});
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:metal')),'the Artists slider leaves the placed genre point');
+    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'kept placed points stay connected under the sliders');
+    // Unresolvable items are named in the panel, never dropped.
+    await editor.fill('[Tom Morello, Zqxwv Notanartist]');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Could not be placed'),null,{timeout:WAIT});
+    assert.match(await page.locator('#arith-result').textContent(),/Zqxwv Notanartist/);
+    // Without brackets, the same names are an ordinary query:
+    // whatever it computes or refuses, it is not a placement.
+    await editor.fill('Tom Morello, David Bowie');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.trim().length>0,null,{timeout:WAIT});
+    assert.ok(!(await page.locator('#arith-result').textContent()).includes('Placed set'),'an unbracketed list does not trigger placement');
    }
    await page.locator('[data-mode=path]').click();
 
