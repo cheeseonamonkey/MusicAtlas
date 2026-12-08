@@ -537,6 +537,42 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.deepEqual(insBare.words,[]);
   assert.equal(insBare.areas[0].name,'metal');
   console.log('phrase points and inspector fixtures passed');
+
+  // Mixed-class results: areas and phrase points are scored with
+  // the same joint cosine as artists and merged by score alone.
+  // Moving Alpha fully onto Epsilon (an artist operand, so
+  // excluded itself) leaves the result on column 12, where the
+  // 'wave' area -- seeded by Epsilon -- and the 'blorp' phrase
+  // point both sit at cosine 1 and outrank every artist (all 0).
+  // The 'metal' area is an operand of the expression, so it is
+  // excluded even though its centroid would also be listed; the
+  // 'zap' phrase is not an operand and still lists at 0.
+  out = await phraseGraph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'artist', target: ref(4), relation: 'toward', magnitude: 1 },
+    { sign: 1, kind: 'direction', target: 'metal', relation: 'toward', magnitude: 0 }] },
+    { metal: { seeds: [uuid(3)] }, wave: { seeds: [uuid(4)] } });
+  let kinds = Object.fromEntries(out.results.map(r => [r.name, r.kind]));
+  assert.equal(out.results[0].name, 'wave');
+  assert.equal(out.results[0].kind, 'genre');
+  assert.equal(out.results[0].score, 1);
+  assert.equal(kinds.blorp, 'word');
+  assert.equal(out.results.find(r => r.name === 'blorp').score, 1);
+  assert.equal(kinds.zap, 'word');
+  assert.ok(!('metal' in kinds), kinds);
+  assert.ok(out.results.some(r => r.kind === 'artist'), out.results);
+
+  // A phrase that IS an operand is excluded the same way: 'zap'
+  // as a zero-magnitude concept target (the result stays on
+  // Epsilon) leaves the list, while 'blorp' ranks first.
+  out = await phraseGraph.arithmetic({ base: ref(0), ops: [
+    { sign: 1, kind: 'artist', target: ref(4), relation: 'toward', magnitude: 1 },
+    { sign: 1, kind: 'concept', target: 'zap', relation: 'toward', magnitude: 0 }] }, {});
+  kinds = Object.fromEntries(out.results.map(r => [r.name, r.kind]));
+  assert.equal(out.results[0].name, 'blorp');
+  assert.equal(out.results[0].kind, 'word');
+  assert.equal(out.results[0].score, 1);
+  assert.ok(!('zap' in kinds), kinds);
+  console.log('mixed-class results fixtures passed');
   console.log('contextual dose',closeOut.doseAdjustments[0],distantOut.doseAdjustments[0]);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
