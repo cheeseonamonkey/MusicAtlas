@@ -104,9 +104,22 @@ def build(graph,root,seed,bulk,expected):
     del adj,offsets,evidence,strings
     # Preserve all canonical fact IDs, kinds, titles, sources and participant roles.
     # Numeric IDs replace repeated artist UUIDs; original names retained if different.
+    cats=orjson.loads((pathlib.Path(__file__).resolve().parents[1]/"ontology/categories.json").read_bytes()) if g["version"]==3 else {}
+    member_kinds=set(cats.get("memberships",{}).get("kinds",[]))
+    # Artist types, from the only type evidence the corpus itself
+    # carries: membership facts name a group and its members. The
+    # release build's profile section comes from people.py over the
+    # MusicBrainz dump; the row shape and the Unknown default are
+    # the same, so the client cannot tell the two apart.
+    types=["Unknown"]*len(artists)
     incidence=[None]*len(artists)
     fact=Pack(root,"fact");batch=[];n=participants=0
     for f in source_facts(seed,bulk):
+        if f["kind"] in member_kinds:
+            for a in f["participants"]:
+                i=ids[a["id"]]
+                if a["role"] in ("group","band"):types[i]="Group"
+                elif a["role"] in ("member","member of band","founder") and types[i]!="Group":types[i]="Person"
         people=[];seen=set()
         for a in f["participants"]:
             i=ids[a["id"]];row=[i,a["role"]]
@@ -128,6 +141,9 @@ def build(graph,root,seed,bulk,expected):
     for block in chunks(incidence,INCIDENCE):
         inv.add([list(row) if row is not None else [] for row in block])
     finish(inv,INCIDENCE)
+    profile=Pack(root,"profile")
+    for block in chunks(types,256):profile.add([[t,""] for t in block])
+    finish(profile,256)
     stats={**expected,"directed_edges":directed}
     # Every section the client addresses by block must carry block_size;
     # only the directory-addressed search section legitimately lacks one.
@@ -136,7 +152,7 @@ def build(graph,root,seed,bulk,expected):
     manifest={"api_version":1,"layout":"range-v1","edge_encoding":"category-v1" if g["version"]==3 else "strict-v1","stats":stats,
               "sections":sections,"artist_starts":starts,"search_directory":directory,
               "full_corpus":"https://github.com/cheeseonamonkey/MusicAtlas/releases/tag/corpus-mb-20261125-002239"}
-    if g["version"]==3:manifest["categories"]=orjson.loads((pathlib.Path(__file__).resolve().parents[1]/"ontology/categories.json").read_bytes())
+    if g["version"]==3:manifest["categories"]=cats
     (root/"manifest.json").write_bytes(dump(manifest))
     (root/"stats.json").write_bytes(dump(stats))
     total=sum(p.stat().st_size for p in root.iterdir())
