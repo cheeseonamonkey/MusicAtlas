@@ -219,7 +219,10 @@ const trimSpan=(text,[s,e])=>{while(s<e&&/\s/.test(text[s]))s++;while(e>s&&/\s/.
 // a hinge wherever it stands, not only as the pivot: splitSegments
 // cuts at it mid-expression too, and the segments it governs carry
 // except:true (an 'also' segment resets that, like it resets the
-// bare-clause sign). An 'and' does not always cut: inside a
+// bare-clause sign). 'without X' and 'with no X' are exclusion
+// frames of the same family: splitSegments cuts at them too, and
+// parseNL strips their scaffolding at a segment head, so the
+// remainder is governed by the same except state. An 'and' does not always cut: inside a
 // descriptive target it combines ('metal and punk' is ONE target --
 // a mixture, grounded as a single phrase) instead of opening a new
 // clause; see andJoinsTarget.
@@ -251,6 +254,12 @@ function splitSegments(text,start){
   if(text[i]===','){push(i);i++;segStart=i;continue}
   const ex=/^\s+except(?:\s+that)?\s+/i.exec(text.slice(i));
   if(ex){push(i);i+=ex[0].length;segStart=i;nextExcept=true;continue}
+  // 'without' / 'with no' cut like 'except', above. A like-frame's
+  // target is one artist name and may itself begin with 'Without'
+  // ('more like Without Warning'), so a like-frame segment -- one
+  // whose text so far names a comparison -- never cuts here.
+  const wo=/^\s+(?:without|with\s+no)\s+/i.exec(text.slice(i));
+  if(wo&&!/\blike\b|\bsimilar\b/.test(text.slice(segStart,i).toLowerCase())){push(i);i+=wo[0].length;segStart=i;nextExcept=true;continue}
   const and=/^\s+and\s+/i.exec(text.slice(i));
   if(and&&!andJoinsTarget(text,segStart,i,and[0].length)){push(i);i+=and[0].length;segStart=i;continue}
   i++;
@@ -472,7 +481,9 @@ async function parseNLClause(cx,text,span,bareSign=1,underExcept=false){
   // A bare target under 'except' also resolves as an artist
   // first: an exclusion names a thing (an artist, an area), not
   // a description, and a bare artist there moves away like a
-  // 'less like' clause, not a symbolic subtraction.
+  // 'less like' clause, not a symbolic subtraction. 'without X'
+  // and 'with no X' clauses arrive under this same state (their
+  // scaffolding stripped in parseNL / splitSegments).
   [/^(.+)$/,bareSign,null,underExcept?'artist':'concept',false]
  ];
  for(const [re,frameSign,fallback,prefer,like] of patterns){
@@ -504,7 +515,10 @@ async function parseNLClause(cx,text,span,bareSign=1,underExcept=false){
 // Bare 'as' is the role frame ('X as a Y'); 'as if' stays first in
 // the alternation so the counterfactual wins where both could match,
 // and 'what if' is the same conditional frame asked as a question.
-const HINGE=/\s+(what if|as if|if(?:\s+only)?|but|except(?:\s+that)?|with|as)(?:\s+|$)/gi;
+// 'without' precedes 'with' in the alternation so the longer word
+// wins: as a pivot it is the exclusion frame (see parseNL), where
+// bare 'with' is the additive one.
+const HINGE=/\s+(what if|as if|if(?:\s+only)?|but|except(?:\s+that)?|without|with|as)(?:\s+|$)/gi;
 const SUBJECT=/^(?:he|she|they|it|we)\s+/i;
 const STATE=/^(?:had been|would be|could be|were|was|is|are)\s+/i;
 function hinges(text){
@@ -594,8 +608,10 @@ async function parseNL(cx,text,pivot){
  // A bare target under it moves away, and parseNLClause flips the
  // framed clauses too. An 'also' hinge resets the exclusion to
  // the additive default for its own clause and everything after.
- let bareSign=/^except/i.test(pivot.word)?-1:1;
+ // The 'without' pivot carries the same exclusion from the start.
+ let bareSign=/^except/i.test(pivot.word)||pivot.word==='without'?-1:1;
  let underExcept=bareSign<0;
+ let firstSegment=true;
  for(const seg of segments){
   let span=seg.span;
   if(seg.except){bareSign=-1;underExcept=true}
@@ -605,6 +621,23 @@ async function parseNL(cx,text,pivot){
    span=trimSpan(text,[span[0]+head[0].length,span[1]]);
    bareSign=-1;underExcept=true;
   }
+  // A 'without (any) X' / 'with no X' frame at a segment head (the
+  // clause after the pivot, or what a comma cut left behind) still
+  // wears its scaffolding: strip the frame words -- and the
+  // optional 'any' -- and let the exclusion govern the remainder,
+  // which resolves artist-first under parseNLClause like a bare
+  // 'except' target. A 'without' pivot leaves just its 'any'
+  // behind, a 'with' pivot just its 'no'; strip those too, on the
+  // first segment only.
+  const frameHead=/^(?:without(?:\s+any)?|with\s+no)\s+/i.exec(text.slice(...span))
+   ||(firstSegment&&pivot.word==='without'?/^any\s+/i.exec(text.slice(...span)):null)
+   ||(firstSegment&&pivot.word==='with'?/^no\s+/i.exec(text.slice(...span)):null);
+  if(frameHead){
+   annotate(cx,'hinge',trimSpan(text,[span[0],span[0]+frameHead[0].length]));
+   span=trimSpan(text,[span[0]+frameHead[0].length,span[1]]);
+   bareSign=-1;underExcept=true;
+  }
+  firstSegment=false;
   if(seg.also){bareSign=1;underExcept=false}
   // Conditional clauses restart their frame per segment: strip
   // each segment's own scaffolding (see stripScaffold).
