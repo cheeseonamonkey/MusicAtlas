@@ -408,7 +408,7 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const symbolicCards=dealt.filter(s=>isMembership(s)||isSymbolic(s));
   const multiShare=symbolicCards.filter(s=>(s.match(/ [-+] /g)||[]).length>=2).length/symbolicCards.length;
   console.log('symbolic multi-step share: '+multiShare.toFixed(3)+' of '+symbolicCards.length+' symbolic cards');
-  assert.ok(multiShare>=.5,'most symbolic cards carry two or more operators, got '+multiShare);
+  assert.ok(multiShare>=.70,'most symbolic cards carry two or more operators, got '+multiShare);
   console.log('suggestion mix shares: semantic '+semanticShare.toFixed(3)+' membership '+membershipShare.toFixed(3)+' symbolic '+symbolicShare.toFixed(3)+' array '+arrayShare.toFixed(3));
   console.log('example deals: '+JSON.stringify(deals.slice(0,2)));
   // Array cards: small word-led sets. Every bare item comes
@@ -456,8 +456,8 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const topTarget=[...targetHits.entries()].sort((a,b)=>b[1]-a[1])[0];
   const topShare=topTarget?topTarget[1]/totalHits:0;
   console.log('semantic target variety: '+targetHits.size+' distinct targets over '+totalHits+' target slots; most common "'+(topTarget?topTarget[0]:'')+'" at '+(topShare*100).toFixed(1)+'%');
-  assert.ok(targetHits.size>=150,'semantic targets spread widely, got '+targetHits.size);
-  assert.ok(topShare<=.05,'no single semantic target dominates, got '+topShare);
+  assert.ok(targetHits.size>=500,'semantic targets spread widely, got '+targetHits.size);
+  assert.ok(topShare<=.04,'no single semantic target dominates, got '+topShare);
   const pctCards=dealt.filter(s=>/\d+%/.test(s));
   assert.ok(pctCards.length/dealt.length<=.01,'explicit % is a rarity, got '+pctCards.length+'/'+dealt.length);
   for(const deal of deals)
