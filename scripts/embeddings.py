@@ -71,7 +71,24 @@ exceed the product of the two artists' signals norm shares, so the
 fill runs only where that bound can reach the written top-50. There
 is no Annoy index and no approximate step anywhere in the extraction.
 
-Writes four new sections into the same root, in the static-index Pack
+Phrase points: phrases are citizens of the same space, not queries
+against it. A curated inventory staged in the repo at
+data/phrase-grounding/ (the concept lexicon, phrase->area grounding
+records with groundsIn blends, SPLADE expansion profiles, and
+snapshot-verified exemplar MBIDs) anchors each phrase on artists: a
+phrase's point is the blend-weighted centroid of its areas' exemplar
+rows -- the same construction the client applies to direction seeds,
+moved to build time -- or, for a phrase with an expansion profile but
+no grounding record, the expansion-weighted blend of grounded terms'
+points. Points are computed from the same P and S as everything else
+and published as a fifth section (see below). A phrase whose evidence
+is too thin gets NO point and stays unresolvable: at least
+PHRASE_MIN_ANCHORS distinct resolved anchor artists, carrying at
+least PHRASE_MIN_MASS of the phrase's nominal anchor weight (and, on
+the expansion route, PHRASE_MIN_EXPANSION of the profile's weight on
+grounded terms). See PHRASE-POINTS-DESIGN.md.
+
+Writes five new sections into the same root, in the static-index Pack
 format, and registers them in manifest.json (install-index.py rewrites
 all sections generically, so no further wiring is needed to publish):
 
@@ -94,8 +111,20 @@ all sections generically, so no further wiring is needed to publish):
              row r holds counts[r] (<= 50) neighbours, best first,
              excluding the artist itself; isolated artists have count 0.
              Cosines are over the joint profile+signals metric above.
+  phrases    one SPARSE row per phrase, block_size PROFILE_BLOCK, rows
+             sorted by normalised phrase key; the manifest entry carries the key
+             list ("keys"), so a lookup is a binary search plus one
+             block fetch. Block schema: the profile_embedding sparse
+             payload, plus "anchors" (the phrase's resolved anchor
+             count), "blend" (per-row [[name, weight], ...] -- the
+             groundsIn areas, or the contributing expansion terms),
+             and the signals part under the dense contract
+             ("sig_dim", "sig_scales", "sig_data"). A phrase point is
+             a hybrid like an artist's: sparse profile part (blend of
+             unit rows, truncated to the width cap, NOT renormalised)
+             plus the anchors' mean raw signals row.
 
-A self-check re-reads all four sections and fails loudly on any
+A self-check re-reads all five sections and fails loudly on any
 mismatch: row counts vs manifest stats, finite scales, payload lengths
 (sparse blocks: counts sum to the indices/values payload lengths,
 indices strictly ascending and in range), no self-neighbours,
@@ -117,6 +146,7 @@ extraction is exact and has no forest.)
 import argparse
 import base64
 import gzip
+import re
 from importlib import import_module
 from pathlib import Path
 import unicodedata
@@ -161,6 +191,15 @@ HEAVY_T = 20_000     # posting-length split in the extraction diagnostic:
                      # this are the hub columns the cost model watches
 FILL_BLOCK = 64      # query rows per signals-fill block (bounds the
                      # dense signals score matrix's memory)
+PHRASE_MIN_ANCHORS = 3    # distinct resolved anchor artists a phrase
+                          # point must rest on to be published
+PHRASE_MIN_MASS = 0.5     # resolved share of a phrase's nominal anchor
+                          # weight required to publish its point
+PHRASE_MIN_EXPANSION = 0.5  # grounded share of a SPLADE expansion
+                          # profile required for the expansion route
+PHRASE_DATA = Path(__file__).resolve().parents[1] / "data" / \
+    "phrase-grounding"    # staged inventory; read like the ontology/
+                          # categories.json fallback in build_adjacency
 
 
 def log(*a):
@@ -495,6 +534,33 @@ def write_embedding(root, U, name, block_size=BLOCK):
     return pack.finish()
 
 
+def sparse_block_payload(indptr, indices, data, s, e):
+    """One block's sparse payload (counts/indices/values/scales) for
+    CSR rows [s, e): per-row int8 quantisation under the dense
+    sections' scale contract (scale = max|row| / 127). Shared by the
+    profile and phrases writers."""
+    counts = np.diff(indptr[s:e + 1])
+    seg_i = indices[indptr[s]:indptr[e]]
+    seg_v = data[indptr[s]:indptr[e]]
+    scales = np.zeros(e - s)
+    q = np.zeros(len(seg_v), dtype=np.int8)
+    pos = 0
+    for r in range(e - s):
+        c = int(counts[r])
+        if c:
+            row = seg_v[pos:pos + c]
+            sc = float(np.abs(row).max()) / 127.0
+            scales[r] = sc
+            if sc > 0:
+                q[pos:pos + c] = np.round(row / sc).astype(np.int8)
+        pos += c
+    return {"counts": counts.tolist(),
+            "indices": base64.b64encode(
+                seg_i.astype("<i4").tobytes()).decode(),
+            "values": base64.b64encode(q.tobytes()).decode(),
+            "scales": scales.tolist()}
+
+
 def write_sparse_rows(root, P, name, width, block_size=PROFILE_BLOCK):
     """Write a sparse row section in the neighbors Pack idiom.
 
@@ -509,26 +575,290 @@ def write_sparse_rows(root, P, name, width, block_size=PROFILE_BLOCK):
     indptr, indices, data = P.indptr, P.indices, P.data
     for s in range(0, P.shape[0], block_size):
         e = min(s + block_size, P.shape[0])
-        counts = np.diff(indptr[s:e + 1])
-        seg_i = indices[indptr[s]:indptr[e]]
-        seg_v = data[indptr[s]:indptr[e]]
-        scales = np.zeros(e - s)
-        q = np.zeros(len(seg_v), dtype=np.int8)
-        pos = 0
-        for r in range(e - s):
-            c = int(counts[r])
-            if c:
-                row = seg_v[pos:pos + c]
-                sc = float(np.abs(row).max()) / 127.0
-                scales[r] = sc
-                if sc > 0:
-                    q[pos:pos + c] = np.round(row / sc).astype(np.int8)
-            pos += c
-        pack.add({"width": width, "counts": counts.tolist(),
-                  "indices": base64.b64encode(
-                      seg_i.astype("<i4").tobytes()).decode(),
-                  "values": base64.b64encode(q.tobytes()).decode(),
-                  "scales": scales.tolist()})
+        pack.add({"width": width,
+                  **sparse_block_payload(indptr, indices, data, s, e)})
+    return pack.finish()
+
+
+def phrase_normalise(s):
+    """The parser's key rule (arithmetic.js normalizeName), replicated:
+    NFKC, lowercase, every dash in [- U+2010-U+2015 U+2212] becomes a
+    space, whitespace runs collapse, trim."""
+    s = unicodedata.normalize("NFKC", s).lower()
+    s = re.sub(r"[-\u2010-\u2015\u2212]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def build_phrase_points(root, m, P, S, deg):
+    """First-class phrase points from the staged grounding inventory.
+
+    Returns a dict {keys, indptr, indices, data, sig, anchors, blends,
+    summary}, or None when the inventory is not staged in the checkout
+    (the section is then absent and the client falls back, exactly as
+    for an ungenerated signal). Construction and the minimum-evidence
+    rule: see the module docstring and PHRASE-POINTS-DESIGN.md.
+    """
+    names = ("genres.json", "grounding.jsonl", "expansions.jsonl",
+             "exemplars-mbid.json")
+    files = {name: PHRASE_DATA / name for name in names}
+    if not all(p.exists() for p in files.values()):
+        log("phrase points skipped: data/phrase-grounding not staged")
+        return None
+    genres = orjson.loads(files["genres.json"].read_bytes())["genres"]
+    grounding = [orjson.loads(l) for l in
+                 files["grounding.jsonl"].read_bytes().splitlines()
+                 if l.strip()]
+    expansions = [orjson.loads(l) for l in
+                  files["expansions.jsonl"].read_bytes().splitlines()
+                  if l.strip()]
+    mbids = orjson.loads(files["exemplars-mbid.json"].read_bytes())
+
+    # Exemplar resolution: snapshot-verified MBID first, then exact
+    # name with the highest-degree bearer (the exemplar census
+    # convention for the 87 multiplicity-flagged names).
+    by_id, by_name = {}, {}
+    i = 0
+    for block in index.read_blocks(root, m, "artist"):
+        for a in block:
+            by_id[a["id"]] = i
+            by_name.setdefault(a["name"], []).append(i)
+            i += 1
+    verified = {}
+    for entries in mbids.get("concepts", {}).values():
+        for e in entries:
+            if e.get("in_snapshot") and e.get("mbid"):
+                verified[e["name_as_in_lexicon"]] = e["mbid"]
+    routes = {"mbid": 0, "name": 0, "unresolved": 0}
+    resolved_cache = {}
+
+    def resolve_artist(name):
+        if name in resolved_cache:
+            return resolved_cache[name]
+        row = None
+        mbid = verified.get(name)
+        if mbid is not None and mbid in by_id:
+            row = by_id[mbid]
+            routes["mbid"] += 1
+        elif name in by_name:
+            cand = by_name[name]
+            row = max(cand, key=lambda r: deg[r]) if len(cand) > 1 \
+                else cand[0]
+            routes["name"] += 1
+        else:
+            routes["unresolved"] += 1
+        resolved_cache[name] = row
+        return row
+
+    # Areas: concept exemplars from the lexicon; occasion/mood areas
+    # exist only as grounding records and take exemplars from them.
+    area_exemplars = {c["id"]: list(c.get("exemplars", []))
+                      for c in genres}
+    for rec in grounding:
+        if rec["area_kind"] != "concept":
+            slot = area_exemplars.setdefault(rec["area_id"], [])
+            for e in rec.get("exemplars", []):
+                if e not in slot:
+                    slot.append(e)
+    area_rows = {}
+    for area, names_ in area_exemplars.items():
+        rows = {r for r in (resolve_artist(nm) for nm in names_)
+                if r is not None}
+        if rows:
+            area_rows[area] = rows
+
+    def blend_anchors(blend):
+        """({artist row: weight}, nominal weight) for a groundsIn
+        blend: each area spreads its blend weight evenly over its
+        resolved exemplars; nominal counts every area in the blend,
+        resolved or not."""
+        w, nominal = {}, 0.0
+        for area, beta in blend.items():
+            nominal += beta
+            rows = area_rows.get(area)
+            if not rows:
+                continue
+            share = beta / len(rows)
+            for r in rows:
+                w[r] = w.get(r, 0.0) + share
+        return w, nominal
+
+    def blend_point(items_acc, sig_acc, total):
+        """Normalise a blended accumulator by its weight total,
+        truncate the profile part to the width cap, and package
+        (idx, val, sig); None when the profile part is all zero."""
+        items = [(c, v / total) for c, v in items_acc.items()
+                 if v != 0.0]
+        if not items:
+            return None
+        if len(items) > PROFILE_WIDTH:
+            items.sort(key=lambda kv: -abs(kv[1]))
+            items = items[:PROFILE_WIDTH]
+        items.sort()
+        return (np.array([c for c, _ in items], dtype=np.int32),
+                np.array([v for _, v in items], dtype=np.float32),
+                (sig_acc / total).astype(np.float32))
+
+    def anchors_point(w):
+        total = sum(w.values())
+        if total <= 0:
+            return None
+        acc, sig = {}, np.zeros(S.shape[1], dtype=np.float64)
+        for r, wr in w.items():
+            f = wr / total
+            lo, hi = P.indptr[r], P.indptr[r + 1]
+            for c, v in zip(P.indices[lo:hi], P.data[lo:hi]):
+                acc[c] = acc.get(c, 0.0) + f * float(v)
+            sig += f * S[r].astype(np.float64)
+        return blend_point(acc, sig, 1.0)
+
+    # Merge grounding records by normalised key (hyphenation/spacing
+    # variants of one phrase share one point): blends averaged.
+    merged = {}
+    for rec in grounding:
+        key = phrase_normalise(rec["phrase"])
+        if not key:
+            continue
+        slot = merged.setdefault(key, {"blend": {}, "n": 0})
+        for area, beta in rec["blend"].items():
+            slot["blend"][area] = slot["blend"].get(area, 0.0) + beta
+        slot["n"] += 1
+    for slot in merged.values():
+        n = slot["n"]
+        slot["blend"] = {a: b / n for a, b in slot["blend"].items()}
+
+    points, anchor_sets, abstained = {}, {}, {}
+
+    def publish(key, pt, anchors, blend):
+        idx, val, sig = pt
+        points[key] = {"idx": idx, "val": val, "sig": sig,
+                       "blend": blend}
+        anchor_sets[key] = frozenset(anchors)
+
+    for key, slot in merged.items():
+        w, nominal = blend_anchors(slot["blend"])
+        resolved = sum(w.values())
+        if len(w) < PHRASE_MIN_ANCHORS:
+            abstained[key] = "anchors"
+        elif nominal <= 0 or resolved / nominal < PHRASE_MIN_MASS:
+            abstained[key] = "mass"
+        else:
+            pt = anchors_point(w)
+            if pt is None:
+                abstained[key] = "zero"
+            else:
+                blend = [[a, round(b, 4)] for a, b in
+                         sorted(slot["blend"].items(),
+                                key=lambda kv: -kv[1])]
+                publish(key, pt, w.keys(), blend)
+    # Expansion route: a phrase with a SPLADE profile but no grounding
+    # record inherits the expansion-weighted blend of its grounded
+    # terms' points. (Zero such phrases in the v1 inventory -- the
+    # expansion set equals the grounding set, measured -- but this is
+    # the only route the folk vocabulary will have.)
+    expansion_keys = set()
+    for rec in expansions:
+        key = phrase_normalise(rec["phrase"])
+        if not key:
+            continue
+        expansion_keys.add(key)
+        if key in merged or key in points:
+            continue
+        total = sum(float(t["weight"]) for t in rec["expansion"])
+        acc, sig = {}, np.zeros(S.shape[1], dtype=np.float64)
+        den, anchors, terms = 0.0, set(), []
+        for t in rec["expansion"]:
+            tkey = phrase_normalise(t["term"])
+            tp = points.get(tkey)
+            if tp is None:
+                continue
+            f = float(t["weight"])
+            den += f
+            terms.append([t["term"], f])
+            for c, v in zip(tp["idx"], tp["val"]):
+                acc[c] = acc.get(c, 0.0) + f * float(v)
+            sig += f * tp["sig"].astype(np.float64)
+            anchors |= anchor_sets[tkey]
+        if not total or den / total < PHRASE_MIN_EXPANSION:
+            abstained[key] = "expansion-mass"
+        elif len(anchors) < PHRASE_MIN_ANCHORS:
+            abstained[key] = "anchors"
+        else:
+            pt = blend_point(acc, sig, den)
+            if pt is None:
+                abstained[key] = "zero"
+            else:
+                blend = [[nm, round(f / den, 4)] for nm, f in
+                         sorted(terms, key=lambda kv: -kv[1])[:8]]
+                publish(key, pt, anchors, blend)
+    keys = sorted(points)
+    indptr = np.zeros(len(keys) + 1, dtype=np.int64)
+    idx_parts, val_parts = [], []
+    sig = np.zeros((len(keys), S.shape[1]), dtype=np.float32)
+    anchors = [0] * len(keys)
+    blends = [None] * len(keys)
+    for i, key in enumerate(keys):
+        pt = points[key]
+        idx_parts.append(pt["idx"])
+        val_parts.append(pt["val"])
+        indptr[i + 1] = indptr[i] + len(pt["idx"])
+        sig[i] = pt["sig"]
+        anchors[i] = len(anchor_sets[key])
+        blends[i] = pt["blend"]
+    reasons = {}
+    for r in abstained.values():
+        reasons[r] = reasons.get(r, 0) + 1
+    summary = {
+        "considered": len(set(merged) | expansion_keys),
+        "published": len(keys),
+        "abstained": reasons,
+        "exemplar_resolution": routes,
+        "anchors": {"min": min(anchors) if anchors else 0,
+                    "median": float(np.median(anchors)) if anchors
+                    else 0.0},
+        "min_anchors": PHRASE_MIN_ANCHORS, "min_mass": PHRASE_MIN_MASS,
+        "min_expansion_mass": PHRASE_MIN_EXPANSION,
+        "sources": list(names)}
+    log("phrase points:", len(keys), "published of",
+        summary["considered"], "considered; abstained:", reasons or "none",
+        "; exemplar resolution:", routes)
+    return {"keys": keys, "indptr": indptr,
+            "indices": np.concatenate(idx_parts) if idx_parts
+            else np.empty(0, np.int32),
+            "data": np.concatenate(val_parts) if val_parts
+            else np.empty(0, np.float32),
+            "sig": sig, "anchors": anchors, "blends": blends,
+            "summary": summary}
+
+
+def write_phrases(root, phr):
+    """Write the phrases section: sparse phrase points in the profile
+    idiom, rows sorted by normalised key, each block also carrying the
+    rows' anchor counts, display blends, and the dense signals part
+    under the dense sections' scale contract."""
+    for old in root.glob("phrases-*.bin"):
+        old.unlink()
+    pack = index.Pack(root, "phrases")
+    keys, sig = phr["keys"], phr["sig"]
+    for s in range(0, len(keys), PROFILE_BLOCK):
+        e = min(s + PROFILE_BLOCK, len(keys))
+        block = {"width": PROFILE_WIDTH,
+                 **sparse_block_payload(phr["indptr"], phr["indices"],
+                                        phr["data"], s, e),
+                 "anchors": phr["anchors"][s:e],
+                 "blend": phr["blends"][s:e]}
+        sblock = sig[s:e]
+        if sig.shape[1]:
+            sscale = np.abs(sblock).max(axis=1) / 127.0
+            ssafe = np.where(sscale > 0, sscale, 1.0)
+            sq = np.round(sblock / ssafe[:, None]).astype(np.int8)
+        else:
+            sscale = np.zeros(e - s)
+            sq = np.zeros((e - s, 0), dtype=np.int8)
+        block.update({"sig_dim": int(sig.shape[1]),
+                      "sig_scales": sscale.tolist(),
+                      "sig_data": base64.b64encode(
+                          sq.tobytes()).decode()})
+        pack.add(block)
     return pack.finish()
 
 
@@ -701,6 +1031,53 @@ def check(root, m, P, S, scale, dim, width, nn):
             pos += c
         rows += len(counts)
     assert rows == n, ("profile_embedding", rows, n)
+    # phrases section: key order, payload shape, the evidence floor,
+    # and the blend-of-unit-rows norm bound, all against the manifest
+    if "phrases" in m["sections"]:
+        entry = m["sections"]["phrases"]
+        keys = entry["keys"]
+        assert keys == sorted(keys) and len(set(keys)) == len(keys), \
+            "phrase keys not sorted/unique"
+        rows = 0
+        for block in index.read_blocks(root, m, "phrases"):
+            assert block["width"] == width, (block["width"], width)
+            counts = block["counts"]
+            idx = np.frombuffer(base64.b64decode(block["indices"]),
+                                dtype="<i4")
+            val = np.frombuffer(base64.b64decode(block["values"]),
+                                dtype=np.int8)
+            assert len(idx) == len(val) == sum(counts), \
+                "phrase sparse payload lengths"
+            assert len(block["scales"]) == len(counts)
+            assert all(np.isfinite(block["scales"]))
+            assert len(block["anchors"]) == len(counts)
+            assert all(a >= PHRASE_MIN_ANCHORS
+                       for a in block["anchors"]), \
+                "phrase row below the anchor floor"
+            assert block["sig_dim"] == entry["sig_dim"]
+            sraw = np.frombuffer(base64.b64decode(block["sig_data"]),
+                                 dtype=np.int8)
+            assert len(sraw) == len(counts) * entry["sig_dim"], \
+                "phrase signals payload"
+            assert len(block["sig_scales"]) == len(counts)
+            assert all(np.isfinite(block["sig_scales"]))
+            pos = 0
+            for r, c in enumerate(counts):
+                seg = idx[pos:pos + c]
+                assert (seg[:-1] < seg[1:]).all(), \
+                    "phrase indices not ascending"
+                assert c == 0 or (seg[0] >= 0 and seg[-1] < n), \
+                    "phrase index range"
+                q = val[pos:pos + c].astype(np.float64) * \
+                    block["scales"][r]
+                nrm = float(np.sqrt((q ** 2).sum()))
+                # a blend of unit rows, truncated: norm <= 1 before
+                # int8 rounding (tolerance covers the rounding)
+                assert 0 < nrm <= 1.05, ("phrase row norm", nrm)
+                pos += c
+            rows += len(counts)
+        assert rows == len(keys), ("phrases", rows, len(keys))
+        log("phrases self-check passed:", rows, "phrase points")
     live = np.diff(P.indptr) > 0
     s2 = float(scale) ** 2
     if sig_dim:
@@ -787,6 +1164,7 @@ def build(root, dim, nn, trees, profile_only=False):
     del cat_counts
     U, evals = (None, []) if profile_only else embed(W, dim)
     P, pstats = build_profile_rows(W, PROFILE_WIDTH)
+    deg = np.asarray(W.sum(axis=1)).ravel()
     del W
     # Joint neighbour metric: profile rows (unit norm when live) plus
     # the signals block scaled so its average row-norm over live
@@ -802,6 +1180,21 @@ def build(root, dim, nn, trees, profile_only=False):
     emb = None if profile_only else write_embedding(root, U, "embedding")
     pemb = write_sparse_rows(root, P, "profile_embedding", PROFILE_WIDTH)
     sig = write_embedding(root, S, "signals", PROFILE_BLOCK)
+    phrases = build_phrase_points(root, m, P, S, deg)
+    del deg
+    if phrases is not None:
+        phr = write_phrases(root, phrases)
+        m["sections"]["phrases"] = {**phr, "block_size": PROFILE_BLOCK,
+                                    "width": PROFILE_WIDTH,
+                                    "encoding": "sparse-topk-b64",
+                                    "sig_dim": int(phrases["sig"]
+                                                   .shape[1]),
+                                    "keys": phrases["keys"]}
+        psummary = phrases["summary"]
+    else:
+        m["sections"].pop("phrases", None)
+        psummary = {"skipped": "data/phrase-grounding not staged "
+                               "in the checkout"}
     empty = None
     if not profile_only:
         best_i, best_v = nearest_exact(P, S, scale, nn)
@@ -862,6 +1255,7 @@ def build(root, dim, nn, trees, profile_only=False):
                                     round(pstats["mean_support"], 3),
                                 "saturated_rows":
                                     pstats["saturated_rows"]},
+        "phrases": psummary,
         "artists_without_neighbours": empty}
     if profile_only:
         m["embeddings"]["methods"].pop("embedding", None)
