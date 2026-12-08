@@ -982,6 +982,49 @@ function arithResultSet(key,payload){
  }catch{/* Storage full or unavailable: caching is best-effort. */}
 }
 function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.removeItem(k)}catch{}}
+// --- Update invalidation ---
+// On every load the published manifest is re-read no-store -- it is
+// small, and it is the one document that must never be served stale
+// -- and its markers are compared with the ones this device last
+// saw, kept in localStorage. A snapshot change retires the old
+// snapshot's disk caches (the worker sweeps its own cache on
+// construction; this is the same sweep from the main thread, which
+// also owns the stores below) and clears the result cache, whose
+// entries belong to the old snapshot in effect even though each
+// already re-checks the snapshot id when read. A build-marker
+// change clears the result cache only; snapshot data caches are
+// content-keyed and stay. The build marker is the data-format
+// layout plus ARITH_RESULT_VERSION -- the two markers that change
+// exactly when stored results could stop matching what the code
+// computes. The deploy's commit stamp (assetVersion) is
+// deliberately NOT the marker: it changes on every deploy, however
+// unrelated, and keying stored results to it once made every
+// deploy invalidate every result (see the result-cache note
+// above). First visits only record the markers; same-marker loads
+// change nothing; every step is best-effort and silent -- a failed
+// purge degrades to the per-entry miss checks on read, never to a
+// broken page. The complete stored-state inventory this governs:
+// the result cache and the marker key in localStorage, and the
+// snapshot's Cache Storage cache; the app keeps nothing else.
+const VERSION_MARKER_KEY='musicatlas-version:v1';
+(async()=>{
+ try{
+  const m=await (await fetch('api/v1/manifest.json',{cache:'no-store'})).json();
+  const snapshot=m&&m.snapshot||null;if(!snapshot)return;
+  const build=(m.layout||'')+'@'+ARITH_RESULT_VERSION;
+  let seen=null;try{seen=JSON.parse(localStorage.getItem(VERSION_MARKER_KEY)||'null')}catch{}
+  if(!seen||typeof seen!=='object'){try{localStorage.setItem(VERSION_MARKER_KEY,JSON.stringify({snapshot,build}))}catch{}return}
+  const snapshotChanged=seen.snapshot!==snapshot,buildChanged=seen.build!==build;
+  if(!snapshotChanged&&!buildChanged)return;
+  if(snapshotChanged){
+   try{if(typeof caches!=='undefined'){const keep='musicatlas-ranges-'+(m.layout||'range-v1')+'-'+snapshot;for(const k of await caches.keys())if(k.startsWith('musicatlas-ranges-')&&k!==keep)await caches.delete(k)}}catch{}
+   arithResultClear();
+  }else if(buildChanged){
+   arithResultClear();
+  }
+  try{localStorage.setItem(VERSION_MARKER_KEY,JSON.stringify({snapshot,build}))}catch{}
+ }catch{}
+})();
 // Result-class filter: the merged results list carries artists,
 // genre areas and words in one ranking, but the tab shows artist
 // entities by default -- genres and words are one toggle away.
