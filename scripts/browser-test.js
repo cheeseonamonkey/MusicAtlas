@@ -128,6 +128,20 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.ok(rowNames.length>0,'the Smiths compute returns listed results');
     for(const member of ['Morrissey','Johnny Marr','Andy Rourke','Mike Joyce'])
      assert.ok(!rowNames.some(t=>t.includes(member)),member+' is a constituent of the base, not a result');
+    // Membership filter: the fourth toggle in the filter row
+    // includes the members in the list. Render-path only -- the
+    // member row appears, the disclosure line goes away, and the
+    // stored cache entry is untouched (no recompute, no rewrite).
+    const cacheCount=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:')).length);
+    const storedBefore=await cacheCount();
+    const membersToggle=page.locator('#arith-result .arith-filter button').filter({hasText:'Members'});
+    assert.equal(await membersToggle.isDisabled(),false,'a group base with members enables the toggle');
+    await membersToggle.click();
+    await page.waitForFunction(()=>[...document.querySelectorAll('#arith-result .artist')].some(r=>r.textContent.includes('Morrissey')),null,{timeout:20000});
+    assert.ok(!(await page.locator('#arith-result').textContent()).includes('aren’t listed'),'with members included the exclusion line is gone');
+    assert.equal(await cacheCount(),storedBefore,'toggling members writes no new cache entry');
+    await membersToggle.click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of The Smiths aren’t listed'),null,{timeout:20000});
    }
    await page.locator('[data-mode=path]').click();
 
