@@ -282,7 +282,7 @@ function searchArtist(a){setMode('explore');$('from').value=a.name;$('from').dat
 $('search').onsubmit=e=>{e.preventDefault();submit()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode)setMode(b.dataset.mode)};
 $('reset').onclick=()=>{
- setMode('path');for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
+ setMode('path');arithResultClear();for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
  $('search').reset();for(const id of ['growth-amount','discovery','spread'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();$('from').focus()
 };
 let bundle,dimensionRequest=0;
@@ -652,6 +652,59 @@ function renderInspector(body,out,req){
   list('Top genres',out.areas,it=>nameBtn(it.name,{kind:'area',name:it.name}));
  }
 }
+// --- Arithmetic result cache ---
+// A completed compute is fully decided by the snapshot and the
+// AST -- the AST already embodies the typed text, the artist
+// choices behind ambiguous names and the quantity priors -- so an
+// identical query replays the stored payload through the same
+// render path instead of recomputing. Payloads are small (twenty
+// result rows, the projection points, the map links: tens of
+// kilobytes), so they live in localStorage, capped and lazily
+// evicted. An entry is a miss once it is five days old or the
+// snapshot has moved on; Reset clears the store outright.
+const ARITH_CACHE_PREFIX='musicatlas-arith:v1:',ARITH_CACHE_TTL=5*24*60*60*1000,ARITH_CACHE_MAX=16;
+let arithSnapshotID;
+async function arithResultKey(text,ast){
+ if(arithSnapshotID===undefined){
+  try{arithSnapshotID=(await (await fetch('api/v1/manifest.json')).json()).snapshot||null}catch{arithSnapshotID=null}
+ }
+ return arithSnapshotID?arithSnapshotID+'\n'+text+'\n'+JSON.stringify(ast):null;
+}
+function arithCacheKeys(){
+ const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(ARITH_CACHE_PREFIX))keys.push(k)}}catch{}return keys;
+}
+function arithResultGet(key){
+ try{
+  const raw=localStorage.getItem(ARITH_CACHE_PREFIX+key);if(!raw)return null;
+  const entry=JSON.parse(raw);
+  if(!entry||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_CACHE_TTL){localStorage.removeItem(ARITH_CACHE_PREFIX+key);return null}
+  return entry.payload;
+ }catch{return null}
+}
+function arithResultSet(key,payload){
+ try{
+  const now=Date.now();
+  for(const k of arithCacheKeys()){
+   let entry;try{entry=JSON.parse(localStorage.getItem(k))}catch{}
+   if(!entry||entry.snapshot!==arithSnapshotID||now-entry.storedAt>ARITH_CACHE_TTL)localStorage.removeItem(k);
+  }
+  const rest=arithCacheKeys().map(k=>[k,JSON.parse(localStorage.getItem(k))?.storedAt||0]).sort((a,b)=>a[1]-b[1]);
+  while(rest.length>=ARITH_CACHE_MAX)localStorage.removeItem(rest.shift()[0]);
+  localStorage.setItem(ARITH_CACHE_PREFIX+key,JSON.stringify({storedAt:now,snapshot:arithSnapshotID,payload}));
+ }catch{/* Storage full or unavailable: caching is best-effort. */}
+}
+function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.removeItem(k)}catch{}}
+function renderArithComputed(out,memberIds,baseName,edges){
+ clearMap();renderArithResult(out,memberIds,baseName);
+ if(out.projection?.length){
+  model.projection=true;
+  for(const p of out.projection)model.addNode(p);
+  const origin=out.projection.find(p=>p.role==='origin');
+  model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
+  draw(true);
+  if(edges){appendLinks(edges);draw(true)}
+ }
+}
 async function runArith(){
  const panel=$('arith-result');
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
@@ -660,6 +713,8 @@ async function runArith(){
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
+ const key=await arithResultKey(text,result.ast),hit=key?arithResultGet(key):null;
+ if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);return}
  const opt=begin('Computing arithmetic…'),run=operation;
  arithRun=run;
  try{
@@ -687,18 +742,15 @@ async function runArith(){
     }catch(e){memberIds=new Set()}
    }
   }
-  clearMap();renderArithResult(out,memberIds,baseName);
+  let edges=null;
+  renderArithComputed(out,memberIds,baseName,null);
   if(out.projection?.length){
-   model.projection=true;
-   for(const p of out.projection)model.addNode(p);
-   const origin=out.projection.find(p=>p.role==='origin');
-   model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
    const artists=out.projection.filter(p=>!p.virtual).map(p=>p.id);
-   draw(true);
-   const edges=await api('/api/map-links',{artists,mask:31},opt);
+   edges=await api('/api/map-links',{artists,mask:31},opt);
    if(opt.signal.aborted)return;
    appendLinks(edges);draw(true);
   }
+  if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   finish(opt);
  }catch(e){finish(opt,e.message)}
  finally{if(arithRun===run)arithRun=null}
