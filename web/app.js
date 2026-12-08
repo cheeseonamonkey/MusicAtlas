@@ -574,7 +574,38 @@ async function parseArith(){
  if(seq!==arithSeq||text!==$('arith-input').value)return null;
  arithParsed={text,result};renderMirror(text,result);renderChips(result);
  warmArithOperands(result?.ast);
+ const base=result?.ast?.base;
+ if(base?.kind==='artist'&&base.target?.id)void arithContextFor(base.target.id);
  return result;
+}
+// Measured suggestion context per resolved base artist: rho and the
+// per-direction step alphas from /api/arith-context, fetched once
+// per base from the parse path (like the warm-up above) -- never
+// from the dropdown, which reads the cache synchronously and falls
+// back to the static ladder while it is cold. A null entry marks a
+// base whose context is in flight or unavailable, so a failed fetch
+// is not retried on every keystroke either.
+const arithContextCache=new Map();
+async function arithContextFor(id){
+ if(!staticMode||arithContextCache.has(id))return;
+ arithContextCache.set(id,null);
+ try{const out=await api('/api/arith-context',{base:id});if(out?.available)arithContextCache.set(id,out)}catch{}
+ if(arithContextCache.size>8)arithContextCache.delete(arithContextCache.keys().next().value);
+}
+// The completion context for the expression as last parsed: the
+// base's rho, the alpha toward the last op's direction when that
+// direction's step is in the table, and the per-direction alphas
+// the target suggestions are band-chosen against. Null when the
+// base is unresolved or its context has not landed.
+function arithSuggestContext(){
+ const ast=arithParsed?.result?.ast;
+ if(!ast||ast.base?.kind!=='artist'||!ast.base.target?.id)return null;
+ const found=arithContextCache.get(ast.base.target.id);
+ if(!found)return null;
+ const op=(ast.ops||[]).at(-1),dirAlpha={};
+ for(const [name,v] of Object.entries(found.dirs||{}))dirAlpha[name]=v.alpha;
+ return {rho:found.rho,alpha:op?.kind==='direction'?(found.dirs?.[op.target]?.alpha??null):null,
+  dirAlpha,key:(ast.base.target.name||ast.base.target.id)+'|'+(op?.kind==='direction'?op.target:'')};
 }
 // Typing-time warm-up (Item 5): the parse just resolved the
 // expression's artists, and the input is idle on the debounce --
@@ -625,7 +656,7 @@ async function arithSuggest(){
  if(arithComposing||document.activeElement!==input||mode!=='arithmetic')return;
  const text=input.value,caret=input.selectionStart??text.length;
  if(input.selectionEnd!==caret)return;
- const seq=arithSuggestSeq,slot=Arithmetic.completion(text,caret,arithDirectionList(),arithQuantityAliases,arithQuantityPriors);
+ const seq=arithSuggestSeq,slot=Arithmetic.completion(text,caret,arithDirectionList(),arithQuantityAliases,arithQuantityPriors,arithSuggestContext());
  const seen=new Set();
  const current=()=>seq===arithSuggestSeq&&input.value===text&&input.selectionStart===caret&&input.selectionEnd===caret&&document.activeElement===input;
  const append=(item,label)=>{
@@ -713,13 +744,28 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   b.setAttribute('aria-pressed',String(arithClassFilter[kind]));
   filterRow.append(b);
  }
+ // Membership toggle, same row, same idiom: members of a group
+ // base are excluded by default (the constituent rule below);
+ // this includes them in the list, competing by score like any
+ // artist. With no member set -- the base is not a group, or the
+ // membership lookup found none -- there is nothing to include,
+ // so the toggle is disabled rather than pretend to filter.
+ const memberBtn=button('Members',()=>{
+  arithMemberFilter=!arithMemberFilter;
+  if(arithLastRender)renderArithComputed(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName,arithLastRender.edges);
+ });
+ memberBtn.setAttribute('aria-pressed',String(arithMemberFilter));
+ if(!memberIds.size)memberBtn.disabled=true;
+ filterRow.append(memberBtn);
  panel.append(filterRow);
  // Constituent exclusion: the expression's own artists are
  // already excluded from the results, and members of a group base
  // are constituents of the input in the same way -- part of the
- // base, not answers to it. They are left out of the list, and
- // the line under the list says so.
- const members=visible.filter(a=>memberIds.has(a.id)),listed=visible.filter(a=>!memberIds.has(a.id));
+ // base, not answers to it. By default they are left out of the
+ // list, and the line under the list says so; with the Members
+ // toggle on they are listed, and the line goes away -- the
+ // pressed toggle is the disclosure.
+ const members=visible.filter(a=>memberIds.has(a.id)),listed=arithMemberFilter?visible:visible.filter(a=>!memberIds.has(a.id));
  if(!listed.length)panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the classes currently shown.'));
  // Relevance floor: anything under a quarter of the top score is
  // the sparse tail, not a neighbour -- set it apart so a low score
@@ -729,7 +775,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   if(!apart&&topScore>0&&a.score<topScore*.25){panel.append(el('h3','Nothing else is close — nearest of the rest','arith-rest'));apart=true}
   panel.append(row(a));
  }
- if(members.length)panel.append(el('p',baseName?'Members of '+baseName+' aren’t listed — they’re part of the base.':'Members of the base artist aren’t listed — they’re part of the base.','arith-note'));
+ if(!arithMemberFilter&&members.length)panel.append(el('p',baseName?'Members of '+baseName+' aren’t listed — they’re part of the base.':'Members of the base artist aren’t listed — they’re part of the base.','arith-note'));
 }
 // --- Cross-class inspector popup ---
 // Every entity the tab renders (result rows, parse chips, grounding
@@ -866,6 +912,13 @@ function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.rem
 // computed over the visible list, and toggling re-renders from the
 // stored render arguments without recomputing.
 const arithClassFilter={artist:true,genre:false,word:false};
+// Membership filter, the fourth toggle in the same row: members
+// of a group base are excluded from the list by default and shown
+// when this is on. Render-time only, like the class filter -- the
+// computed payload and the result cache carry memberIds either
+// way, so toggling re-renders from the stored arguments and the
+// cache key does not change.
+let arithMemberFilter=false;
 let arithLastRender=null;
 function renderArithComputed(out,memberIds,baseName,edges){
  arithLastRender={out,memberIds,baseName,edges};
