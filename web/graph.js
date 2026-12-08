@@ -919,6 +919,24 @@ function createGraph(store){
    ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
    {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
+  // Area affiliation for the projection: each displayed point's
+  // strongest area, by the same joint cosine used everywhere else,
+  // over the direction centroids (areaCentroid caches them; the
+  // mixed-class merge below reuses the same cache). The floor is
+  // the measured between-area mean cosine (~0.045,
+  // GEOMETRY-VALIDATION): a point under it belongs to no area the
+  // map should shade. The evaluator attaches the label only --
+  // renderers decide how (or whether) to draw it.
+  const areaNames=Object.keys(directions);
+  if(areaNames.length){
+   const cents=await Promise.all(areaNames.map(async name=>[name,await areaCentroid(name)]));
+   for(const p of points){
+    const pn=hnorm(p.vector);if(!pn)continue;
+    let best=null,bs=.05;
+    for(const [name,c] of cents){if(!c)continue;const cn=hnorm(c);if(!cn)continue;const s=hdot(p.vector,c)/(pn*cn);if(s>bs){bs=s;best=name}}
+    if(best){p.area=best;p.areaScore=Math.round(bs*10000)/10000}
+   }
+  }
   const projection=projectPoints(points);
   // Mixed-class results: genre areas and phrase points are the
   // same class of object as artist points in this space, so they
