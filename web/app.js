@@ -63,6 +63,7 @@ function draw(fit=false,relayout=true){
  $('network').hidden=false;$('map-tools').hidden=false;$('export').disabled=false;
  $('proj-legend').hidden=!model.projection;
  $('proj-density').hidden=!model.projection;
+ syncProjGrow();
  viewer.mode(dimension);viewer.update(model,fit,relayout);
  $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
  $('grow').hidden=!staticMode||model.projection;$('shuffle').hidden=!staticMode||!rootID;
@@ -994,18 +995,42 @@ let arithLastRender=null,arithProjMemberCount=0;
 // so the two caps are independent. Genre areas are not points:
 // the Genres cap limits how many of the areas the kept points
 // form are shaded, strongest affiliation first.
-const PROJ_CLASS_MAX=40;
+// The cap is a rendering-sanity bound, not a ration: at 200 it
+// sits above every point count a current payload can carry
+// (a computed projection is ~30 points; a placed set with its
+// full grown neighbourhood is ~55), so in practice each slider's
+// max is simply the class's count in the current render.
+const PROJ_CLASS_MAX=200;
 const arithProjCaps={artist:Infinity,genre:Infinity,word:Infinity,member:0};
 function resetProjCaps(){arithProjCaps.artist=arithProjCaps.genre=arithProjCaps.word=Infinity;arithProjCaps.member=0}
+// Grow state for placed sets: the placement payload deals its
+// neighbourhood into tiers by rank, and each Grow press reveals
+// one more tier (0 = the nearest ring only). Stored-render
+// state like the caps -- a press re-renders the current view
+// from its stored arguments; nothing recomputes, nothing
+// refetches. Computed projections carry no tiered points (the
+// evaluator already returns its whole candidate field), so
+// Grow exists for placed sets only.
+let arithProjGrowth=0;
+const PROJ_GROWTH_MAX=2;
 // Operand points (targets) carry no score: they are part of
 // the expression, so they rank ahead of scored neighbours
 // within their class.
 const projScore=p=>p.score===undefined?Infinity:p.score;
+// A placed point is the query, not density: in a placement
+// view the placed points are always kept, whatever the sliders
+// say -- the caps govern the neighbourhood around them.
+const placedPoint=p=>p.role==='placed'||(typeof p.id==='string'&&p.id.startsWith('placed-'));
 function projectionKeep(out,memberIds){
  const keep=new Set(),byClass={artist:[],word:[],member:[],genre:[]};
  for(const p of out.projection||[]){
   if(p.role==='origin'||p.role==='result'){keep.add(p.id);continue}
-  if(p.role==='concept'){byClass.word.push(p);continue}
+  if(out.placement&&placedPoint(p)){keep.add(p.id);continue}
+  // Grown neighbourhood tiers stay hidden until Grow reveals
+  // them (tierless points -- every computed projection -- are
+  // never gated by this).
+  if(p.tier!==undefined&&p.tier>arithProjGrowth)continue;
+  if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){byClass.word.push(p);continue}
   // Placed genre points (placement only -- computed projections
   // carry no kind) are points in their own right, classed by the
   // Genres cap rather than by the areas they would shade.
@@ -1072,6 +1097,14 @@ function drawPlacementLinks(out,keep){
   model.addLink({id:'placement:link:'+i,source:l.from,target:l.to,kind:l.weak?'placement-weak':'placement',description:(l.weak?'Weakest link · cosine ':'Placed together · cosine ')+l.score.toFixed(3)});
   drawn.add(l.from);drawn.add(l.to);
  });
+ // Neighbourhood points hang off the placed point they sit
+ // nearest (their `near`), so the region around the set reads
+ // as attached to it rather than free-floating.
+ for(const p of out.projection||[]){
+  if(p.role!=='neighbor'||!p.near||!keep.has(p.id)||!keep.has(p.near))continue;
+  model.addLink({id:'placement-nb:'+p.id,source:p.near,target:p.id,kind:'placement-nb',description:'Near the placed set · cosine '+(p.score||0).toFixed(3)});
+  drawn.add(p.id);
+ }
  let added=drawn.size;
  for(const p of out.projection||[]){
   if(!keep.has(p.id)||drawn.has(p.id))continue;
@@ -1091,14 +1124,20 @@ function renderPlacement(out){
  const bits=[out.items.length+(out.items.length===1?' point':' points')+' placed together — a set, not an expression: nothing was added, moved or averaged.'];
  if(out.centroid?.areas?.length)bits.push('The set’s centre leans '+out.centroid.areas.slice(0,2).map(a=>a.name+' '+Math.round(a.score*100)+'%').join(', ')+'.');
  if(out.spread!==null&&out.spread!==undefined)bits.push('Spread ±'+out.spread+'° around that centre.');
+ if(out.neighbourhood)bits.push(out.neighbourhood.points?out.neighbourhood.points+(out.neighbourhood.points===1?' neighbouring point joins':' neighbouring points join')+' them on the map — the nearest artists and words to the set — and Grow widens that neighbourhood.':'No neighbouring points sit close enough to join them on the map.');
  panel.append(el('p',bits.join(' '),'arith-note'));
  const reqOf=it=>it.kind==='genre'?{kind:'area',name:it.name}:it.kind==='word'?{kind:'phrase',surface:it.name}:{kind:'artist',id:it.id,name:it.name};
  for(const it of out.items){
   const r=el('div',undefined,'artist');
   r.append(button(it.name,()=>openInspector(reqOf(it))),el('small',it.kind,'arith-option-kind'));
   if(it.areas?.length)r.append(el('span',' · closest to '+it.areas[0].name+' '+Math.round(it.areas[0].score*100)+'%','arith-score'));
+  // A blend-placed word has no published point: the row says
+  // so, with the grounder's anchor similarity, rather than
+  // letting a sketch pose as a surveyed position.
+  if(it.exploratory)r.append(el('span',' · placed from a language blend (best area similarity '+Math.round(it.anchorSimilarity*100)+'%)','arith-score'));
   panel.append(r);
  }
+ for(const it of out.items)if(it.exploratory&&it.weakAnchor)panel.append(el('p','Weak anchor: “'+it.name+'” sits only loosely in the space (best area similarity '+Math.round(it.anchorSimilarity*100)+'%) — treat its placed point as a sketch.','arith-note'));
  if(out.comparisons?.length){
   panel.append(el('h3','How they compare','arith-rest'));
   for(const c of out.comparisons){
@@ -1106,13 +1145,13 @@ function renderPlacement(out){
    panel.append(el('p',more+' is more '+c.area+' than '+less+' (+'+Math.round(Math.abs(c.delta)*100)+'%)'));
   }
  }
- panel.append(el('p','On the map, placed points are joined where their cosine reaches 10%; a point with nothing that close keeps its single strongest link, shown muted. The graph’s density sliders govern placed points by class, as they do computed ones.','arith-note'));
+ panel.append(el('p','On the map, placed points are joined where their cosine reaches 10%; a point with nothing that close keeps its single strongest link, shown muted. Placed points are the query itself and always show; the graph’s density sliders govern the neighbourhood around them.','arith-note'));
  if(out.duplicates?.length)panel.append(el('p','Listed more than once, placed once: '+out.duplicates.join(', ')+'.','arith-note'));
  if(out.unresolved?.length)panel.append(el('p','Could not be placed — no point in this snapshot: '+out.unresolved.join(', ')+'.','arith-errors'));
  // The placement is the current map view: a fresh set of caps,
  // an empty member set, and the shared draw path -- slider
  // moves and Embed/Back treat it like any other view.
- resetProjCaps();
+ resetProjCaps();arithProjGrowth=0;
  arithViewStack=[];arithCurrentView={out,memberIds:new Set(),baseName:'',edges:null};
  drawProjection(out,new Set(),null);
 }
@@ -1168,7 +1207,10 @@ function syncProjSliders(out,memberIds){
  for(const p of out?.projection||[]){
   if(p.area&&p.kind!=='genre')areas.add(p.area);
   if(p.role==='origin'||p.role==='result')continue;
-  if(p.role==='concept'){counts.word++;continue}
+  // Placed points are exempt from the caps (see projectionKeep),
+  // so they are not part of what a slider ranges over either.
+  if(out?.placement&&placedPoint(p))continue;
+  if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){counts.word++;continue}
   if(p.kind==='genre'){counts.genre++;continue}
   if(p.virtual)continue;
   counts[memberIds.has(p.id)?'member':'artist']++;
@@ -1181,6 +1223,27 @@ function syncProjSliders(out,memberIds){
   s.text.textContent=label+' '+value;
  }
 }
+// Grow for placed sets: one more neighbourhood tier per press,
+// re-rendered from the stored view -- the payload already
+// carries every tier's points and positions, so a press never
+// recomputes and never refetches. The button exists only for
+// placement views and disables at the last tier.
+function syncProjGrow(){
+ const b=$('proj-grow');if(!b)return;
+ const v=arithCurrentView||arithLastRender,out=v?.out;
+ b.hidden=!(model.projection&&out?.placement);
+ // Disabled at the tier cap, or sooner when the payload holds
+ // no further tier to reveal -- a live button that adds
+ // nothing would be a lie.
+ const more=!!out?.projection?.some(p=>p.tier!==undefined&&p.tier>arithProjGrowth);
+ b.disabled=arithProjGrowth>=PROJ_GROWTH_MAX||!more;
+}
+$('proj-grow').onclick=()=>{
+ if(arithProjGrowth>=PROJ_GROWTH_MAX)return;
+ arithProjGrowth++;
+ const v=arithCurrentView||arithLastRender;
+ if(v)drawProjection(v.out,v.memberIds,v.edges);
+};
 // The current map view: the expression's own compute (the home
 // view), or a neighbourhood embedded from it -- Embed
 // neighbourhood pushes the previous view and Back pops it.
@@ -1212,9 +1275,10 @@ function drawProjection(out,memberIds,edges){
   if(out.placement)drawPlacementLinks(out,keep);
  }
  updateProjLegend();
+ syncProjGrow();
 }
 function renderArithComputed(out,memberIds,baseName,edges){
- resetProjCaps();
+ resetProjCaps();arithProjGrowth=0;
  arithLastRender={out,memberIds,baseName,edges};
  arithViewStack=[];arithCurrentView={out,memberIds,baseName,edges};
  renderArithResult(out,memberIds,baseName);
