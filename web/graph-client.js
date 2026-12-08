@@ -114,6 +114,7 @@ async function graphClient(manifestURL){
    case '/api/arithmetic':return graph.arithmetic(params.ast,await conceptCatalog(),progress);
    case '/api/arith-context':return graph.arithContext(params.base,await conceptCatalog());
    case '/api/inspect':return graph.inspect(params.req,await conceptCatalog(),progress);
+   case '/api/placement':return graph.placement(params.items,await conceptCatalog(),progress);
    case '/api/warm':await graph.warmArtists(params.artists||[]);return {ok:true};
    case '/api/map-links':return graph.mapLinks(params.artists,relationshipMask(params),progress,params);
    case '/api/evidence':return graph.evidence(params.artist,params.other,params.offset,progress);
