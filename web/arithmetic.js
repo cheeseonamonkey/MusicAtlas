@@ -462,7 +462,9 @@ async function parseNLClause(cx,text,span,bareSign=1){
 
 // Shared hinge recognition for parsing and completion. The predicate
 // remains meaningful even when its destination is not yet grounded.
-const HINGE=/\s+(as if|if(?:\s+only)?|but|except(?:\s+that)?|with)(?:\s+|$)/gi;
+// Bare 'as' is the role frame ('X as a Y'); 'as if' stays first in
+// the alternation so the counterfactual wins where both could match.
+const HINGE=/\s+(as if|if(?:\s+only)?|but|except(?:\s+that)?|with|as)(?:\s+|$)/gi;
 const SUBJECT=/^(?:he|she|they|it|we)\s+/i;
 const STATE=/^(?:had been|would be|could be|were|was|is|are)\s+/i;
 function hinges(text){
@@ -475,13 +477,21 @@ function predicateStart(text,start){
  m=STATE.exec(tail);if(m)start+=m[0].length;
  return start;
 }
+// The 'as' frame names a role ('X as a gangster rapper'): the
+// predicate's leading article is frame syntax, not part of the
+// target, so parsing and completion both start the clause after it.
+function articleEnd(text,start){
+ const m=/^(?:a|an)\s+/i.exec(text.slice(start));
+ return m?start+m[0].length:start;
+}
 async function parseNL(cx,text,pivot){
  const baseSpan=pivot.baseSpan||trimSpan(text,[0,pivot.index]);
  const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
  if(!base)cx.invalid++;
  const ops=[];
  annotate(cx,'hinge',pivot.span);
- const start=predicateStart(text,pivot.end);
+ let start=predicateStart(text,pivot.end);
+ if(pivot.word==='as')start=articleEnd(text,start);
  const segments=splitSegments(text,start);
  if(/(?:,\s*|\s+and\s+)$/i.test(text))invalidClause(cx,[text.length,text.length],'Expected another movement.');
  if(!segments.length)invalidClause(cx,[text.length,text.length],'Expected a movement after but.');
@@ -760,7 +770,7 @@ function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[],priors={
  const cuts=/(?:\bthen\s+|[,;+*/(]|\s[-−–]\s)/gi;
  for(const m of before.matchAll(cuts))start=m.index+m[0].length;
  const pivot=hinges(before).at(-1);
- if(pivot&&pivot.end>=start)start=predicateStart(before,pivot.end);
+ if(pivot&&pivot.end>=start){start=predicateStart(before,pivot.end);if(pivot.word==='as')start=articleEnd(before,start)}
  while(start<caret&&/\s/.test(text[start]))start++;
  const clause=before.slice(start);
  const cue=/^(?:(?:from the result\s+)?move\s+)?(?:(?:[\d.]+%|half that amount|the same amount)\s+)?(?:starting from|towards?|away from|more similar to|less similar to|similar to|more like|less like|more|less)\s+/i;
