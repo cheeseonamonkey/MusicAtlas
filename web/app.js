@@ -798,14 +798,18 @@ function renderInspector(body,out,req){
 // result rows, the projection points, the map links: tens of
 // kilobytes), so they live in localStorage, capped and lazily
 // evicted. An entry is a miss once it is five days old or the
-// snapshot has moved on; Reset clears the store outright.
+// snapshot has moved on. The key and the entry both carry the
+// client build (assetVersion): a payload is only as good as the
+// code that computed it, so a deploy invalidates everything the
+// previous build stored instead of replaying pre-fix results
+// for the rest of the TTL; Reset clears the store outright.
 const ARITH_CACHE_PREFIX='musicatlas-arith:v1:',ARITH_CACHE_TTL=5*24*60*60*1000,ARITH_CACHE_MAX=16;
 let arithSnapshotID;
 async function arithResultKey(text,ast){
  if(arithSnapshotID===undefined){
   try{arithSnapshotID=(await (await fetch('api/v1/manifest.json')).json()).snapshot||null}catch{arithSnapshotID=null}
  }
- return arithSnapshotID?arithSnapshotID+'\n'+text+'\n'+JSON.stringify(ast):null;
+ return arithSnapshotID?arithSnapshotID+'\n'+assetVersion+'\n'+text+'\n'+JSON.stringify(ast):null;
 }
 function arithCacheKeys(){
  const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(ARITH_CACHE_PREFIX))keys.push(k)}}catch{}return keys;
@@ -814,7 +818,7 @@ function arithResultGet(key){
  try{
   const raw=localStorage.getItem(ARITH_CACHE_PREFIX+key);if(!raw)return null;
   const entry=JSON.parse(raw);
-  if(!entry||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_CACHE_TTL){localStorage.removeItem(ARITH_CACHE_PREFIX+key);return null}
+  if(!entry||entry.version!==assetVersion||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_CACHE_TTL){localStorage.removeItem(ARITH_CACHE_PREFIX+key);return null}
   return entry.payload;
  }catch{return null}
 }
@@ -823,11 +827,11 @@ function arithResultSet(key,payload){
   const now=Date.now();
   for(const k of arithCacheKeys()){
    let entry;try{entry=JSON.parse(localStorage.getItem(k))}catch{}
-   if(!entry||entry.snapshot!==arithSnapshotID||now-entry.storedAt>ARITH_CACHE_TTL)localStorage.removeItem(k);
+   if(!entry||entry.version!==assetVersion||entry.snapshot!==arithSnapshotID||now-entry.storedAt>ARITH_CACHE_TTL)localStorage.removeItem(k);
   }
   const rest=arithCacheKeys().map(k=>[k,JSON.parse(localStorage.getItem(k))?.storedAt||0]).sort((a,b)=>a[1]-b[1]);
   while(rest.length>=ARITH_CACHE_MAX)localStorage.removeItem(rest.shift()[0]);
-  localStorage.setItem(ARITH_CACHE_PREFIX+key,JSON.stringify({storedAt:now,snapshot:arithSnapshotID,payload}));
+  localStorage.setItem(ARITH_CACHE_PREFIX+key,JSON.stringify({storedAt:now,snapshot:arithSnapshotID,version:assetVersion,payload}));
  }catch{/* Storage full or unavailable: caching is best-effort. */}
 }
 function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.removeItem(k)}catch{}}
