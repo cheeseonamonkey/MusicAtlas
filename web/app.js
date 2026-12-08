@@ -500,24 +500,50 @@ async function arithSuggest(){
   }catch(e){if(e.name!=='AbortError'&&current()&&!box.children.length)closeArithSuggestions()}
  }
 }
-function renderArithResult(out){
+function renderArithResult(out,memberIds=new Set(),baseName=''){
  const panel=$('arith-result');panel.replaceChildren();
  if(!out.available){
   panel.append(el('h2','Embeddings not published yet'),el('p','This published snapshot has no profile vectors. Arithmetic cannot compute until a compatible embedding build has been deployed. See the project’s Embeddings workflow for build status.'));
   return;
  }
- panel.append(el('h2','Nearest to the result'));
- if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; candidates come from profile supports and direct relationships, not a global search.'));
- panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
+ // No heading -- the tab already says what this is. The facts about
+ // the search stay, in plain words: where the candidates came from,
+ // how many were searched, and that the expression's own artists
+ // are left out.
+ panel.append(el('p',out.limited
+  ?'Searched '+out.pool.toLocaleString()+' candidates from profile links and direct relationships — not a global search. Artists in the expression are left out.'
+  :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.','arith-note'));
  for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
  for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · exploratory blend: '+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
+ if(out.dispersion)panel.append(el('p','Neighbour spread: the '+out.dispersion.neighbours+' closest neighbours sit about ±'+out.dispersion.halfAngle+'° from the result, on average. A wide spread means sparse territory.','arith-note'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
- for(const a of out.results){
-  const row=el('div',undefined,'artist');
-  row.append(button(a.name,()=>searchArtist(a)),el('span',' '+a.score.toFixed(3),'arith-score'));
-  panel.append(row);
+ // Scores read as percents; the exact cosine stays on the tooltip.
+ const pct=a=>Math.round(a.score*100)+'%';
+ const row=a=>{
+  const r=el('div',undefined,'artist'),s=el('span',' '+pct(a),'arith-score');
+  s.title='cosine '+a.score.toFixed(3);
+  r.append(button(a.name,()=>searchArtist(a)),s);
+  return r;
+ };
+ const members=out.results.filter(a=>memberIds.has(a.id)),others=out.results.filter(a=>!memberIds.has(a.id));
+ // Member echo: members of the base artist are the base restated,
+ // so they are grouped into one line under the other results --
+ // not deleted, not re-scored. If every result is a member, the
+ // list renders normally and a note says so.
+ const main=members.length&&others.length?others:out.results;
+ // Relevance floor: anything under a quarter of the top score is
+ // the sparse tail, not a neighbour -- set it apart so a low score
+ // does not read as a finding next to a high one.
+ const topScore=main[0].score;let apart=false;
+ for(const a of main){
+  if(!apart&&topScore>0&&a.score<topScore*.25){panel.append(el('h3','Nothing else is close — nearest of the rest','arith-rest'));apart=true}
+  panel.append(row(a));
  }
+ if(members.length&&others.length)
+  panel.append(el('p','Also: '+(baseName?baseName+'’s members — ':'members of the base artist — ')+members.map(a=>a.name+' '+pct(a)).join(' · '),'arith-note'));
+ else if(members.length)
+  panel.append(el('p','Every result here is a member of '+(baseName||'the base artist')+'.','arith-note'));
 }
 async function runArith(){
  const panel=$('arith-result');
@@ -533,7 +559,28 @@ async function runArith(){
   const out=await api('/api/arithmetic',{ast:result.ast},opt);
   if(opt.signal.aborted)return;
   if(text!==$('arith-input').value){finish(opt);return}
-  clearMap();renderArithResult(out);
+  // Member echo: when the base is a group, its own members crowd
+  // the top of the results. They are not hidden or re-scored --
+  // the renderer groups them into one line under the other
+  // results. Membership comes from the base's membership-category
+  // neighbours (the same witness kinds the map draws).
+  let memberIds=new Set(),baseName='';
+  const basePoint=out.projection?.find(p=>p.role==='origin');
+  if(basePoint){
+   baseName=basePoint.name;
+   if(basePoint.type==='Group'&&out.results?.length){
+    try{
+     let offset=0;
+     while(offset!==null&&offset<400){
+      const page=await api('/api/neighbors',{artist:basePoint.id,mask:relationshipTypes.memberships.bit,offset},opt);
+      if(opt.signal.aborted)return;
+      for(const s of page.steps)if(relationshipTypes.memberships.kinds.includes(s.kind)&&(s.to.type==='Person'||s.kind==='subgroup'))memberIds.add(s.to.id);
+      offset=page.next;
+     }
+    }catch(e){memberIds=new Set()}
+   }
+  }
+  clearMap();renderArithResult(out,memberIds,baseName);
   if(out.projection?.length){
    model.projection=true;
    for(const p of out.projection)model.addNode(p);
