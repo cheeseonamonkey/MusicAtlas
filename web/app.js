@@ -447,7 +447,7 @@ function filters(categories){
  const count=()=>$('filter-count').textContent='('+document.querySelectorAll('#filter-options input:checked').length+'/'+Object.keys(choices).length+')';
  count();$('filter-options').onchange=()=>{count();if(model.nodes.size||$('submit').disabled){operation?.abort();clearMap();$('submit').disabled=false;$('grow').disabled=false;status('Relationships changed. Run the search again.')}}
 }
-filters(relationshipTypes);$('api-link').hidden=!staticMode;$('api-footer').hidden=!staticMode;$('generation-settings').hidden=!staticMode;
+filters(relationshipTypes);$('generation-settings').hidden=!staticMode;
 api('/api/stats').then(s=>$('stats').textContent=s.artist.toLocaleString()+' artists · '+s.fact.toLocaleString()+' evidence records').catch(e=>$('stats').textContent=e.message);
 for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSettings();
 
