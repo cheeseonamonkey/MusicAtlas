@@ -582,7 +582,7 @@ function closeArithSuggestions(){
  $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
 }
 function invalidateArith(){
- arithLastRender=null;arithHiddenFlight=null;arithRetriedFor=null;
+ arithLastRender=null;arithPlacementView=null;arithHiddenFlight=null;arithRetriedFor=null;
  if(model.projection)clearMap();
  if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
  arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
@@ -592,6 +592,13 @@ function invalidateArith(){
 async function parseArith(){
  const text=$('arith-input').value,seq=++arithSeq;
  if(!text.trim()){arithParsed=null;renderMirror(text,null);renderChips(null);return null}
+ const placedItems=placementList(text);
+ if(placedItems){
+  const result={ast:null,placement:placedItems};
+  arithParsed={text,result};renderMirror(text,null);renderChips(null);
+  $('arith-chips').append(el('span','A set of '+placedItems.length+' points — Compute places them together and compares them.','arith-note'));
+  return result;
+ }
  let result;
  try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,ambiguousArtist:s=>{const c=arithChoices.get(arithNorm(s));return !!(c&&!c.hit&&!arithOverrides.has(arithNorm(s)))},directions:arithDirectionList(),modifiers:arithModifiers,quantityPriors:arithQuantityPriors})}
  catch(e){result={ast:null,clauses:[{span:[0,text.length],ok:false,message:e.message||'Unable to parse expression'}]}}
@@ -980,14 +987,18 @@ function resetProjCaps(){arithProjCaps.artist=arithProjCaps.genre=arithProjCaps.
 // within their class.
 const projScore=p=>p.score===undefined?Infinity:p.score;
 function projectionKeep(out,memberIds){
- const keep=new Set(),byClass={artist:[],word:[],member:[]};
+ const keep=new Set(),byClass={artist:[],word:[],member:[],genre:[]};
  for(const p of out.projection||[]){
   if(p.role==='origin'||p.role==='result'){keep.add(p.id);continue}
   if(p.role==='concept'){byClass.word.push(p);continue}
+  // Placed genre points (placement only -- computed projections
+  // carry no kind) are points in their own right, classed by the
+  // Genres cap rather than by the areas they would shade.
+  if(p.kind==='genre'){byClass.genre.push(p);continue}
   if(p.virtual)continue;
   byClass[memberIds.has(p.id)?'member':'artist'].push(p);
  }
- for(const cls of ['artist','word','member']){
+ for(const cls of ['artist','word','member','genre']){
   const ranked=byClass[cls].sort((a,b)=>projScore(b)>projScore(a)?1:projScore(b)<projScore(a)?-1:0);
   for(const p of ranked.slice(0,Math.min(arithProjCaps[cls],PROJ_CLASS_MAX)))keep.add(p.id);
  }
@@ -1014,6 +1025,97 @@ function projectionFetchKeep(out){
   keep.add(p.id);
  }
  return keep;
+}
+// --- Bracketed placement ---
+// A bracketed array as the WHOLE input -- [Beck, Jorge Oliva,
+// garage rock] -- is a placement, not an expression: a set of
+// points to place together and compare. The brackets are the
+// trigger; the same list without them keeps every existing
+// grammar meaning (lists are mixtures inside like-frames), and
+// a bracketed array inside a larger expression is not a
+// placement either -- only the whole input counts.
+function placementList(text){
+ const t=text.trim();
+ if(!t.startsWith('[')||!t.endsWith(']'))return null;
+ const items=t.slice(1,-1).split(',').map(s=>s.trim()).filter(Boolean);
+ return items.length?items:null;
+}
+let arithPlacementView=null;
+// Placed points arrive connected: graph.placement links every
+// pair at or above its floor and guarantees each point its
+// strongest link; here those links are drawn over the kept set
+// (the density sliders govern placed points by class exactly as
+// computed ones), and the guarantee is re-applied to whatever
+// the sliders leave drawn, so a kept point whose links all went
+// to capped-out points still keeps its strongest kept link,
+// marked weak. Called from drawProjection for placement outs,
+// so slider moves redraw the links with the points.
+function drawPlacementLinks(out,keep){
+ const drawn=new Set();
+ (out.links||[]).forEach((l,i)=>{
+  if(!keep.has(l.from)||!keep.has(l.to))return;
+  model.addLink({id:'placement:link:'+i,source:l.from,target:l.to,kind:l.weak?'placement-weak':'placement',description:(l.weak?'Weakest link · cosine ':'Placed together · cosine ')+l.score.toFixed(3)});
+  drawn.add(l.from);drawn.add(l.to);
+ });
+ let added=drawn.size;
+ for(const p of out.projection||[]){
+  if(!keep.has(p.id)||drawn.has(p.id))continue;
+  const best=(out.pairs||[]).filter(l=>(l.from===p.id&&keep.has(l.to))||(l.to===p.id&&keep.has(l.from))).sort((a,b)=>b.score-a.score)[0];
+  if(best){model.addLink({id:'placement:weak:'+p.id,source:best.from,target:best.to,kind:'placement-weak',description:'Weakest link · cosine '+best.score.toFixed(3)});added++}
+ }
+ if(added)draw(true);
+}
+function renderPlacement(out){
+ const panel=$('arith-result');panel.replaceChildren();
+ arithPlacementView=out;
+ if(!out.available){
+  panel.append(el('h2','Embeddings not published yet'),el('p','This published snapshot has no profile vectors. Placement cannot compute until a compatible embedding build has been deployed.'));
+  return;
+ }
+ panel.append(el('h2','Placed set'));
+ const bits=[out.items.length+(out.items.length===1?' point':' points')+' placed together — a set, not an expression: nothing was added, moved or averaged.'];
+ if(out.centroid?.areas?.length)bits.push('The set’s centre leans '+out.centroid.areas.slice(0,2).map(a=>a.name+' '+Math.round(a.score*100)+'%').join(', ')+'.');
+ if(out.spread!==null&&out.spread!==undefined)bits.push('Spread ±'+out.spread+'° around that centre.');
+ panel.append(el('p',bits.join(' '),'arith-note'));
+ const reqOf=it=>it.kind==='genre'?{kind:'area',name:it.name}:it.kind==='word'?{kind:'phrase',surface:it.name}:{kind:'artist',id:it.id,name:it.name};
+ for(const it of out.items){
+  const r=el('div',undefined,'artist');
+  r.append(button(it.name,()=>openInspector(reqOf(it))),el('small',it.kind,'arith-option-kind'));
+  if(it.areas?.length)r.append(el('span',' · closest to '+it.areas[0].name+' '+Math.round(it.areas[0].score*100)+'%','arith-score'));
+  panel.append(r);
+ }
+ if(out.comparisons?.length){
+  panel.append(el('h3','How they compare','arith-rest'));
+  for(const c of out.comparisons){
+   const [more,less]=c.delta>=0?[c.a,c.b]:[c.b,c.a];
+   panel.append(el('p',more+' is more '+c.area+' than '+less+' (+'+Math.round(Math.abs(c.delta)*100)+'%)'));
+  }
+ }
+ panel.append(el('p','On the map, placed points are joined where their cosine reaches 10%; a point with nothing that close keeps its single strongest link, shown muted. The graph’s density sliders govern placed points by class, as they do computed ones.','arith-note'));
+ if(out.duplicates?.length)panel.append(el('p','Listed more than once, placed once: '+out.duplicates.join(', ')+'.','arith-note'));
+ if(out.unresolved?.length)panel.append(el('p','Could not be placed — no point in this snapshot: '+out.unresolved.join(', ')+'.','arith-errors'));
+ // The placement is the current map view: a fresh set of caps,
+ // an empty member set, and the shared draw path -- slider
+ // moves and Embed/Back treat it like any other view.
+ resetProjCaps();
+ arithViewStack=[];arithCurrentView={out,memberIds:new Set(),baseName:'',edges:null};
+ drawProjection(out,new Set(),null);
+}
+async function runPlacement(text,items){
+ const opt=begin('Placing points…'),run=operation;
+ arithRun=run;
+ const rawProgress=opt.progress;
+ arithProgressAt=Date.now();
+ opt.progress=p=>{arithProgressAt=Date.now();rawProgress?.(p)};
+ try{
+  const out=await api('/api/placement',{items},opt);
+  if(opt.signal.aborted)return;
+  if(text!==$('arith-input').value){finish(opt);return}
+  renderPlacement(out);
+  writeArithParams(text);
+  finish(opt);
+ }catch(e){finish(opt,e.message)}
+ finally{if(arithRun===run)arithRun=null}
 }
 function filterEdges(edges,keep){return (edges||[]).filter(e=>keep.has(e.from.id)&&keep.has(e.to.id))}
 function pruneDanglingLinks(){
@@ -1049,13 +1151,14 @@ function projSlider(cls,label){
 function syncProjSliders(out,memberIds){
  const counts={artist:0,genre:0,word:0,member:0},areas=new Set();
  for(const p of out?.projection||[]){
-  if(p.area)areas.add(p.area);
+  if(p.area&&p.kind!=='genre')areas.add(p.area);
   if(p.role==='origin'||p.role==='result')continue;
   if(p.role==='concept'){counts.word++;continue}
+  if(p.kind==='genre'){counts.genre++;continue}
   if(p.virtual)continue;
   counts[memberIds.has(p.id)?'member':'artist']++;
  }
- counts.genre=areas.size;
+ counts.genre+=areas.size;
  for(const [cls,label] of [['artist','Artists'],['genre','Genres'],['word','Words'],['member','Members']]){
   const s=projSliderEls[cls]||(projSliderEls[cls]=projSlider(cls,label));
   const max=Math.min(counts[cls],PROJ_CLASS_MAX),value=Math.min(arithProjCaps[cls],max);
@@ -1091,6 +1194,7 @@ function drawProjection(out,memberIds,edges){
   if(origin&&keep.has('expression:result'))model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
   draw(true);
   if(edges){appendLinks(filterEdges(edges,keep));pruneDanglingLinks();draw(true)}
+  if(out.placement)drawPlacementLinks(out,keep);
  }
  updateProjLegend();
 }
@@ -1163,6 +1267,8 @@ async function runArith(){
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
  closeArithSuggestions();clearTimeout(arithTimer);
  const text=$('arith-input').value;
+ const placedItems=placementList(text);
+ if(placedItems){await runPlacement(text,placedItems);return}
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
