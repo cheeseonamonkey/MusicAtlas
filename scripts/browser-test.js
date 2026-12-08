@@ -75,6 +75,27 @@ const {server}=require('./test-server')(process.argv[2]);
    await editor.fill('Tom Morello but');
    await page.locator('#arith-cards button').first().click();
    assert.equal(await editor.inputValue(),'Tom Morello but','an example card never replaces typed text');
+   // Operator typography: on a dealt symbolic card the spaced
+   // + / - render as styled operator spans, while the click
+   // still fills the plain ASCII expression (the fill comes
+   // from the stored string, not the styled rendering). A
+   // fresh page load restores a pristine field for the fill.
+   await page.goto(origin+'/');
+   await page.locator('[data-mode=arithmetic]').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#arith-cards button').length>0,null,{timeout:WAIT});
+   let opCard=null;
+   for(let k=0;k<40&&!opCard;k++){
+    opCard=await page.locator('#arith-cards button').filter({has:page.locator('.arith-op')}).first();
+    if(await opCard.count())break;
+    opCard=null;await page.locator('#arith-regen').click();
+   }
+   assert.ok(opCard,'a dealt card carries an operator span');
+   const opText=await opCard.locator('.arith-op').first().textContent();
+   assert.ok(opText==='-'||opText==='+','the operator span carries the ASCII glyph, got '+opText);
+   const opCardText=await opCard.textContent();
+   assert.ok(/ [-+] /.test(opCardText),'the card text keeps the spaced ASCII operator: '+opCardText);
+   await opCard.click();
+   assert.equal(await editor.inputValue(),opCardText,'clicking a symbolic card fills the plain ASCII expression');
    await editor.fill('Tom Morello but just slightly more like David Bowie, less metal');
    await page.locator('#arith-mirror .arith-origin').waitFor({timeout:WAIT});
    assert.equal(await page.locator('#arith-mirror .arith-origin').textContent(),'Tom Morello');
