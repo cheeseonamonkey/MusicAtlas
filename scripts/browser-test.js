@@ -146,19 +146,23 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:20000});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
-    // Constituent exclusion over the real snapshot shape: The
-    // Smiths' members reach the base's topology row through
-    // several edges each (the membership edge is not the first),
-    // under two different witness sources, interleaved with
-    // non-member neighbours. Every member must be filtered from
-    // the results, with the disclosure line rendered.
+    // Constituent exclusion over a multi-edge member shape:
+    // members who carry edges of their own rank in the unfiltered
+    // results, so exclusion and the disclosure line have something
+    // to bite on. The seed corpus stages that shape for Tool --
+    // Adam Jones and Danny Carey are Morello co-participants as
+    // well as Tool members, interleaved with non-member neighbours
+    // in the base's topology row. (The Smiths of the live snapshot
+    // cannot stage it here: in the seed they are a three-node
+    // island, Morrissey and Marr are single-edge leaves, and no
+    // member can rank in any result list.)
     await page.locator('[data-mode=arithmetic]').click();
-    await editor.fill('The Smiths but gangster rap');
+    await editor.fill('Tool but more like Tom Morello');
     await page.locator('#arith-run').click();
-    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of The Smiths aren’t listed'),null,{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:20000});
     const rowNames=await page.locator('#arith-result .artist').allTextContents();
-    assert.ok(rowNames.length>0,'the Smiths compute returns listed results');
-    for(const member of ['Morrissey','Johnny Marr','Andy Rourke','Mike Joyce'])
+    assert.ok(rowNames.length>0,'the Tool compute returns listed results');
+    for(const member of ['Adam Jones','Danny Carey','Justin Chancellor','Maynard James Keenan',"Paul D'Amour"])
      assert.ok(!rowNames.some(t=>t.includes(member)),member+' is a constituent of the base, not a result');
     // Membership filter: the fourth toggle in the filter row
     // includes the members in the list. Render-path only -- the
@@ -169,11 +173,11 @@ const {server}=require('./test-server')(process.argv[2]);
     const membersToggle=page.locator('#arith-result .arith-filter button').filter({hasText:'Members'});
     assert.equal(await membersToggle.isDisabled(),false,'a group base with members enables the toggle');
     await membersToggle.click();
-    await page.waitForFunction(()=>[...document.querySelectorAll('#arith-result .artist')].some(r=>r.textContent.includes('Morrissey')),null,{timeout:20000});
+    await page.waitForFunction(()=>[...document.querySelectorAll('#arith-result .artist')].some(r=>r.textContent.includes('Adam Jones')),null,{timeout:20000});
     assert.ok(!(await page.locator('#arith-result').textContent()).includes('aren’t listed'),'with members included the exclusion line is gone');
     assert.equal(await cacheCount(),storedBefore,'toggling members writes no new cache entry');
     await membersToggle.click();
-    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of The Smiths aren’t listed'),null,{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:20000});
    }
    await page.locator('[data-mode=path]').click();
 
