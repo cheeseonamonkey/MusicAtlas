@@ -333,16 +333,17 @@ for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSetti
 const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
 
 // --- Artist arithmetic ---
-let arithDirections=null,arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0;
-const arithNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
+let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false;
+const arithNorm=Arithmetic.normalizeName;
 const arithCache=new Map();
 async function arithLookup(segment){
  const key=arithNorm(segment);
  if(arithCache.has(key))return arithCache.get(key);
  const found=await api('/api/artists',{q:segment});
- const hit=found.find(a=>arithNorm(a.name)===key);
+ const hits=found.filter(a=>arithNorm(a.name)===key);
+ const hit=hits.length===1&&(hits[0].matches??1)===1?hits[0]:null;
  const ref=hit?{id:hit.id,name:hit.name}:null;
- arithCache.set(key,ref);return ref;
+ if(ref){if(arithCache.size>=128)arithCache.delete(arithCache.keys().next().value);arithCache.set(key,ref)}return ref;
 }
 const arithDirectionList=()=>arithDirections||Arithmetic.DEFAULT_DIRECTIONS;
 function directionPayload(){const out={};for(const d of arithDirectionList())if(d.seeds)out[d.name]={seeds:d.seeds};return out}
@@ -359,15 +360,19 @@ function astLabel(ast){
  return s;
 }
 function renderMirror(text,result){
- const mirror=$('arith-mirror'),bad=(result?.clauses||[]).filter(c=>!c.ok).sort((a,b)=>a.span[0]-b.span[0]);
+ const mirror=$('arith-mirror'),spans=[...(result?.annotations||[]),
+  ...(result?.clauses||[]).filter(c=>!c.ok).map(c=>({...c,role:'bad'}))];
+ const valid=spans.filter(s=>Array.isArray(s.span)&&s.span[0]>=0&&s.span[1]<=text.length&&s.span[0]<s.span[1]);
+ const cuts=[...new Set([0,text.length,...valid.flatMap(s=>s.span)])].sort((a,b)=>a-b);
  mirror.replaceChildren();
- let at=0;
- for(const c of bad){
-  const [s,e]=c.span;if(s<at||s>text.length)continue;
-  if(s>at)mirror.append(document.createTextNode(text.slice(at,s)));
-  mirror.append(el('span',text.slice(s,Math.min(e,text.length)),'bad'));at=Math.min(e,text.length);
+ for(let i=1;i<cuts.length;i++){
+  const [a,b]=[cuts[i-1],cuts[i]],cover=valid.filter(s=>s.span[0]<=a&&s.span[1]>=b);
+  const role=cover.find(s=>s.role==='modifier')||cover.find(s=>['origin','target','magnitude'].includes(s.role));
+  const bad=cover.some(s=>s.role==='bad');
+  const cls=[role&&'arith-'+role.role,role?.tentative&&'tentative',bad&&'bad'].filter(Boolean).join(' ');
+  mirror.append(cls?el('span',text.slice(a,b),cls):document.createTextNode(text.slice(a,b)));
  }
- if(at<text.length)mirror.append(document.createTextNode(text.slice(at)));
+ // Mirror needs the same trailing whitespace extent as the input.
  mirror.scrollLeft=$('arith-input').scrollLeft;
 }
 function renderChips(result){
@@ -379,39 +384,75 @@ function renderChips(result){
  const errors=(result?.clauses||[]).filter(c=>!c.ok&&c.message);
  if(errors.length)box.append(el('span',[...new Set(errors.map(c=>c.message))].join(' '),'arith-errors'));
 }
+function closeArithSuggestions(){
+ clearTimeout(arithSuggestTimer);arithSuggestSeq++;arithSuggestAbort?.abort();arithSuggestAbort=null;arithActive=-1;
+ $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
+}
+function invalidateArith(){
+ if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
+ arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
+ renderMirror($('arith-input').value,null);renderChips(null);
+ $('arith-result').replaceChildren();
+}
 async function parseArith(){
  const text=$('arith-input').value,seq=++arithSeq;
  if(!text.trim()){arithParsed=null;renderMirror(text,null);renderChips(null);return null}
- const result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList()});
- if(seq!==arithSeq)return null;
- arithParsed=result;renderMirror(text,result);renderChips(result);
+ let result;
+ try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList(),modifiers:arithModifiers})}
+ catch(e){result={ast:null,clauses:[{span:[0,text.length],ok:false,message:e.message||'Unable to parse expression'}]}}
+ if(seq!==arithSeq||text!==$('arith-input').value)return null;
+ arithParsed={text,result};renderMirror(text,result);renderChips(result);
  return result;
+}
+function changedArith(){
+ invalidateArith();closeArithSuggestions();
+ if(!arithComposing){arithTimer=setTimeout(parseArith,200);arithSuggestTimer=setTimeout(arithSuggest,100)}
 }
 function dealSuggestions(){
  $('arith-cards').replaceChildren(...Arithmetic.suggestExpressions(arithDirectionList(),6).map(s=>button(s,()=>{
-  $('arith-input').value=s;renderMirror(s,null);parseArith();$('arith-input').focus();
+  const input=$('arith-input');input.value=s;input.focus();input.setSelectionRange(s.length,s.length);invalidateArith();closeArithSuggestions();parseArith();
  })));
 }
-function arithSegment(){
- const input=$('arith-input'),text=input.value,caret=input.selectionStart??text.length,upto=text.slice(0,caret);
- let start=0;
- for(const mark of ['+',',','(','*','/']){const i=upto.lastIndexOf(mark);if(i>=start)start=i+1}
- const but=upto.toLowerCase().lastIndexOf(' but ');if(but>=0)start=Math.max(start,but+5);
- while(start<caret&&upto[start]===' ')start++;
- return {start,end:caret,segment:upto.slice(start)};
+function activateArithSuggestion(index){
+ const opts=[...$('arith-suggest').children];if(!opts.length)return;
+ arithActive=(index+opts.length)%opts.length;
+ opts.forEach((b,i)=>b.setAttribute('aria-selected',String(i===arithActive)));
+ $('arith-input').setAttribute('aria-activedescendant',opts[arithActive].id);
+ opts[arithActive].scrollIntoView({block:'nearest'});
 }
 async function arithSuggest(){
- const box=$('arith-suggest'),{start,end,segment}=arithSegment(),seq=++arithSuggestSeq,q=arithNorm(segment);
- const dirs=arithDirectionList().filter(d=>!q||arithNorm(d.name).startsWith(q)||(d.aliases||[]).some(a=>arithNorm(a).startsWith(q)));
- box.replaceChildren();
- const fill=value=>{const input=$('arith-input');input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();box.replaceChildren();renderMirror(input.value,null);parseArith()};
- for(const d of dirs.slice(0,segment?6:50))box.append(button((d.kind==='axis'?'axis · ':'direction · ')+d.name,()=>fill(d.name)));
- if(segment.length>=2){
+ const box=$('arith-suggest'),input=$('arith-input');
+ closeArithSuggestions();
+ if(arithComposing||document.activeElement!==input||mode!=='arithmetic')return;
+ const text=input.value,caret=input.selectionStart??text.length;
+ if(input.selectionEnd!==caret)return;
+ const seq=arithSuggestSeq,slot=Arithmetic.completion(text,caret,arithDirectionList(),arithQuantityAliases);
+ const seen=new Set();
+ const current=()=>seq===arithSuggestSeq&&input.value===text&&input.selectionStart===caret&&input.selectionEnd===caret&&document.activeElement===input;
+ const append=(item,label)=>{
+  const key=arithNorm(item.value);if(seen.has(key)||box.children.length>=12)return;seen.add(key);
+  const b=button(item.value,()=>{
+   if(!current())return;
+   input.setRangeText(item.value,item.start,item.end,'end');input.focus();invalidateArith();closeArithSuggestions();parseArith();
+  },'arith-option');
+  b.id='arith-option-'+box.children.length;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.tabIndex=-1;
+  b.append(el('small',label,'arith-option-kind'));
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  box.append(b);input.setAttribute('aria-expanded','true');
+ };
+ for(const item of slot.items)append(item,item.role==='target'?'area':item.role);
+ if(slot.artist){
+  const controller=new AbortController();arithSuggestAbort=controller;
   try{
-   const found=await api('/api/artists',{q:segment});
-   if(seq!==arithSuggestSeq)return;
-   for(const a of found.slice(0,6))box.append(button('artist · '+a.name,()=>fill(a.name)));
-  }catch{}
+   const found=await api('/api/artists',{q:slot.fragment},{signal:controller.signal});
+   if(!current())return;
+   for(const a of found.slice(0,6)){
+    if((a.matches??1)>1)continue;
+    if(arithNorm(a.name)===arithNorm(slot.fragment))continue;
+    if(!arithNorm(a.name).startsWith(arithNorm(slot.fragment)))continue;
+    append({value:a.name,start:slot.start,end:slot.end},'artist');
+   }
+  }catch(e){if(e.name!=='AbortError'&&current()&&!box.children.length)closeArithSuggestions()}
  }
 }
 function renderArithResult(out){
@@ -434,27 +475,46 @@ function renderArithResult(out){
 async function runArith(){
  const panel=$('arith-result');
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
- const result=arithParsed||await parseArith();
+ closeArithSuggestions();clearTimeout(arithTimer);
+ const text=$('arith-input').value;
+ const result=arithParsed?.text===text?arithParsed.result:await parseArith();
+ if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
- const opt=begin('Computing arithmetic…');
+ const opt=begin('Computing arithmetic…'),run=operation;
+ arithRun=run;
  try{
   const out=await api('/api/arithmetic',{ast:result.ast,directions:directionPayload()},opt);
   if(opt.signal.aborted)return;
+  if(text!==$('arith-input').value){finish(opt);return}
   renderArithResult(out);finish(opt);
  }catch(e){finish(opt,e.message)}
+ finally{if(arithRun===run)arithRun=null}
 }
-$('arith-input').addEventListener('input',()=>{renderMirror($('arith-input').value,null);clearTimeout(arithTimer);arithTimer=setTimeout(parseArith,300);arithSuggest()});
-$('arith-input').addEventListener('focus',arithSuggest);
+$('arith-input').addEventListener('input',changedArith);
+$('arith-input').addEventListener('compositionstart',()=>{arithComposing=true;invalidateArith();closeArithSuggestions()});
+$('arith-input').addEventListener('compositionend',()=>{arithComposing=false;changedArith()});
+$('arith-input').addEventListener('focus',()=>{queueMicrotask(arithSuggest)});
+$('arith-input').addEventListener('click',arithSuggest);
+$('arith-input').addEventListener('blur',closeArithSuggestions);
 $('arith-input').addEventListener('scroll',()=>{$('arith-mirror').scrollLeft=$('arith-input').scrollLeft});
-$('arith-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runArith()}});
-document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))$('arith-suggest').replaceChildren()});
+$('arith-input').addEventListener('keydown',e=>{
+ if(e.isComposing||arithComposing)return;
+ const opts=$('arith-suggest').children;
+ if(e.key==='Escape'){closeArithSuggestions();return}
+ if(opts.length&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();activateArithSuggestion(arithActive<0?(e.key==='ArrowDown'?0:opts.length-1):arithActive+(e.key==='ArrowDown'?1:-1));return}
+ if(opts.length&&arithActive>=0&&['Enter','Tab'].includes(e.key)){e.preventDefault();opts[arithActive].click();return}
+ if(e.key==='Enter'){e.preventDefault();runArith()}
+});
+$('arith-input').addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key))arithSuggest()});
+document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))closeArithSuggestions()});
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
 dealSuggestions();
 fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
  if(!d)return;
  arithDirections=[...(d.directions||[]),...(d.axes||[]).map(a=>({...a,kind:'axis'}))];
- dealSuggestions();
+ arithModifiers=d.modifiers||[];arithQuantityAliases=d.quantityAliases||[];dealSuggestions();
+ if(mode==='arithmetic')changedArith();
 }).catch(()=>{});
 
 $('credits-open').onclick=()=>$('credits').showModal();

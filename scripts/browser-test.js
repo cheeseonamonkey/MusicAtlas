@@ -19,6 +19,26 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#credits').getByRole('button',{name:'Close'}).click();
    assert.equal(await page.locator('#credits').isVisible(),false);
 
+   // Arithmetic uses parser-owned spans and fragment-local completion.
+   await page.locator('[data-mode=arithmetic]').click();
+   const editor=page.locator('#arith-input');
+   await editor.fill('Tom Morello but just slightly more like David Bowie, less metal');
+   await page.locator('#arith-mirror .arith-origin').waitFor({timeout:20000});
+   assert.equal(await page.locator('#arith-mirror .arith-origin').textContent(),'Tom Morello');
+   assert.equal(await page.locator('#arith-mirror .arith-modifier').textContent(),'just');
+   assert.deepEqual(await page.locator('#arith-mirror .arith-target').allTextContents(),['David Bowie','metal']);
+   const partial='Tom Morello but a bit more met, less like David Bowie';
+   await editor.fill(partial);
+   await editor.evaluate(e=>{const pos=e.value.indexOf('met')+3;e.setSelectionRange(pos,pos);e.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+   await page.locator('#arith-suggest [role=option]').filter({hasText:/^metalarea$/}).click();
+   assert.equal(await editor.inputValue(),'Tom Morello but a bit more metal, less like David Bowie');
+   await editor.fill('Tom Morello but toward David Bowie by sli');
+   await page.locator('#arith-suggest [role=option]').filter({hasText:/^slightlymagnitude$/}).waitFor();
+   await editor.press('ArrowDown');await editor.press('Enter');
+   assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by slightly');
+   await editor.press('Escape');assert.equal(await editor.getAttribute('aria-expanded'),'false');
+   await page.locator('[data-mode=path]').click();
+
    for(const id of ['grow','shuffle','export','fit'])assert.equal(await page.locator('#map-tools #'+id).count(),1);
    const pick=async(id,name)=>{await page.locator('#'+id).fill(name);await page.locator('#'+id+'-options button').first().click({timeout:20000})};
    assert.equal(await page.locator('[data-mode]').first().getAttribute('data-mode'),'path');

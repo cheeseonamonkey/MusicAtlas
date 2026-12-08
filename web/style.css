@@ -34,6 +34,18 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 #arith-input{width:100%;padding:9px;border:0;background:transparent;color:transparent;caret-color:CanvasText;position:relative;z-index:1}
 #arith-input::placeholder{color:var(--muted);opacity:1}
 #arith-mirror{position:absolute;inset:0;padding:9px;white-space:pre;overflow:hidden;pointer-events:none}
+#arith-input,#arith-mirror{font:inherit;letter-spacing:normal;line-height:1.45;text-align:left}
+.arith-origin{background:color-mix(in srgb,#8b5bd6 19%,Canvas)}
+.arith-target{background:color-mix(in srgb,#2da997 17%,Canvas)}
+.arith-magnitude{background:color-mix(in srgb,#d9a337 20%,Canvas)}
+.arith-modifier{background:color-mix(in srgb,#578cde 19%,Canvas)}
+#arith-mirror .tentative{border-bottom:1px dotted var(--muted)}
+#arith-legend{display:flex;gap:8px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin:5px 0}
+#arith-legend span{padding:1px 5px;border-radius:3px}
+#arith-suggest .arith-option{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#arith-suggest .arith-option[aria-selected=true]{background:var(--line);outline:1px solid var(--accent);outline-offset:-1px}
+.arith-option-kind{font-size:.72rem;color:var(--muted);white-space:nowrap}
+@media(forced-colors:active){#arith-input{color:CanvasText}#arith-mirror{visibility:hidden}}
 #arith-mirror .bad{text-decoration:underline wavy #d33 1px;text-underline-offset:3px}
 #arith-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 #arith-chips:empty{display:none}

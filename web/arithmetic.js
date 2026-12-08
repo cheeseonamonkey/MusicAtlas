@@ -225,7 +225,7 @@ function splitSegments(text,start){
 
 async function resolveArtist(cx,segment,span){
  const ref=segment?await cx.context.lookupArtist(segment):null;
- cx.clauses.push({span,ok:!!ref,confidence:ref?.9:0,...(ref?{}:{message:'Artist not found: '+segment})});
+ cx.clauses.push({span,role:'origin',ok:!!ref,confidence:ref?.9:0,...(ref?{}:{message:'Artist not found: '+segment})});
  return ref;
 }
 async function resolveTarget(cx,segment,span,prefer){
@@ -235,7 +235,7 @@ async function resolveTarget(cx,segment,span,prefer){
  const order=prefer==='direction'?[asDirection,asArtist]:[asArtist,asDirection];
  let found=null;
  for(const step of order){found=await step();if(found)break}
- cx.clauses.push({span,ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
+ cx.clauses.push({span,role:'target',ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
  return found;
 }
 
@@ -255,6 +255,19 @@ function invalidClause(cx,span,message){
  return null;
 }
 
+function annotate(cx,role,span,extra={}){
+ if(span[1]>span[0])cx.annotations.push({role,span,...extra});
+}
+function annotateMagnitude(cx,text,span){
+ annotate(cx,'magnitude',span);
+ const phrase=text.slice(...span).toLowerCase();
+ // Only a modifier inside a recognised compound dose is confirmed here.
+ // Unresolved operand modifiers are proposals, never applied as transforms.
+ const matches=(cx.context.modifiers||[]).filter(m=>m.scope==='magnitude'&&phrase.startsWith(m.form.toLowerCase()+' ')&& !/^(?:more|less)$/.test(phrase.slice(m.form.length).trim()));
+ const best=matches.sort((a,b)=>b.form.length-a.form.length)[0];
+ if(best)annotate(cx,'modifier',[span[0],span[0]+best.form.length]);
+}
+
 async function parseExplicitMove(cx,text,span,previous){
  const [s,e]=span,raw=text.slice(s,e),post=EXPLICIT_MOVE.exec(raw),pre=PREFIXED_MOVE.exec(raw);
  if(!post&&!pre)return invalidClause(cx,span,'Expected an explicit movement and dose.');
@@ -262,6 +275,7 @@ async function parseExplicitMove(cx,text,span,previous){
  const [direction,target,dose]=post?[post[1],post[2],post[3]]:[pre[3],pre[4],pre[2]];
  const sign=/^away/i.test(direction)?-1:1;
  const phrase=dose.trim().toLowerCase();
+ const doseStart=post?e-dose.length:s+raw.indexOf(dose,/^(?:from the result\s+)?move\s+/i.exec(raw)[0].length);
  const numeric=EXPLICIT_PERCENT.exec(phrase);
  let magnitude=numeric?Number(numeric[1])/100:INTENSIFIER_MAP.get(phrase);
  if(DOSE_REFERENCE.has(phrase)){
@@ -269,7 +283,8 @@ async function parseExplicitMove(cx,text,span,previous){
   magnitude=previous.magnitude*DOSE_REFERENCE.get(phrase);
  }
  if(!Number.isFinite(magnitude)||magnitude<0)
-  return invalidClause(cx,span,'Unresolved magnitude: '+dose);
+  return invalidClause(cx,trimSpan(text,[doseStart,doseStart+dose.length]),'Unresolved magnitude: '+dose);
+ annotateMagnitude(cx,text,trimSpan(text,[doseStart,doseStart+dose.length]));
  const targetText=target.trim();
  const targetStart=s+(post?post[1].length+raw.slice(post[1].length).search(/\S/):raw.length-target.length);
  const targetSpan=trimSpan(text,[targetStart,targetStart+target.length]);
@@ -277,7 +292,7 @@ async function parseExplicitMove(cx,text,span,previous){
  if(normalizeName(targetText)==='the same target'){
   if(!previous)return invalidClause(cx,targetSpan,'No previous target to reference.');
   found={kind:previous.kind,target:previous.target};
-  cx.clauses.push({span:targetSpan,ok:true,confidence:1});
+  cx.clauses.push({span:targetSpan,role:'target',ok:true,confidence:1});
  }else{
   found=await resolveTarget(cx,targetText,targetSpan,'artist');
   if(!found){cx.invalid++;return null}
@@ -322,7 +337,7 @@ async function parseNLClause(cx,text,span){
  let mag=null,rest=lower;
  const byLength=(a,b)=>b[0].length-a[0].length;
  for(const [phrase,value] of [...INTENSIFIERS].sort(byLength)){
-  if(rest===phrase||rest.startsWith(phrase+' ')){mag=value;rest=rest.slice(phrase.length).trim();break}
+  if(rest===phrase||rest.startsWith(phrase+' ')){mag=value;annotateMagnitude(cx,text,[s,s+phrase.length]);rest=rest.slice(phrase.length).trim();break}
  }
  if(mag===null){
   // Elongated spellings ('wayyyyy', 'sooo', 'veeery') are not table
@@ -332,6 +347,7 @@ async function parseNLClause(cx,text,span){
   const el=elongateWord(word);
   if(el&&ELONGATABLE.has(el.base)&&INTENSIFIER_MAP.has(el.base)){
    mag=Math.min(ELONGATION_CAP,INTENSIFIER_MAP.get(el.base)+ELONGATION_STEP*el.extra);
+   annotateMagnitude(cx,text,[s,s+word.length]);
    rest=rest.slice(word.length).trim();
   }
  }
@@ -348,7 +364,7 @@ async function parseNLClause(cx,text,span){
  for(const [phrase,value] of [...POSTPOSED].sort(byLength)){
   if(rest.endsWith(' '+phrase)){
    mag=mag===null?value:Math.max(mag,value);
-   suffixLen=phrase.length+1;
+   suffixLen=phrase.length+1;annotateMagnitude(cx,text,[e-phrase.length,e]);
    rest=rest.slice(0,rest.length-suffixLen).trim();
    break;
   }
@@ -382,12 +398,15 @@ async function parseNLClause(cx,text,span){
 }
 
 async function parseNL(cx,text){
- const pivot=/\s+but\s+/i.exec(text);
+ const pivot=/\s+but(?:\s+|$)/i.exec(text);
  const baseSpan=trimSpan(text,[0,pivot.index]);
  const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
  if(!base)cx.invalid++;
  const ops=[];
- for(const span of splitSegments(text,pivot.index+pivot[0].length)){
+ const segments=splitSegments(text,pivot.index+pivot[0].length);
+ if(/(?:,\s*|\s+and\s+)$/i.test(text))invalidClause(cx,[text.length,text.length],'Expected another movement.');
+ if(!segments.length)invalidClause(cx,[text.length,text.length],'Expected a movement after but.');
+ for(const span of segments){
   const op=await parseNLClause(cx,text,span);
   if(op)ops.push(op);
  }
@@ -401,13 +420,13 @@ async function parseNL(cx,text){
 const MINUS=/[-−–]/;
 function tokenize(text){
  const tokens=[];let i=0;
- const alnum=c=>/[0-9A-Za-z]/.test(c||'');
+ const alnum=c=>/[\p{L}\p{N}]/u.test(c||'');
  while(i<text.length){
   const c=text[i];
   if(/\s/.test(c)){i++;continue}
   if(/[0-9]/.test(c)||(c==='.'&&/[0-9]/.test(text[i+1]||''))){
    const s=i;while(i<text.length&&/[0-9.]/.test(text[i]))i++;
-   tokens.push({t:'num',value:parseFloat(text.slice(s,i)),span:[s,i]});continue;
+   tokens.push({t:'num',value:Number(text.slice(s,i)),span:[s,i]});continue;
   }
   if(c==='%'){tokens.push({t:'pct',span:[i,i+1]});i++;continue}
   if('()+*/,'.includes(c)){tokens.push({t:'op',op:c,span:[i,i+1]});i++;continue}
@@ -439,6 +458,8 @@ async function parseSymbolic(cx,text){
   if(tok.t==='num'){
    at++;let value=tok.value,pct=false;
    if(peek()?.t==='pct'){at++;pct=true;value/=100}
+   annotate(cx,'magnitude',[tok.span[0],tokens[at-1].span[1]]);
+   if(!Number.isFinite(value)){invalidClause(cx,tok.span,'Invalid number');return {form:'invalid',span:tok.span}}
    const next=peek();
    if(next&&(next.t==='word'||(next.t==='op'&&next.op==='('))){
     // A % coefficient is dosage syntax: it names a direction first, and
@@ -522,7 +543,7 @@ function appendTerm(cx,ast,node,sign){
  if(node.form==='scalar'){cx.invalid++;cx.clauses.push({span:node.span,ok:false,confidence:0,message:'A number needs an artist or direction to act on'})}
 }
 function combineWith(cx,ast,node,combine){
- if(node.form==='scalar'){ast.ops.push({sign:1,kind:'scalar',target:null,magnitude:combine==='divide'?1/node.value:node.value,combine:'scale'});return}
+ if(node.form==='scalar'){if(combine==='divide'&&node.value===0){invalidClause(cx,node.span,'Cannot divide by zero');return}ast.ops.push({sign:1,kind:'scalar',target:null,magnitude:combine==='divide'?1/node.value:node.value,combine:'scale'});return}
  if(node.form==='operand'){ast.ops.push({sign:1,kind:node.kind,target:node.target,magnitude:node.mag??1,combine});return}
  if(node.form==='bin'){ast.ops.push({sign:1,kind:'expr',target:flatten(cx,node),magnitude:1,combine})}
 }
@@ -532,13 +553,28 @@ const RuleParser={
  async parse(text,context){
   const clauses=[];
   if(!text.trim())return {ast:null,clauses};
-  const cx={context,clauses,directions:directionIndex(context.directions||DEFAULT_DIRECTIONS),invalid:0};
-  const pivot=/\s+but\s+/i.exec(text);
+  const cx={context,clauses,annotations:[],directions:directionIndex(context.directions||DEFAULT_DIRECTIONS),invalid:0};
+  const pivot=/\s+but(?:\s+|$)/i.exec(text);
   const start=pivot?pivot.index+pivot[0].length:0;
   const explicit=explicitStart(text.slice(start).trimStart())&&(pivot||/\bstarting from\s+/i.test(text));
   const ast=explicit?await parseExplicitSequence(cx,text,pivot?trimSpan(text,[0,pivot.index]):null,start)
    :pivot?await parseNL(cx,text):await parseSymbolic(cx,text);
-  return {ast:cx.invalid?null:ast,clauses:clauses.sort((a,b)=>a.span[0]-b.span[0])};
+  clauses.sort((a,b)=>a.span[0]-b.span[0]);
+  if(!pivot&&!explicit){
+   const first=clauses.find(c=>c.role==='target');
+   if(first)first.role='origin';
+  }
+  // An incomplete clause can contain an apparent modifier, but don't
+  // label parts of successfully resolved artist names as modifiers.
+  for(const c of clauses){
+   if(c.role)annotate(cx,c.role,c.span);
+   if(!c.ok&&c.role==='target'){
+    const raw=text.slice(...c.span).toLowerCase();
+    const m=(context.modifiers||[]).filter(m=>m.scope==='operand'&&raw.startsWith(m.form.toLowerCase()+' ')).sort((a,b)=>b.form.length-a.form.length)[0];
+    if(m)annotate(cx,'modifier',[c.span[0],c.span[0]+m.form.length],{tentative:true});
+   }
+  }
+  return {ast:cx.invalid?null:ast,clauses,annotations:cx.annotations};
  }
 };
 
@@ -592,5 +628,61 @@ function suggestExpressions(directions,count=6,rng=Math.random){
  return [...out];
 }
 
-const Arithmetic={INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
+// Caret-local completion. Ranges are in original UTF-16 offsets; only
+// the selected fragment is replaced. Names may contain spaces/hyphens.
+function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[]){
+ caret=Math.max(0,Math.min(text.length,caret));
+ const before=text.slice(0,caret);
+ let start=0;
+ const cuts=/(?:\bbut\s+|\bthen\s+|[,;+*/(]|\s[-−–]\s)/gi;
+ for(const m of before.matchAll(cuts))start=m.index+m[0].length;
+ while(start<caret&&/\s/.test(text[start]))start++;
+ const clause=before.slice(start);
+ const cue=/^(?:(?:from the result\s+)?move\s+)?(?:(?:[\d.]+%|half that amount|the same amount)\s+)?(?:starting from|towards?|away from|more similar to|less similar to|similar to|more like|less like|more|less)\s+/i;
+ const quantities=[...INTENSIFIERS].sort((a,b)=>b[0].length-a[0].length);
+ let body=clause,at=start,slot=start===0?'origin':'clause';
+ const by=/\s+by\s+/gi;let lastBy;
+ for(const m of body.matchAll(by))lastBy=m;
+ if(lastBy){at+=lastBy.index+lastBy[0].length;body=body.slice(lastBy.index+lastBy[0].length);slot='magnitude'}
+ else{
+  const numeric=/^[\d.]+%\s+/.exec(body);
+  if(numeric){at+=numeric[0].length;body=body.slice(numeric[0].length);slot='target'}
+  const q=quantities.find(([w])=>body.toLowerCase().startsWith(w+' '));
+  if(q&&slot!=='origin'){at+=q[0].length+1;body=body.slice(q[0].length+1);slot='target'}
+  const c=cue.exec(body)||(/^(?:like|similar to)\s+/i.exec(body));
+  if(c){at+=c[0].length;body=body.slice(c[0].length);slot=/^starting from/i.test(c[0])?'origin':'target'}
+ }
+ while(at<caret&&/\s/.test(text[at]))at++;
+ const fragment=text.slice(at,caret);
+ // Extend only through the current unfinished word (not the following clause).
+ let end=caret;
+ while(end<text.length&&/[\p{L}\p{N}'’%.-]/u.test(text[end]))end++;
+ const items=[],seen=new Set();
+ const add=(value,role,from=at)=>{
+  const k=normalizeName(value),key=normalizeName(text.slice(from,caret));
+  if(k===key||seen.has(k)||!k.startsWith(key))return;
+  seen.add(k);items.push({value,role,start:from,end});
+ };
+ const common=['slightly','a bit more','somewhat','a lot more','very','extremely'];
+ const lexical=[...new Set([...common,...quantities.map(([w])=>w)])].filter(w=>!aliases.includes(w));
+ const relations=['more like','less like','toward','away from','more similar to','less similar to'];
+ if(slot==='clause'||slot==='magnitude'){
+  if(slot==='clause')for(const value of relations)add(value,'relation');
+  for(const value of [...(slot==='magnitude'?['10%','25%','50%','100%','150%']:[]),...lexical,...DOSE_REFERENCE.keys()])add(value,'magnitude');
+ }
+ // A shorter recognised quantity may be the prefix of a longer one.
+ // Offer the longer phrase without eating the already typed prefix.
+ if(slot==='target'&&start>0){
+  for(const value of [...relations,...lexical])add(value,relations.includes(value)?'relation':'magnitude',start);
+  if(!/\b(?:more|less|like|towards?|away from|similar to)\s*$/i.test(text.slice(start,at)))for(const value of relations)add(value,'relation',at);
+ }
+ if(slot!=='origin'&&slot!=='magnitude'){
+  for(const d of directions){
+   for(const value of [d.name,d.phrase,...(d.aliases||[])].filter(Boolean))add(value,'target');
+  }
+ }
+ return {start:at,end,fragment,slot,items:items.slice(0,8),artist:slot!=='magnitude'&&fragment.trim().length>=2};
+}
+
+const Arithmetic={completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};

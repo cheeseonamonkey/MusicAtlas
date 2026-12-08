@@ -42,7 +42,9 @@ def build():
             assert key not in names or names[key] == name, (surface, name, names.get(key))
             names[key] = name
         areas.append(entry)
-    return {'axes': AXES, 'directions': areas}
+    quantity = json.loads((LEX / 'quantity-lexicon.json').read_text())
+    modifiers = sorted({(form, entry['scope']) for entry in quantity['modifiers']['entries'] for form in entry['forms']})
+    return {'axes': AXES, 'directions': areas, 'quantityAliases': sorted(e['phrase'] for e in quantity['entries'] if e.get('alias_of')), 'modifiers': [{'form': form, 'scope': scope} for form, scope in modifiers]}
 
 
 def main():
