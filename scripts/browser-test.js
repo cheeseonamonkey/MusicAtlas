@@ -89,6 +89,20 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&Date.now()-JSON.parse(localStorage.getItem(k)).storedAt<60000},null,{timeout:20000});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
+    // Constituent exclusion over the real snapshot shape: The
+    // Smiths' members reach the base's topology row through
+    // several edges each (the membership edge is not the first),
+    // under two different witness sources, interleaved with
+    // non-member neighbours. Every member must be filtered from
+    // the results, with the disclosure line rendered.
+    await page.locator('[data-mode=arithmetic]').click();
+    await editor.fill('The Smiths but gangster rap');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of The Smiths aren’t listed'),null,{timeout:20000});
+    const rowNames=await page.locator('#arith-result .artist').allTextContents();
+    assert.ok(rowNames.length>0,'the Smiths compute returns listed results');
+    for(const member of ['Morrissey','Johnny Marr','Andy Rourke','Mike Joyce'])
+     assert.ok(!rowNames.some(t=>t.includes(member)),member+' is a constituent of the base, not a result');
    }
    await page.locator('[data-mode=path]').click();
 
