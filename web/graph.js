@@ -541,10 +541,20 @@ function createGraph(store){
    return dirCache.get(name);
   };
   const concepts=new Map();
+  // Anchor floor for concept blends: the grounder returns a full
+  // softmax blend for ANY phrase, so without a floor an ungrounded
+  // phrase evaluates to a confident mixture of unrelated areas.
+  // Measured anchors (scripts/arithmetic-test.js grounding fixture):
+  // exact direction names, aliases and descriptors score 1.0, while
+  // ungrounded phrases score at most ~0.57. A concept whose best
+  // area anchor falls below this floor abstains instead of blending.
+  const ANCHOR_SIMILARITY_FLOOR=.6;
   async function conceptPoint(surface){
    if(concepts.has(surface))return concepts.get(surface);
    if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
    const report=await groundConcept(surface,directions);
+   if(Number.isFinite(report.similarity)&&report.similarity<ANCHOR_SIMILARITY_FLOOR)
+    throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence (best area similarity '+Math.round(report.similarity*100)+'%).');
    let acc=null,total=0;const sig=new Float32Array(sigDim),used=[];
    const areaPoints=await Promise.all(report.areas.map(area=>areaCentroid(area.name)));
    for(let i=0;i<report.areas.length;i++){
