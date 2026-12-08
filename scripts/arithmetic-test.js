@@ -413,7 +413,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   for(const s of dealt){
    const wo=/^(.+?) but without (.+)$/.exec(s);
    if(wo)assert.ok(groupMembers.get(wo[1])?.includes(wo[2]),'without names a real member: '+s);
-   const ex=/^(.+?) except (.+)$/.exec(s);
+   // Membership except cards name a single comma-free member;
+   // the semantic except form ('except <genre>, and also
+   // <word>') carries a comma tail and is not this check's.
+   const ex=/^(.+?) except ([^,]+)$/.exec(s);
    if(ex)assert.ok(groupMembers.get(ex[1])?.includes(ex[2]),'except names a real member: '+s);
   }
   const doseWordsOf=s=>Arithmetic.DOSE_BANDS.flat().filter(w=>new RegExp(' '+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' (?:more|less)').test(s));
