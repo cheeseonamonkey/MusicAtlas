@@ -12,12 +12,12 @@ symmetrised adjacency W, and computes TWO custom embeddings of it:
              GB at 1.6M artists). Global/community structure;
              peripheral artists embed well.
   profile    each artist's own W^2 row -- their shared-neighbour
-             profile -- truncated to its 96 largest entries and
+             profile -- truncated to its 160 largest entries and
              L2-renormalised, stored SPARSE (see the section catalogue
              below). Two artists are close when their length-2
              neighbourhoods coincide. This is the validated profile
              geometry: measured against exact W^2 rows it preserves
-             the space (RV 0.833, NN@10 6.98 at width 96), where every
+             the space (RV 0.884, NN@10 7.47 at width 160), where every
              dense factor of the same operator failed (best RV 0.675).
              A truncated row's information is WHICH artist-columns its
              entries sit on, so no dense encoding can carry it; the
@@ -99,12 +99,12 @@ all sections generically, so no further wiring is needed to publish):
              scale = max|row| / 127 (0 for all-zero rows).
   profile_embedding
              one SPARSE row per artist, block_size 512:
-             {"width":96, "counts":[c,...], "indices":"<base64>",
+             {"width":160, "counts":[c,...], "indices":"<base64>",
               "values":"<base64>", "scales":[f,...]}
              indices is little-endian int32 (artist columns, strictly
              ascending within each row), values is int8 with the same
              per-row scale contract as the dense sections; row r holds
-             counts[r] (<= 96) entries. Isolated artists have count 0.
+             counts[r] (<= 160) entries. Isolated artists have count 0.
   neighbors  one row per artist, block_size 512:
              {"counts":[c,...], "indices":"<base64>", "scores":"<base64>"}
              indices is little-endian int32, scores is int8 round(cos*127);
@@ -185,7 +185,7 @@ SEED = 11
 TREES = 24           # vestigial: --trees default; the flag is accepted
                      # and ignored (exact extraction has no forest)
 PROFILE_BLOCK = 64   # random-access profile and signal rows per network block
-PROFILE_WIDTH = 96   # support cap of the truncated W^2 profile rows
+PROFILE_WIDTH = 160   # support cap of the truncated W^2 profile rows
 HEAVY_T = 20_000     # posting-length split in the extraction diagnostic:
                      # columns appearing in more truncated rows than
                      # this are the hub columns the cost model watches
@@ -470,8 +470,8 @@ def build_profile_rows(W, width):
     Each artist's row is their W^2 shared-neighbour profile row over
     the doctrine-weighted adjacency, truncated to its `width` largest
     entries and L2-renormalised -- the construction GEOMETRY-VALIDATION
-    measured against exact W^2 rows (RV 0.833 / NN@10 6.98 at width
-    96). W^2 is applied block-wise as two sparse matmuls and never
+    measured against exact W^2 rows (RV 0.884 / NN@10 7.47 at width
+    160). W^2 is applied block-wise as two sparse matmuls and never
     materialised whole. Returns (P, stats): P is the (n, n) CSR of
     truncated rows (indices ascending within each row, as the payload
     schema requires); stats records total nnz, mean support and the
@@ -1225,10 +1225,10 @@ def build(root, dim, nn, trees, profile_only=False):
                          "CholeskyQR)",
             "profile_embedding": "custom profile-space: each artist's "
                                  "W^2 shared-neighbour row truncated "
-                                 "to its 96 largest entries, rows "
+                                 "to its 160 largest entries, rows "
                                  "L2-normalised, stored sparse "
                                  "(validated construction: RV 0.833 / "
-                                 "NN@10 6.98 vs exact W^2 at width 96)",
+                                 "NN@10 7.47 vs exact W^2 at width 160)",
             "signals": "semantic side-vector from index data only "
                        "(category mix, role mix, type facets, "
                        "popularity when a rank index is present in "
