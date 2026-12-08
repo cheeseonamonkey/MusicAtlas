@@ -52,9 +52,9 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 .chip{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:.85rem}
 .chip.base{border-color:var(--accent);font-weight:600}
 .arith-errors{color:#d33;font-size:.85rem}
-#arith-examples{margin-top:9px}
-#arith-cards{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
-#arith-cards button{font-size:.85rem;text-align:left}
+#arith-examples{margin-top:7px}
+#arith-cards{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+#arith-cards button{font-size:.85rem;text-align:left;padding:6px 10px}
 #arith-result{margin-top:8px;line-height:1.38}
 #arith-result:empty{display:none}
 #arith-result p{margin:12px 0}
