@@ -387,11 +387,25 @@ function renderMirror(text,result){
  // Mirror needs the same trailing whitespace extent as the input.
  mirror.scrollLeft=$('arith-input').scrollLeft;
 }
+function inspectChip(label,req,cls){
+ if(!req)return el('span',label,cls);
+ const b=button(label,()=>openInspector(req),cls+' chip-inspect');
+ b.title='Show the differential';
+ return b;
+}
 function renderChips(result){
  const box=$('arith-chips');box.replaceChildren();
  const base=result?.ast?.base||result?.base;
- if(base?.name)box.append(el('span',base.name,'chip base'));
- if(result?.ast)for(const op of result.ast.ops)box.append(el('span',operationLabel(op),'chip'));
+ const baseReq=base?.kind==='artist'&&base.target?.id?{kind:'artist',id:base.target.id,name:base.target.name}
+  :base?.kind==='concept'?{kind:'phrase',surface:base.target}
+  :base?.kind==='direction'?{kind:'area',name:base.target}:null;
+ if(base?.name)box.append(inspectChip(base.name,baseReq,'chip base'));
+ if(result?.ast)for(const op of result.ast.ops){
+  const req=op.kind==='artist'&&op.target?.id?{kind:'artist',id:op.target.id,name:op.target.name}
+   :op.kind==='concept'?{kind:'phrase',surface:op.target}
+   :op.kind==='direction'?{kind:'area',name:op.target}:null;
+  box.append(inspectChip(operationLabel(op),req,'chip'));
+ }
  const input=$('arith-input'),text=input.value;
  for(const clause of result?.clauses||[]){
   if(!['origin','target'].includes(clause.role))continue;
@@ -514,7 +528,13 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   ?'Searched '+out.pool.toLocaleString()+' candidates from profile links and direct relationships — not a global search. Artists in the expression are left out.'
   :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.','arith-note'));
  for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
- for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · '+(g.source==='phrase-point'?'phrase point · '+g.anchors+' anchor artists: ':'exploratory blend: ')+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
+ for(const g of out.groundings||[]){
+  const p=el('p'),link=(label,req)=>button(label,()=>openInspector(req),'inspect-link');
+  p.append('“',link(g.surface,{kind:'phrase',surface:g.surface}),'” · '+(g.source==='phrase-point'?'phrase point · '+g.anchors+' anchor artists: ':'exploratory blend: '));
+  g.areas.forEach((a,i)=>{if(i)p.append(' · ');p.append(link(a.name,{kind:'area',name:a.name}),' ≈'+Math.round(a.weight*100)+'%')});
+  if(g.coverage<.999)p.append(' · incomplete anchor coverage');
+  panel.append(p);
+ }
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(out.dispersion)panel.append(el('p','Neighbour spread: the '+out.dispersion.neighbours+' closest neighbours sit about ±'+out.dispersion.halfAngle+'° from the result, on average. A wide spread means sparse territory.','arith-note'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
@@ -523,7 +543,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  const row=a=>{
   const r=el('div',undefined,'artist'),s=el('span',' '+pct(a),'arith-score');
   s.title='cosine '+a.score.toFixed(3);
-  r.append(button(a.name,()=>searchArtist(a)),s);
+  r.append(button(a.name,()=>searchArtist(a)),s,button('inspect',()=>openInspector({kind:'artist',id:a.id,name:a.name}),'inspect-btn'));
   return r;
  };
  // Constituent exclusion: the expression's own artists are
@@ -542,6 +562,57 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   panel.append(row(a));
  }
  if(members.length)panel.append(el('p',baseName?'Members of '+baseName+' aren’t listed — they’re part of the base.':'Members of the base artist aren’t listed — they’re part of the base.','arith-note'));
+}
+// --- Cross-class inspector popup ---
+// Every entity the tab renders (result rows, parse chips, grounding
+// names) opens this dialog with its differential: the lists that
+// separate it from the others, in the vocabulary of the other
+// classes. Computed by graph.inspect over the same sparse geometry;
+// entries inside the popup are themselves inspectable, so the
+// differential can be walked across classes.
+async function openInspector(req){
+ const dlg=$('inspector'),body=$('inspector-body');
+ const label=req.kind==='phrase'?req.surface:req.name;
+ $('inspector-title').textContent=(req.kind==='artist'?'Artist':req.kind==='area'?'Genre':'Word')+': '+label;
+ body.replaceChildren(el('p','Computing the differential…','arith-note'));
+ if(!dlg.open)dlg.showModal();
+ if(!staticMode){body.replaceChildren(el('p','The inspector runs on the published embedding sections, which only the static site carries.'));return}
+ try{
+  const out=await api('/api/inspect',{req});
+  if(dlg.open)renderInspector(body,out,req);
+ }catch(e){if(dlg.open)body.replaceChildren(el('p',e.message||'Inspector failed.','arith-errors'))}
+}
+function renderInspector(body,out,req){
+ body.replaceChildren();
+ if(!out?.available){body.append(el('p','Embeddings not published yet — this snapshot has no profile vectors, so no differential can be computed.'));return}
+ if(out.found===false){body.append(el('p',req.kind==='phrase'?'No published point for this phrase yet — it has too little anchor evidence in this snapshot, so it stays unresolvable rather than inventing a position.':'No point for this entity in this snapshot.'));return}
+ const pct=x=>Math.round(x*100)+'%';
+ const list=(heading,items,make)=>{
+  if(!items?.length)return;
+  body.append(el('h3',heading,'inspect-h'));
+  for(const it of items){
+   const r=el('div',undefined,'inspect-row'),s=el('span',' '+pct(it.score),'arith-score');
+   s.title='cosine '+it.score.toFixed(3);
+   r.append(make(it),s);
+   body.append(r);
+  }
+ };
+ const nameBtn=(label,r)=>button(label,()=>openInspector(r),'inspect-link');
+ const wordsNote=()=>body.append(el('p','No phrase points are published in this snapshot yet, so word differentials are unavailable.','arith-note'));
+ if(out.kind==='area'){
+  body.append(el('p','Words that separate this genre from the others: cosine to this area minus each word’s best cosine to any other area, so a word that sits near every area earns nothing here. Artists are the area’s own neighbourhood, scored exactly.','arith-note'));
+  if(out.phrasesAvailable)list('Distinctive words',out.words,it=>nameBtn(it.phrase,{kind:'phrase',surface:it.phrase}));
+  else wordsNote();
+  list('Top artists',out.artists,it=>nameBtn(it.name,{kind:'artist',id:it.id,name:it.name}));
+ }else if(out.kind==='phrase'){
+  body.append(el('p','A published phrase point, anchored on '+out.anchors+' artists. The areas and artists nearest its position.','arith-note'));
+  list('Top genres',out.areas,it=>nameBtn(it.name,{kind:'area',name:it.name}));
+  list('Top artists',out.artists,it=>nameBtn(it.name,{kind:'artist',id:it.id,name:it.name}));
+ }else{
+  if(out.phrasesAvailable)list('Top words',out.words,it=>nameBtn(it.phrase,{kind:'phrase',surface:it.phrase}));
+  else wordsNote();
+  list('Top genres',out.areas,it=>nameBtn(it.name,{kind:'area',name:it.name}));
+ }
 }
 async function runArith(){
  const panel=$('arith-result');
