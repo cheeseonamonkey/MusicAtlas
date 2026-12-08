@@ -70,6 +70,10 @@ function draw(fit=false,relayout=true){
 function heading(name,text){$('result').replaceChildren(el('h2',name));if(text)$('result').append(el('p',text))}
 function writeURL(mutate){
  const u=new URL(location.href),state=new URLSearchParams(u.hash.replace(/^#/,''));
+ // Canonical form: state keys live in the fragment only, so a
+ // completion write also scrubs any pre-fragment copies out of
+ // the query string (old shared links self-heal on completion).
+ for(const k of ['from','to','cats','artist','q'])u.searchParams.delete(k);
  mutate(state,u.searchParams);
  const s=[...state].map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
  u.hash=s?'#'+s:'';
