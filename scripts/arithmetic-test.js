@@ -627,6 +627,17 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(out.results[0].score, 1);
   assert.ok(!('zap' in kinds), kinds);
   console.log('mixed-class results fixtures passed');
+  // Item 5 instrumentation: the payload carries the phase split
+  // (finite rounded milliseconds; the in-memory fixture store
+  // makes them ~0 -- they are structural here, not a benchmark),
+  // and the typing-time warm-up resolves what it can, swallows
+  // what it cannot, and leaves later computes untouched.
+  for(const k of ['operands','pool','scoring','finish'])assert.ok(Number.isFinite(out.timing?.[k]),out.timing);
+  console.log('arithmetic timing (fixture store):',out.timing);
+  await phraseGraph.warmArtists([uuid(0),'Alpha']);
+  await phraseGraph.warmArtists(['No Such Artist']);
+  const warmed=await phraseGraph.arithmetic({base:ref(0),ops:[]},{});
+  assert.ok(warmed.results.length,'compute after warm-up still returns results');
   console.log('contextual dose',closeOut.doseAdjustments[0],distantOut.doseAdjustments[0]);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
