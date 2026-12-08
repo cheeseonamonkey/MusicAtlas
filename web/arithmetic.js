@@ -1047,17 +1047,18 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   }
   return pick(DOSE_BANDS.flat());
  };
- // Word targets tilt toward the adjective pool: a semantic
- // clause's genre/word slot lands on a vivid adjective about
- // 62% of the time and on the direction's own surfaces the
- // rest, so descriptors outnumber genre names without ever
- // excluding them. Targets never repeat within a deal --
- // semantic and array draws share the used set, so the
- // variety is visible in every hand.
+ // Semantic targets are genre-led, as the deck originally
+ // was: a clause's genre/word slot lands on the direction's
+ // own surfaces about 71% of the time and on a word from the
+ // adjective pool about 29% of the time -- words are in
+ // there, at roughly a quarter to a third of targets, without
+ // taking the family over. Targets never repeat within a
+ // deal -- semantic and array draws share the used set, so
+ // the variety is visible in every hand.
  const usedTargets=new Set();
  const target=d=>{
   for(let k=0;k<4;k++){
-   const w=rng()<.62?pick(ADJECTIVE_POOL):descriptor(d);
+   const w=rng()<.29?pick(ADJECTIVE_POOL):descriptor(d);
    if(!usedTargets.has(w)){usedTargets.add(w);return w}
   }
   const w=descriptor(d);usedTargets.add(w);return w;
@@ -1070,13 +1071,17 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   return null;
  };
  const outsider=g=>{const cand=POOL_PEOPLE.filter(p=>!g[1].includes(p));return cand.length?pick(cand):null};
+ // Membership cards are ALWAYS symbolic -- G - M, G - M + P,
+ // P - G, G + P, glyphs only. The natural-language spellings
+ // ('but without', 'except') belong to the semantic family;
+ // a membership relationship is drawn as arithmetic. Compound
+ // forms are weighted first, so most membership cards carry
+ // two operators.
  const makeMembership=()=>{
   const g=pick(MEMBERSHIP_POOL),m=pick(g[1]);
-  const form=pick(['minus','minus','minusAdd','minusAdd','without','except','personMinus','personPlus','plus']);
+  const form=pick(['minusAdd','minusAdd','minusAdd','minusAdd','minus','plus','personMinus','personPlus']);
   if(form==='minus')return {base:g[0],text:g[0]+' - '+m};
   if(form==='minusAdd'){const q=outsider(g);return q?{base:g[0],text:g[0]+' - '+m+' + '+q}:{base:g[0],text:g[0]+' - '+m}}
-  if(form==='without')return {base:g[0],text:g[0]+' but without '+m};
-  if(form==='except')return {base:g[0],text:g[0]+' except '+m};
   if(form==='plus'){const q=outsider(g);return q?{base:g[0],text:g[0]+' + '+q}:{base:g[0],text:g[0]+' - '+m}}
   if(form==='personMinus'){const p=pick(POOL_PEOPLE);return {base:p,text:p+' - '+pick(MEMBER_OF.get(p))}}
   // personPlus: a bridge person (two or more pool groups) paired
@@ -1085,9 +1090,9 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
  };
  // A real artist, a semantic predicate, a genre or word
  // target -- one clause or two, dosed from the lexicon ladder,
- // with word targets tilted toward the adjective pool (see
- // target()). (The symbolic A - B + C form that used to ride
- // along here moved to makeSymbolic.)
+ // genre-led with word targets mixed in from the adjective
+ // pool (see target()). (The symbolic A - B + C form that
+ // used to ride along here moved to makeSymbolic.)
  const makeSemantic=()=>{
   const a=artist(),b=artist(),d=pick(dirs),d2=pick(dirs);
   if(!a||a===b)return null;
@@ -1154,13 +1159,14 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   return {base:a,text:a+' + '+pick([10,15,25,50,75])+'% '+d.name};
  };
  // The deal's mix (slot weights per mille): semantic sentences
- // ~46.5% and bracketed placement arrays ~36% -- the array is
- // the discovery surface, almost as common as the sentence --
- // with membership and symbolic +/- forms together a minority
- // flavour (~17%). Explicit-percent cards are a rarity: 0.5%
- // of slots, still capped at one per deal, so a % card shows
- // up in roughly one deal in several.
- const families=[[465,makeSemantic],[360,makeArray],[110,makeMembership],[60,makeSymbolic],[5,makePercent]];
+ // are most of the deck (~68.5%) -- the variety lives in their
+ // targets, not in the forms -- with bracketed placement
+ // arrays ~20% as the discovery surface, membership ~5%
+ // (always symbolic) and symbolic +/- ~6% beside it, together
+ // a small minority. Explicit-percent cards are a rarity:
+ // 0.5% of slots, still capped at one per deal, so a % card
+ // shows up in roughly one deal in several.
+ const families=[[685,makeSemantic],[200,makeArray],[50,makeMembership],[60,makeSymbolic],[5,makePercent]];
  const drawFamily=()=>{let r=rng()*1000;for(const [w,f] of families){if((r-=w)<0)return f}return makeSemantic};
  const out=new Set(),used=new Set();let guard=0,pctDealt=false;
  while(out.size<count&&guard++<200&&dirs.length){
