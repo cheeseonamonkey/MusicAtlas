@@ -497,9 +497,10 @@ function targetLabel(op){
 function operationLabel(op){
  const target=targetLabel(op);
  if(op.kind==='scalar')return opSymbol(op)+' '+target;
- const dose=op.doseSource==='numeric'?String(Number((op.magnitude*100).toPrecision(12)))+'% ':
-  op.doseSource==='lexical'?(op.dosePhrase||'estimated degree')+' ':
-  op.doseSource==='reference'?(op.dosePhrase||'referenced degree')+' ':'';
+ const pct=String(Number((op.magnitude*100).toPrecision(12)))+'%';
+ const dose=op.doseSource==='numeric'?pct+' ':
+  op.doseSource==='lexical'?(op.dosePhrase||'estimated degree')+' ('+pct+') ':
+  op.doseSource==='reference'?(op.dosePhrase||'referenced degree')+' ('+pct+') ':'';
  const relation=op.relation==='toward'?'toward':op.relation==='away'?'away from':opSymbol(op);
  return relation+' '+(op.doseSource==='numeric'?dose:'')+(op.kind==='concept'?'“'+target+'”':target)+(dose&&op.doseSource!=='numeric'?' · '+dose.trim():'');
 }
