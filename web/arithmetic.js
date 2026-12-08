@@ -914,9 +914,10 @@ const ArithmeticParsers={
 
 // --- example suggestions --------------------------------------------------
 // Semantic sentences, not operator demos, dealt fresh on every
-// regenerate: membership arithmetic from the verified pool below,
-// compound +/- forms, and single moves of a real artist toward a
-// direction that is not their home turf.
+// regenerate. The dominant family is the semantic sentence -- a
+// real artist, a predicate, a genre or word target -- with
+// membership arithmetic from the verified pool below, symbolic
+// +/- forms and bracketed placement arrays as minority flavours.
 
 const ARTIST_POOL=[
  ['Taylor Swift','pop'],['Katy Perry','pop'],['Metallica','metal'],['Slayer','metal'],
@@ -1024,20 +1025,12 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   // with one of their other bands.
   const p=pick(BRIDGE_PEOPLE);return {base:p,text:p+' + '+pick(MEMBER_OF.get(p))};
  };
- const makeCompound=()=>{
-  const a=artist(),b=artist(),c=artist(),d=pick(dirs),d2=pick(dirs);
-  if(!a||a===b)return null;
-  const t=pick([
-   ()=>a+' but more '+descriptor(d)+', less like '+b,
-   ()=>a+' but more like '+b+' and less '+descriptor(d),
-   ()=>a+' but '+descriptor(d)+' and '+descriptor(d2),
-   ()=>a+' but '+dose()+' more '+descriptor(d)+', less '+descriptor(d2),
-   ()=>c&&c!==a&&c!==b?a+' - '+b+' + '+c:null
-  ])();
-  return t?{base:a,text:t}:null;
- };
- const makeSingle=()=>{
-  const a=artist(),b=artist(),d=pick(dirs);
+ // The dominant family: a real artist, a semantic predicate, a
+ // genre or word target -- one clause or two, dosed from the
+ // lexicon ladder. (The symbolic A - B + C form that used to
+ // ride along here moved to makeSymbolic.)
+ const makeSemantic=()=>{
+  const a=artist(),b=artist(),d=pick(dirs),d2=pick(dirs);
   if(!a||a===b)return null;
   const t=pick([
    ()=>a+' but '+dose()+' more '+descriptor(d),
@@ -1045,21 +1038,70 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
    ()=>a+' but '+dose()+' less like '+b,
    ()=>a+' but more like '+b,
    ()=>a+' but less popular',
-   ()=>a+' if they were '+descriptor(d)
+   ()=>a+' if they were '+descriptor(d),
+   ()=>a+' but more '+descriptor(d)+', less like '+b,
+   ()=>a+' but more like '+b+' and less '+descriptor(d),
+   ()=>a+' but '+descriptor(d)+' and '+descriptor(d2),
+   ()=>a+' but '+dose()+' more '+descriptor(d)+', less '+descriptor(d2),
+   ()=>a+' except '+d.name+', and also '+descriptor(d2)
   ])();
-  return {base:a,text:t};
+  return t?{base:a,text:t}:null;
+ };
+ // Symbolic +/- on artists alone: one compound form, kept as a
+ // minority flavour beside the membership cards.
+ const makeSymbolic=()=>{
+  const a=artist(),b=artist(),c=artist();
+  if(!a||a===b||!c||c===a||c===b)return null;
+  return {base:a,text:a+' - '+b+' + '+c};
+ };
+ // Bracketed placement arrays: a set of points to place and
+ // compare, in the placement grammar's item kinds -- artist:
+ // names an artist, genre: names an area, and a bare item is a
+ // word (a descriptor or phrase form, language only). Item text
+ // may not carry a comma or a bracket: commas are the item
+ // separator, so comma-bearing artist names in the chart pool
+ // are filtered out here rather than dealt broken.
+ const arraySafe=s=>!/[,\[\]]/.test(s);
+ const arrayArtist=()=>{
+  for(let k=0;k<6;k++){const a=artist();if(a&&arraySafe(a))return a}
+  const safe=ARTIST_POOL.map(x=>x[0]).filter(arraySafe);
+  return safe.length?pick(safe):null;
+ };
+ const arrayWord=()=>{
+  const d=pick(dirs),ws=[...(d.descriptors||[]),...(d.phrase?[d.phrase]:[])].filter(arraySafe);
+  return ws.length?pick(ws):(arraySafe(d.name)?d.name:null);
+ };
+ const arrayGenre=()=>{
+  const d=pick(dirs),forms=[d.name,...(d.aliases||[])].filter(arraySafe);
+  return 'genre:'+pick(forms.length?forms:[d.name]);
+ };
+ const makeArray=()=>{
+  const form=pick(['mixed','mixed','twoArtists','words','twoGenres']);
+  const items=[];let base=null;
+  const pushArtist=()=>{const a=arrayArtist();if(a&&!items.includes('artist:'+a)){items.push('artist:'+a);if(!base)base=a}};
+  const pushWord=()=>{const w=arrayWord();if(w&&!items.includes(w))items.push(w)};
+  const pushGenre=()=>{const g=arrayGenre();if(!items.includes(g))items.push(g)};
+  if(form==='mixed'){pushArtist();pushWord();pushGenre()}
+  else if(form==='twoArtists'){pushArtist();pushArtist();pushWord()}
+  else if(form==='words'){pushWord();pushWord();pushGenre()}
+  else{pushArtist();pushGenre();pushGenre()}
+  if(items.length<2)return null;
+  const text='['+items.join(', ')+']';
+  return {base:base||text,text};
  };
  const makePercent=()=>{
   const a=artist(),d=pick(dirs);
   if(!a)return null;
   return {base:a,text:a+' + '+pick([10,15,25,50,75])+'% '+d.name};
  };
- // The deal's mix: membership cards and compound +/- forms are
- // the plurality. Explicit-percent cards are rationed -- drawn
- // at 2% of slots and capped at one per deal, so most deals
- // (roughly nine in ten) contain none.
- const families=[[46,makeMembership],[22,makeCompound],[30,makeSingle],[2,makePercent]];
- const drawFamily=()=>{let r=rng()*100;for(const [w,f] of families){if((r-=w)<0)return f}return makeSingle};
+ // The deal's mix: semantic sentences dominate (68% of slots);
+ // membership and symbolic +/- forms together are a minority
+ // flavour (18%); bracketed placement arrays take 12%.
+ // Explicit-percent cards are rationed -- drawn at 2% of slots
+ // and capped at one per deal, so most deals (roughly nine in
+ // ten) contain none.
+ const families=[[68,makeSemantic],[12,makeMembership],[6,makeSymbolic],[12,makeArray],[2,makePercent]];
+ const drawFamily=()=>{let r=rng()*100;for(const [w,f] of families){if((r-=w)<0)return f}return makeSemantic};
  const out=new Set(),used=new Set();let guard=0,pctDealt=false;
  while(out.size<count&&guard++<200&&dirs.length){
   const make=drawFamily();
