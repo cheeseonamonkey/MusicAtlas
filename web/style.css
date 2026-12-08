@@ -40,26 +40,28 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 .arith-magnitude{background:color-mix(in srgb,#d9a337 20%,Canvas)}
 .arith-modifier{background:color-mix(in srgb,#578cde 19%,Canvas)}
 #arith-mirror .tentative{border-bottom:1px dotted var(--muted)}
-#arith-legend{display:flex;gap:8px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin:5px 0}
-#arith-legend span{padding:1px 5px;border-radius:3px}
+#arith-legend{display:flex;gap:6px;flex-wrap:wrap;font-size:.67rem;color:var(--muted);margin:4px 0}
+#arith-legend span{padding:1px 4px;border-radius:3px}
 #arith-suggest .arith-option{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #arith-suggest .arith-option[aria-selected=true]{background:var(--line);outline:1px solid var(--accent);outline-offset:-1px}
 .arith-option-kind{font-size:.72rem;color:var(--muted);white-space:nowrap}
 @media(forced-colors:active){#arith-input{color:CanvasText}#arith-mirror{visibility:hidden}}
 #arith-mirror .bad{text-decoration:underline wavy #d33 1px;text-underline-offset:3px}
-#arith-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+#arith-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 #arith-chips:empty{display:none}
 .chip{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:.85rem}
 .chip.base{border-color:var(--accent);font-weight:600}
 .arith-errors{color:#d33;font-size:.85rem}
-#arith-examples{margin-top:12px}
-#arith-cards{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#arith-examples{margin-top:9px}
+#arith-cards{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
 #arith-cards button{font-size:.85rem;text-align:left}
-#arith-result{margin-top:10px}
+#arith-result{margin-top:8px;line-height:1.38}
 #arith-result:empty{display:none}
+#arith-result p{margin:12px 0}
+#arith-result h2{margin-bottom:8px}
 .arith-score{color:var(--muted);font-size:.85rem}
 .arith-note{color:var(--muted);font-size:.85rem}
-.arith-rest{color:var(--muted);font-size:.85rem;font-weight:normal;margin:10px 0 4px}
+.arith-rest{color:var(--muted);font-size:.85rem;font-weight:normal;margin:8px 0 3px}
 
 #credits-open{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline}#credits{color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:4px;padding:16px;max-width:calc(100% - 32px)}#credits p{margin:6px 0}#credits form{margin-top:12px;text-align:right}#credits::backdrop{background:#0007}
 
