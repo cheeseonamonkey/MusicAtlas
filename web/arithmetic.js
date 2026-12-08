@@ -913,8 +913,10 @@ const ArithmeticParsers={
 };
 
 // --- example suggestions --------------------------------------------------
-// Semantic sentences, not operator demos: a real artist dragged toward a
-// direction that is not their home turf, dealt fresh on every regenerate.
+// Semantic sentences, not operator demos, dealt fresh on every
+// regenerate: membership arithmetic from the verified pool below,
+// compound +/- forms, and single moves of a real artist toward a
+// direction that is not their home turf.
 
 const ARTIST_POOL=[
  ['Taylor Swift','pop'],['Katy Perry','pop'],['Metallica','metal'],['Slayer','metal'],
@@ -923,6 +925,72 @@ const ARTIST_POOL=[
  ['Ramones','punk'],['James Brown','funk'],['Mahalia Jackson','church music'],
  ['Ludwig van Beethoven','classical'],['Pinkfong','novelty'],['The Wiggles','novelty']
 ];
+// Membership suggestions are built only from memberships the atlas
+// itself asserts: every (group, member) pair below was verified
+// against the published snapshot (topology membership edges,
+// person -> group; group and members resolved to their famous
+// bearers; snapshot 2d1470deb437511be747), and names are spelled as
+// the atlas stores them. Deliberately absent: AC/DC (its '/' is
+// the divide operator in the symbolic grammar, so a dealt card
+// naming it could not parse as written), any name carrying a comma
+// (a clause separator), and ABBA's 'Frida' (a bare first name the
+// lookup cannot resolve unambiguously).
+const MEMBERSHIP_POOL=[
+ ["The Beatles",["Paul McCartney","John Lennon","George Harrison","Ringo Starr","Pete Best"]],
+ ["Queen",["Freddie Mercury","Brian May","Roger Taylor","John Deacon"]],
+ ["ABBA",["Benny Andersson","Björn Ulvaeus","Agnetha Fältskog"]],
+ ["Metallica",["James Hetfield","Lars Ulrich","Kirk Hammett","Robert Trujillo","Jason Newsted","Dave Mustaine","Cliff Burton"]],
+ ["Megadeth",["Dave Mustaine","David Ellefson","Marty Friedman","Kiko Loureiro"]],
+ ["Slayer",["Tom Araya","Kerry King","Jeff Hanneman","Dave Lombardo"]],
+ ["Soundgarden",["Chris Cornell","Kim Thayil","Ben Shepherd","Matt Cameron","Jason Everman"]],
+ ["Audioslave",["Chris Cornell","Tom Morello","Tim Commerford","Brad Wilk"]],
+ ["Rage Against the Machine",["Zack de la Rocha","Tom Morello","Tim Commerford","Brad Wilk"]],
+ ["Pearl Jam",["Eddie Vedder","Stone Gossard","Jeff Ament","Mike McCready","Matt Cameron","Jack Irons"]],
+ ["Temple of the Dog",["Chris Cornell","Eddie Vedder","Stone Gossard","Jeff Ament","Mike McCready","Matt Cameron"]],
+ ["Pink Floyd",["David Gilmour","Roger Waters","Nick Mason","Richard Wright","Syd Barrett"]],
+ ["Led Zeppelin",["Jimmy Page","Robert Plant","John Paul Jones","John Bonham"]],
+ ["Black Sabbath",["Ozzy Osbourne","Tony Iommi","Geezer Butler","Bill Ward","Ronnie James Dio","Ian Gillan"]],
+ ["Dio",["Ronnie James Dio","Vivian Campbell","Jimmy Bain","Vinny Appice"]],
+ ["Heaven & Hell",["Ronnie James Dio","Tony Iommi","Geezer Butler","Vinny Appice"]],
+ ["Genesis",["Peter Gabriel","Phil Collins","Tony Banks","Mike Rutherford","Steve Hackett"]],
+ ["Van Halen",["Edward Van Halen","Alex Van Halen","David Lee Roth","Sammy Hagar","Michael Anthony"]],
+ ["Nirvana",["Kurt Cobain","Krist Novoselic","Dave Grohl","Jason Everman"]],
+ ["Foo Fighters",["Dave Grohl","Taylor Hawkins","Nate Mendel","Pat Smear","Chris Shiflett"]],
+ ["The Smiths",["Morrissey","Johnny Marr","Andy Rourke","Mike Joyce"]],
+ ["The Rolling Stones",["Mick Jagger","Keith Richards","Ronnie Wood","Charlie Watts","Bill Wyman","Brian Jones"]],
+ ["Deep Purple",["Ian Gillan","Ritchie Blackmore","Jon Lord","Roger Glover","Ian Paice","David Coverdale"]],
+ ["U2",["Bono","The Edge","Adam Clayton"]],
+ ["The Who",["Pete Townshend","Roger Daltrey","John Entwistle","Keith Moon"]],
+ ["Rush",["Geddy Lee","Alex Lifeson","Neil Peart"]],
+ ["Iron Maiden",["Bruce Dickinson","Steve Harris","Dave Murray","Adrian Smith","Nicko McBrain","Paul Di’Anno"]],
+ ["Alice in Chains",["Layne Staley","Jerry Cantrell","Sean Kinney","Mike Starr","William DuVall"]],
+ ["Stone Temple Pilots",["Scott Weiland","Dean DeLeo","Robert DeLeo","Eric Kretz","Chester Bennington"]],
+ ["Red Hot Chili Peppers",["Anthony Kiedis","Flea","Chad Smith","John Frusciante","Josh Klinghoffer","Dave Navarro","Jack Irons","Hillel Slovak"]],
+ ["Joy Division",["Ian Curtis","Bernard Sumner","Peter Hook","Stephen Morris"]],
+ ["New Order",["Bernard Sumner","Peter Hook","Stephen Morris","Gillian Gilbert"]],
+ ["Cream",["Eric Clapton","Jack Bruce","Ginger Baker"]],
+ ["The Yardbirds",["Eric Clapton","Jeff Beck","Jimmy Page","Keith Relf","Chris Dreja"]],
+ ["Blind Faith",["Eric Clapton","Steve Winwood","Ginger Baker","Ric Grech"]],
+ ["Nine Inch Nails",["Trent Reznor","Atticus Ross"]]
+];
+const MEMBER_OF=new Map();
+for(const [g,ms] of MEMBERSHIP_POOL)for(const m of ms){
+ if(!MEMBER_OF.has(m))MEMBER_OF.set(m,[]);
+ MEMBER_OF.get(m).push(g);
+}
+const POOL_PEOPLE=[...MEMBER_OF.keys()];
+const BRIDGE_PEOPLE=POOL_PEOPLE.filter(p=>MEMBER_OF.get(p).length>1);
+// Quantity words for suggestions, grouped by rung of the dosage
+// ladder. Every word is an INTENSIFIERS entry, so the parser
+// prices any dealt dose at its pinned lexicon value; a deal walks
+// the rungs (see dose() in suggestExpressions) instead of
+// repeating one degree.
+const DOSE_BANDS=[
+ ['a tiny bit','slightly','a bit'],
+ ['somewhat','a fair bit','a good bit'],
+ ['much','a lot','a great deal'],
+ ['way','insanely','extremely']
+];
 function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]){
  const dirs=(directions||DEFAULT_DIRECTIONS).filter(d=>d.kind!=='axis');
  const pool=popularArtists.length?popularArtists:ARTIST_POOL.map(a=>a[0]);
@@ -930,25 +998,76 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
  // Prefer the top half of the chart without confining examples to it.
  const artist=()=>pool[Math.min(pool.length-1,Math.floor(Math.pow(rng(),1.65)*pool.length))];
  const descriptor=d=>pick([d.name,...(d.aliases||[]),...(d.descriptors||[]),...(d.phrase?[d.phrase]:[])]);
- const degrees=['a tiny bit','slightly','a bit','somewhat','much','a lot'];
- const templates=[
-  (a,b,d)=>a+' but '+pick(degrees)+' more '+descriptor(d),
-  (a,b,d)=>a+' but less '+descriptor(d),
-  (a,b,d)=>a+' but '+descriptor(d)+' and '+descriptor(pick(dirs)),
-  (a,b)=>a+' but '+pick(degrees)+' less like '+b,
-  (a,b)=>a+' but more like '+b,
-  (a)=>a+' but less popular',
-  (a,b,d)=>a+' + '+pick([10,15,25,50,75])+'% '+d.name,
-  (a,b,d)=>a+' but more '+descriptor(d)+', less like '+b,
-  (a,b,d)=>a+' if they were '+descriptor(d),
-  (a,b,d)=>a+' but more like '+b+' and less '+descriptor(d)
- ];
- const out=new Set(),used=new Set();let guard=0;
+ // Differentiated doses: a deal starts on a random rung and steps
+ // to the next rung for each dosed card, so one deal's degrees
+ // spread across the ladder -- a slight one, a moderate one, an
+ // extreme one -- rather than repeating a favourite.
+ const usedDoses=new Set();let rung=Math.floor(rng()*DOSE_BANDS.length);
+ const dose=()=>{
+  for(let k=0;k<DOSE_BANDS.length;k++){
+   const band=DOSE_BANDS[(rung+k)%DOSE_BANDS.length].filter(w=>!usedDoses.has(w));
+   if(band.length){rung=(rung+k+1)%DOSE_BANDS.length;const w=pick(band);usedDoses.add(w);return w}
+  }
+  return pick(DOSE_BANDS.flat());
+ };
+ const outsider=g=>{const cand=POOL_PEOPLE.filter(p=>!g[1].includes(p));return cand.length?pick(cand):null};
+ const makeMembership=()=>{
+  const g=pick(MEMBERSHIP_POOL),m=pick(g[1]);
+  const form=pick(['minus','minus','minusAdd','minusAdd','without','except','personMinus','personPlus','plus']);
+  if(form==='minus')return {base:g[0],text:g[0]+' - '+m};
+  if(form==='minusAdd'){const q=outsider(g);return q?{base:g[0],text:g[0]+' - '+m+' + '+q}:{base:g[0],text:g[0]+' - '+m}}
+  if(form==='without')return {base:g[0],text:g[0]+' but without '+m};
+  if(form==='except')return {base:g[0],text:g[0]+' except '+m};
+  if(form==='plus'){const q=outsider(g);return q?{base:g[0],text:g[0]+' + '+q}:{base:g[0],text:g[0]+' - '+m}}
+  if(form==='personMinus'){const p=pick(POOL_PEOPLE);return {base:p,text:p+' - '+pick(MEMBER_OF.get(p))}}
+  // personPlus: a bridge person (two or more pool groups) paired
+  // with one of their other bands.
+  const p=pick(BRIDGE_PEOPLE);return {base:p,text:p+' + '+pick(MEMBER_OF.get(p))};
+ };
+ const makeCompound=()=>{
+  const a=artist(),b=artist(),c=artist(),d=pick(dirs),d2=pick(dirs);
+  if(!a||a===b)return null;
+  const t=pick([
+   ()=>a+' but more '+descriptor(d)+', less like '+b,
+   ()=>a+' but more like '+b+' and less '+descriptor(d),
+   ()=>a+' but '+descriptor(d)+' and '+descriptor(d2),
+   ()=>a+' but '+dose()+' more '+descriptor(d)+', less '+descriptor(d2),
+   ()=>c&&c!==a&&c!==b?a+' - '+b+' + '+c:null
+  ])();
+  return t?{base:a,text:t}:null;
+ };
+ const makeSingle=()=>{
+  const a=artist(),b=artist(),d=pick(dirs);
+  if(!a||a===b)return null;
+  const t=pick([
+   ()=>a+' but '+dose()+' more '+descriptor(d),
+   ()=>a+' but less '+descriptor(d),
+   ()=>a+' but '+dose()+' less like '+b,
+   ()=>a+' but more like '+b,
+   ()=>a+' but less popular',
+   ()=>a+' if they were '+descriptor(d)
+  ])();
+  return {base:a,text:t};
+ };
+ const makePercent=()=>{
+  const a=artist(),d=pick(dirs);
+  if(!a)return null;
+  return {base:a,text:a+' + '+pick([10,15,25,50,75])+'% '+d.name};
+ };
+ // The deal's mix: membership cards and compound +/- forms are
+ // the plurality. Explicit-percent cards are rationed -- drawn
+ // at 2% of slots and capped at one per deal, so most deals
+ // (roughly nine in ten) contain none.
+ const families=[[46,makeMembership],[22,makeCompound],[30,makeSingle],[2,makePercent]];
+ const drawFamily=()=>{let r=rng()*100;for(const [w,f] of families){if((r-=w)<0)return f}return makeSingle};
+ const out=new Set(),used=new Set();let guard=0,pctDealt=false;
  while(out.size<count&&guard++<200&&dirs.length){
-  const a=artist();if(!a||used.has(a))continue;
-  const b=artist();if(a===b)continue;
-  const d=pick(dirs);
-  out.add(pick(templates)(a,b,d));used.add(a);
+  const make=drawFamily();
+  if(make===makePercent&&pctDealt)continue;
+  const card=make();
+  if(!card||used.has(card.base)||out.has(card.text))continue;
+  if(make===makePercent)pctDealt=true;
+  used.add(card.base);out.add(card.text);
  }
  return [...out];
 }
@@ -1117,5 +1236,5 @@ function closeArtistNames(name,exemplars){
   .sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,4).map(([n])=>n);
 }
 
-const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
+const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,MEMBERSHIP_POOL,DOSE_BANDS,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
