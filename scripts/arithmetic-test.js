@@ -809,6 +809,77 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   }
   console.log('dual-base fixtures passed');
 
+  // Hinge precedence audit: at a clause boundary, hinge
+  // recognition runs BEFORE target resolution, so a hinge word
+  // standing in front of a target frames the clause -- it is
+  // never absorbed into the target phrase. The one exception is
+  // the artist-name guard: a segment that resolves whole as an
+  // artist keeps its name ('As I Lay Dying', 'Without Warning',
+  // an artist literally named But). Every cell of the
+  // hinge x position matrix is probed; mismatches are collected
+  // and reported together, so one run shows the whole table.
+  {
+    const hingeCtx={...editorCtx,lookupArtist:async name=>{
+      const n=name.toLowerCase();
+      if(n==='but')return {id:'b0700000-0000-4000-8000-000000000000',name:'But'};
+      if(n==='without warning')return {id:'ww000000-0000-4000-8000-000000000000',name:'Without Warning'};
+      if(n==='as i lay dying')return {id:'a11d0000-0000-4000-8000-000000000000',name:'As I Lay Dying'};
+      return editorCtx.lookupArtist(name);
+    }};
+    // [text, expected ops as [target, kind, relation], guard]
+    // guard=true marks the artist-name exceptions, whose target
+    // legitimately begins with a hinge word.
+    const cells=[
+      // but: pivot reappearing at a clause boundary
+      ['Alpha but more metal, but less punk',[['metal','concept','toward'],['punk','concept','away']]],
+      ['Alpha but more metal, but punk',[['metal','concept','toward'],['punk','concept','toward']]],
+      ['Alpha but more metal but less punk',[['metal','concept','toward'],['punk','concept','away']]],
+      ['Alpha except punk, but happy',[['punk','concept','away'],['happy','concept','toward']]],
+      ['Alpha but but more metal',[['metal','concept','toward']]],
+      ['Alpha with Beta but more metal',[['Beta','concept','toward'],['metal','concept','toward']]],
+      ['Alpha but metal and but punk',[['metal','concept','toward'],['punk','concept','toward']]],
+      ['Alpha but more like But',[['But','artist','toward']],true],
+      // except: after 'and', at a segment head, with 'that'
+      ['Alpha but metal and except punk',[['metal','concept','toward'],['punk','concept','away']]],
+      ['Alpha but except punk',[['punk','concept','away']]],
+      ['Alpha except that metal',[['metal','concept','away']]],
+      ['Alpha but more metal, except that punk',[['metal','concept','toward'],['punk','concept','away']]],
+      // without: after 'and', after a comma, the name guards
+      ['Alpha but metal and without drums',[['metal','concept','toward'],['drums','concept','away']]],
+      ['Alpha but more metal, without drums',[['metal','concept','toward'],['drums','concept','away']]],
+      ['Alpha but more like Without Warning',[['Without Warning','artist','toward']],true],
+      ['Alpha but without Without Warning',[['Without Warning','artist','away']],true],
+      // with: segment-initial additive frame
+      ['Alpha but more metal, with drums',[['metal','concept','toward'],['drums','concept','toward']]],
+      ['Alpha but with drums',[['drums','concept','toward']]],
+      ['Alpha but metal and with drums',[['metal','concept','toward'],['drums','concept','toward']]],
+      // as: segment-initial role frame, and the name guard
+      ['Alpha but more metal, as punk',[['metal','concept','toward'],['punk','concept','toward']]],
+      ['Alpha but metal and as punk',[['metal','concept','toward'],['punk','concept','toward']]],
+      ['Alpha as a gangster rapper',[['gangster rapper','concept','toward']]],
+      ['Alpha but more metal, As I Lay Dying',[['metal','concept','toward'],['As I Lay Dying','concept','toward']],true],
+      // if / what if: segment-initial conditional frame
+      ['Alpha but more metal, if he made jazz',[['metal','concept','toward'],['jazz','concept','toward']]],
+      ['Alpha but more metal, if happy',[['metal','concept','toward'],['happy','concept','toward']]],
+      ['Alpha but more metal, what if he made jazz',[['metal','concept','toward'],['jazz','concept','toward']]],
+      ['Alpha but metal and if happy',[['metal','concept','toward'],['happy','concept','toward']]],
+      // also: the standing reset, after 'and'
+      ['Alpha but metal and also punk',[['metal','concept','toward'],['punk','concept','toward']]],
+    ];
+    const hingeHead=/^(?:except|without|with|but|as|what if|if|also)\s/i;
+    const failures=[];
+    for(const [text,want,guard] of cells){
+      const r=await ArithmeticParsers.parse(text,hingeCtx);
+      const got=r.ast?r.ast.ops.map(o=>[o.target?.name||o.target,o.kind,o.relation]):null;
+      if(JSON.stringify(got)!==JSON.stringify(want))
+        failures.push(text+' -> got '+JSON.stringify(got)+', want '+JSON.stringify(want));
+      else if(!guard&&got.some(([t])=>hingeHead.test(t)))
+        failures.push(text+' -> target begins with a hinge word: '+JSON.stringify(got));
+    }
+    assert.deepEqual(failures,[],'hinge precedence failures:\n'+failures.join('\n'));
+  }
+  console.log('hinge precedence fixtures passed');
+
   // Conditional frames: clause-initial scaffolding -- pronoun,
   // auxiliary, a creation/performance verb from the closed list
   // -- is the frame's grammar and never reaches the target.
