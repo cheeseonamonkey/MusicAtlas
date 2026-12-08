@@ -288,6 +288,18 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   parsed = await ArithmeticParsers.parse('Alpha but toward metal by slightly', ctx);
   assert.equal(parsed.ast.ops[0].kind,'concept');
   assert.equal(parsed.ast.ops[0].magnitude,.1);
+  // 'extremely' is a pinned lexicon dose (.90), on both the NL
+  // clause path and the explicit-move path: the word the user
+  // types is the value the parser applies, doseSource 'lexical'.
+  parsed = await ArithmeticParsers.parse('Alpha but extremely more metal', ctx);
+  assert.equal(parsed.ast.ops[0].kind,'concept');
+  assert.equal(parsed.ast.ops[0].magnitude,.9);
+  assert.equal(parsed.ast.ops[0].doseSource,'lexical');
+  assert.equal(parsed.ast.ops[0].dosePhrase,'extremely');
+  parsed = await ArithmeticParsers.parse('Alpha but toward Beta by extremely', ctx);
+  assert.equal(parsed.ast.ops[0].magnitude,.9);
+  assert.equal(parsed.ast.ops[0].doseSource,'lexical');
+  assert.equal(parsed.ast.ops[0].dosePhrase,'extremely');
   for(const text of [
     'Alpha but toward Beta by half that amount',
     'Alpha but toward the same target by 50%',
@@ -327,6 +339,54 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const suggestions=new Set(Array.from({length:100},()=>Arithmetic.suggestExpressions(dictionary.directions,5,rng,dictionary.popularArtists)).flat());
   assert.ok(suggestions.size>450);
   assert.ok(dictionary.popularArtists.filter(a=>[...suggestions].some(s=>s.startsWith(a+' '))).length>200);
+
+  // Suggestion mix: membership and compound forms are the
+  // plurality of a deal, explicit percents are rationed to at
+  // most one card in a small minority of deals, quantity words
+  // come from the lexicon only, and one deal never repeats a
+  // dosage rung.
+  const lexiconMap=new Map(Arithmetic.INTENSIFIERS);
+  for(const band of Arithmetic.DOSE_BANDS)for(const w of band)
+   assert.ok(lexiconMap.has(w),'dose word priced by the lexicon: '+w);
+  for(let i=1;i<Arithmetic.DOSE_BANDS.length;i++)
+   assert.ok(Math.min(...Arithmetic.DOSE_BANDS[i].map(w=>lexiconMap.get(w)))>
+             Math.max(...Arithmetic.DOSE_BANDS[i-1].map(w=>lexiconMap.get(w))),'dose bands ascend the ladder');
+  const groupMembers=new Map(Arithmetic.MEMBERSHIP_POOL);
+  assert.ok(Arithmetic.MEMBERSHIP_POOL.length>=30,'membership pool breadth');
+  for(const [g,ms] of Arithmetic.MEMBERSHIP_POOL){
+   assert.ok(ms.length>=2,g);
+   for(const n of [g,...ms])assert.ok(!/[,/]/.test(n),'grammar-safe pool name: '+n);
+  }
+  const poolNames=new Set(Arithmetic.MEMBERSHIP_POOL.flatMap(([g,ms])=>[g,...ms]));
+  let seed2=23;const rng2=()=>((seed2=Math.imul(seed2,1664525)+1013904223>>>0)/4294967296);
+  const deals=Array.from({length:400},()=>Arithmetic.suggestExpressions(dictionary.directions,5,rng2,dictionary.popularArtists));
+  const dealt=deals.flat();
+  const isMembership=s=>{
+   const base=s.split(/ but | except | - | \+ /)[0];
+   return poolNames.has(base)&&(/ - | but without | except | \+ /.test(s));
+  };
+  const membershipShare=dealt.filter(isMembership).length/dealt.length;
+  assert.ok(membershipShare>=.35,'membership plurality of the deal, got '+membershipShare);
+  const pctCards=dealt.filter(s=>/\d+%/.test(s));
+  assert.ok(pctCards.length/dealt.length<=.03,'explicit % stays rare, got '+pctCards.length+'/'+dealt.length);
+  for(const deal of deals)
+   assert.ok(deal.filter(s=>/\d+%/.test(s)).length<=1,'at most one % card per deal');
+  for(const s of dealt){
+   const wo=/^(.+?) but without (.+)$/.exec(s);
+   if(wo)assert.ok(groupMembers.get(wo[1])?.includes(wo[2]),'without names a real member: '+s);
+   const ex=/^(.+?) except (.+)$/.exec(s);
+   if(ex)assert.ok(groupMembers.get(ex[1])?.includes(ex[2]),'except names a real member: '+s);
+  }
+  const doseWordsOf=s=>Arithmetic.DOSE_BANDS.flat().filter(w=>new RegExp(' '+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' (?:more|less)').test(s));
+  const rungOf=w=>Arithmetic.DOSE_BANDS.findIndex(b=>b.includes(w));
+  for(const deal of deals){
+   const words=deal.flatMap(doseWordsOf);
+   assert.equal(new Set(words).size,words.length,'no dose word repeats in a deal: '+deal.join(' | '));
+   const rungs=words.map(rungOf);
+   for(let i=0;i<rungs.length;i++)
+    assert.ok(!rungs.slice(Math.max(0,i-3),i).includes(rungs[i]),'doses walk the rungs before repeating one: '+deal.join(' | '));
+  }
+  console.log('suggestion mix fixtures passed');
 
   const fs=require('node:fs');
   const {createGrounder}=require('../web/grounding.js');
@@ -638,6 +698,32 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(alsoName.ast.ops[0].kind,'artist');
   assert.equal(alsoName.ast.ops[0].target.name,'Also');
   console.log('also-hinge fixtures passed');
+
+  // Membership suggestion forms parse to the operations they
+  // name: each dealt form compiles to subtraction / exclusion /
+  // addition of the named artist, never to a concept phrase or a
+  // silent default. The lookup resolves exactly the verified
+  // pool's names, the way the production lookup resolves them in
+  // the atlas.
+  const poolCtx={...editorCtx,lookupArtist:async name=>{
+   const hit=Arithmetic.MEMBERSHIP_POOL.flatMap(([g,ms])=>[g,...ms]).find(n=>n.toLowerCase()===name.toLowerCase());
+   return hit?{id:'pool-'+hit,name:hit}:editorCtx.lookupArtist(name);
+  }};
+  const memberForms=[
+   ['Soundgarden - Chris Cornell','Soundgarden',[['Chris Cornell','subtract']]],
+   ['Soundgarden - Chris Cornell + Eddie Vedder','Soundgarden',[['Chris Cornell','subtract'],['Eddie Vedder','add']]],
+   ['Queen but without Freddie Mercury','Queen',[['Freddie Mercury','away']]],
+   ['The Beatles except John Lennon','The Beatles',[['John Lennon','away']]],
+   ['Dave Grohl - Nirvana','Dave Grohl',[['Nirvana','subtract']]],
+   ['Chris Cornell + Temple of the Dog','Chris Cornell',[['Temple of the Dog','add']]]
+  ];
+  for(const [text,base,ops] of memberForms){
+   const r=await ArithmeticParsers.parse(text,poolCtx);
+   assert.ok(r.ast,text+': '+JSON.stringify(r.clauses));
+   assert.equal(r.ast.base.name,base,text);
+   assert.deepEqual(r.ast.ops.map(o=>[o.target.name,o.relation]),ops,text);
+  }
+  console.log('membership suggestion fixtures passed');
 
   // The 'as' frame is the corpus's whatif phrasing: 'X as a Y' is
   // an unquantified toward move to the role Y, and the article
