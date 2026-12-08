@@ -112,6 +112,7 @@ async function graphClient(manifestURL){
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
    case '/api/arithmetic':return graph.arithmetic(params.ast,await conceptCatalog(),progress);
+   case '/api/arith-context':return graph.arithContext(params.base,await conceptCatalog());
    case '/api/inspect':return graph.inspect(params.req,await conceptCatalog(),progress);
    case '/api/warm':await graph.warmArtists(params.artists||[]);return {ok:true};
    case '/api/map-links':return graph.mapLinks(params.artists,relationshipMask(params),progress,params);
