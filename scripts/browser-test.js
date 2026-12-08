@@ -21,6 +21,19 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#credits').getByRole('button',{name:'Close'}).click();
    assert.equal(await page.locator('#credits').isVisible(),false);
 
+   // Share links land on the result, not a filled-but-unrun form,
+   // and hostile query text (+ and %) round-trips exactly.
+   const origin='http://127.0.0.1:'+server.address().port;
+   await page.goto(origin+'/?tab=arithmetic&q='+encodeURIComponent('Weezer + 50% trance'));
+   assert.equal(await page.locator('#arith-input').inputValue(),'Weezer + 50% trance');
+   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:20000});
+   await page.goto(origin+'/?tab=path&from='+encodeURIComponent('Tom Morello')+'&to='+encodeURIComponent('Serj Tankian'));
+   await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:20000});
+   const shared=new URL(page.url()).searchParams;
+   assert.equal(shared.get('tab'),'path');
+   assert.ok(shared.get('from')&&shared.get('to'),'a completed search writes its artists to the URL');
+   await page.goto(origin+'/');
+
    // Arithmetic uses parser-owned spans and fragment-local completion.
    await page.locator('[data-mode=arithmetic]').click();
    const editor=page.locator('#arith-input');
@@ -89,6 +102,8 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('#network').isVisible(),false,'choosing a suggestion does not launch a second search');
    await page.locator('#submit').click();
    await page.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:20000});
+   assert.equal(new URL(page.url()).searchParams.get('tab'),'explore');
+   assert.ok(new URL(page.url()).searchParams.get('artist'),'an explore search writes the root artist to the URL');
    await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor();
    await page.locator('#submit:enabled').waitFor({timeout:20000});
    assert.equal(await page.locator('#dimension button[aria-pressed=true]').textContent(),'2D');
