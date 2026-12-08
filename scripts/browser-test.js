@@ -22,20 +22,32 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('#credits').isVisible(),false);
 
    // Share links land on the result, not a filled-but-unrun form,
-   // and hostile query text (+ and %) round-trips exactly.
+   // and hostile query text (+ and %) round-trips exactly. The
+   // tab stays a query parameter; the state rides the fragment.
    const origin='http://127.0.0.1:'+server.address().port;
+   await page.goto(origin+'/?tab=arithmetic#q='+encodeURIComponent('Weezer + 50% trance'));
+   assert.equal(await page.locator('#arith-input').inputValue(),'Weezer + 50% trance');
+   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:20000});
+   // A link in the pre-fragment format (state in the query
+   // string) still lands the same way.
    await page.goto(origin+'/?tab=arithmetic&q='+encodeURIComponent('Weezer + 50% trance'));
    assert.equal(await page.locator('#arith-input').inputValue(),'Weezer + 50% trance');
    await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:20000});
-   await page.goto(origin+'/?tab=path&from='+encodeURIComponent('Tom Morello')+'&to='+encodeURIComponent('Serj Tankian'));
+   await page.goto(origin+'/?tab=path#from='+encodeURIComponent('Tom Morello')+'&to='+encodeURIComponent('Serj Tankian'));
    await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:20000});
-   const shared=new URL(page.url()).searchParams;
-   assert.equal(shared.get('tab'),'path');
-   assert.ok(shared.get('from')&&shared.get('to'),'a completed search writes its artists to the URL');
+   const shared=new URL(page.url());
+   assert.equal(shared.searchParams.get('tab'),'path');
+   const sharedState=new URLSearchParams(shared.hash.replace(/^#/,''));
+   assert.ok(sharedState.get('from')&&sharedState.get('to'),'a completed search writes its artists to the fragment');
+   assert.equal(shared.searchParams.get('from'),null,'state no longer rides the query string');
    await page.goto(origin+'/');
 
    // Arithmetic uses parser-owned spans and fragment-local completion.
    await page.locator('[data-mode=arithmetic]').click();
+   // The URL describes finished views only: a bare tab switch
+   // writes nothing at all.
+   assert.equal(new URL(page.url()).search,'','a bare tab switch writes no query string');
+   assert.equal(new URL(page.url()).hash,'','a bare tab switch writes no fragment state');
    const editor=page.locator('#arith-input');
    // The query box rule: fills the user did not initiate (example
    // cards, URL fills) may only land in a pristine empty field,
@@ -73,6 +85,8 @@ const {server}=require('./test-server')(process.argv[2]);
     await editor.fill('Tom Morello but more like David Bowie');
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:20000});
+    await page.waitForFunction(()=>new URLSearchParams(location.hash.replace(/^#/,'')).get('q')==='Tom Morello but more like David Bowie',null,{timeout:20000});
+    assert.equal(new URL(page.url()).searchParams.get('tab'),'arithmetic','a completed compute writes its tab to the query string and its query to the fragment');
     assert.equal(await page.locator('#network').isVisible(),true);
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
     await page.locator('#dimension [data-dimension="3D"]').click();
@@ -128,7 +142,7 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#submit').click();
    await page.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:20000});
    assert.equal(new URL(page.url()).searchParams.get('tab'),'explore');
-   assert.ok(new URL(page.url()).searchParams.get('artist'),'an explore search writes the root artist to the URL');
+   assert.ok(new URLSearchParams(new URL(page.url()).hash.replace(/^#/,'')).get('artist'),'an explore search writes the root artist to the fragment');
    await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor();
    await page.locator('#submit:enabled').waitFor({timeout:20000});
    assert.equal(await page.locator('#dimension button[aria-pressed=true]').textContent(),'2D');
