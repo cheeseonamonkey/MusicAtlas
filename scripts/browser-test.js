@@ -277,24 +277,101 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'the Members slider move never recomputes');
     // Bracketed placement: a bracketed array as the whole input
     // places a SET of points together and compares them; the
-    // same list without brackets is not a placement. Placed
-    // points arrive connected, and the graph's density sliders
-    // govern them by class as they govern computed points.
-    await editor.fill('[Tom Morello, David Bowie, metal]');
+    // same list without brackets is not a placement. Bare items
+    // are language; artist:/genre: prefixes force their class.
+    // Placed points arrive connected, the set's neighbourhood
+    // comes with them, and the density sliders govern the
+    // neighbourhood -- never the placed points themselves.
+    await editor.fill('[artist:Tom Morello, artist:David Bowie, genre:metal]');
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Placed set'),null,{timeout:WAIT});
     assert.match(await page.locator('#arith-result').textContent(),/is more .+ than/,'the comparison panel names a differential');
+    assert.match(await page.locator('#arith-result').textContent(),/neighbouring points/,'the panel notes the neighbourhood size');
     // ('metal' is an alias: the placed area is 'heavy metal'.)
     assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:heavy metal')),'the placed genre point is on the graph');
-    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'no placed point arrives alone');
-    // The Artists slider caps placed artists by class: at 1,
-    // one artist point leaves the graph, the genre point stays.
+    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'no point arrives alone');
+    // Grow: when the payload holds a further neighbourhood tier
+    // the button is live and a press strictly adds nodes; when
+    // it does not, the button is disabled. Either way the
+    // placed points themselves are untouched by it.
+    const placedIDs=await page.evaluate(()=>[...model.nodes.values()].filter(n=>n.role==='placed').map(n=>n.id).sort());
+    assert.equal(placedIDs.length,3,'three placed points');
+    assert.equal(await page.locator('#proj-grow').isVisible(),true,'Grow shows for a placed set');
+    if(await page.locator('#proj-grow').isEnabled()){
+     const beforeNodes=await page.evaluate(()=>model.nodes.size);
+     await page.locator('#proj-grow').click();
+     await page.waitForFunction(n=>model.nodes.size>n,beforeNodes,{timeout:WAIT});
+     assert.deepEqual(await page.evaluate(()=>[...model.nodes.values()].filter(n=>n.role==='placed').map(n=>n.id).sort()),placedIDs,'Grow leaves the placed points exactly as they were');
+    }else{
+     assert.ok(await page.evaluate(()=>arithCurrentView.out.projection.every(p=>p.tier===undefined||p.tier===0)),'Grow is disabled only when no further tier exists');
+    }
+    // The Artists slider ranges over neighbourhood artists
+    // only: at 1, at most one neighbourhood artist remains,
+    // while both placed artists -- the query itself -- stay,
+    // and every kept point stays connected.
     await setSlider('artist',1);
-    await page.waitForFunction(()=>[...model.nodes.values()].filter(n=>n.kind==='artist').length===1,null,{timeout:WAIT});
+    await page.waitForFunction(()=>[...model.nodes.values()].filter(n=>n.role==='neighbor'&&n.kind==='artist').length<=1,null,{timeout:WAIT});
+    assert.equal(await page.evaluate(()=>[...model.nodes.values()].filter(n=>n.role==='placed'&&n.kind==='artist').length),2,'placed artists are exempt from the Artists slider');
     assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:heavy metal')),'the Artists slider leaves the placed genre point');
-    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'kept placed points stay connected under the sliders');
+    assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'kept points stay connected under the sliders');
+    // Bare words place as words: [gay] has no published point
+    // in this snapshot, so it lands via the grounder blend and
+    // the panel discloses that instead of refusing; and
+    // [annoying, shrill] are two word points with neighbourhood
+    // artists around them, where the Words slider at 0 clears
+    // neighbourhood words while the placed words remain.
+    await editor.fill('[gay]');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Placed set'),null,{timeout:WAIT});
+    assert.ok(!(await page.locator('#arith-result').textContent()).includes('Could not be placed'),'[gay] places via the blend instead of refusing');
+    assert.match(await page.locator('#arith-result').textContent(),/language blend/,'the panel discloses the blend placement');
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-phrase:gay')),'the blend-placed word point is on the graph');
+    await editor.fill('[annoying, shrill]');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>model.nodes.has('placed-phrase:annoying')&&model.nodes.has('placed-phrase:shrill'),null,{timeout:WAIT});
+    assert.ok(await page.evaluate(()=>[...model.nodes.values()].some(n=>n.role==='neighbor'&&n.kind==='artist')),'neighbourhood artists join the placed words');
+    await setSlider('word',0);
+    await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-phrase:annoying')&&model.nodes.has('placed-phrase:shrill')),'the Words slider at 0 leaves the placed words');
+    // Settings ranges: the shared visual controls reach several
+    // times their old spans in the directions the renderers
+    // honour, with the defaults -- and so every existing view --
+    // unchanged.
+    const ranges=await page.evaluate(()=>{const r={};for(const id of ['spread','spacing','node-size','degree-size','repulsion','label-size']){const i=document.getElementById(id);r[id]=[Number(i.min),Number(i.max),Number(i.value)]}return r});
+    assert.deepEqual(ranges.spread,[0,200,50],'Spread range widened, default unchanged');
+    assert.deepEqual(ranges.spacing,[10,400,65],'Spacing range widened, default unchanged');
+    assert.deepEqual(ranges['node-size'],[.2,6,1],'Node size range widened, default unchanged');
+    assert.deepEqual(ranges['degree-size'],[0,6,.6],'Degree influence range widened, default unchanged');
+    assert.deepEqual(ranges.repulsion,[.1,10,1.4],'Repulsion range widened, default unchanged');
+    assert.deepEqual(ranges['label-size'],[.3,4,1],'Label size range widened, default unchanged');
+    // Settings matrix smoke: with every density cap maxed, the
+    // extreme corners of the widened ranges must still render
+    // finite positions that Fit brings back inside the
+    // viewport -- the composition normalisations in the layout
+    // (label budget, occlusion floor, finite guard) are what is
+    // being smoked here.
+    for(const cls of ['artist','genre','word','member'])await setSlider(cls,200);
+    const setVisual=vals=>page.evaluate(v=>{
+     for(const [id,val] of Object.entries(v)){const i=document.getElementById(id);i.value=String(val);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+    },vals);
+    const assertLegible=async corner=>{
+     await page.waitForFunction(()=>viewer.cy&&viewer.cy.nodes().length>0,null,{timeout:WAIT});
+     assert.ok(await page.evaluate(()=>viewer.cy.nodes().every(n=>{const p=n.position();return Number.isFinite(p.x)&&Number.isFinite(p.y)})),'finite positions at '+corner);
+     await page.locator('#fit').click();
+     await page.waitForTimeout(450);
+     assert.ok(await page.evaluate(()=>{const w=document.querySelector('#network').clientWidth,h=document.querySelector('#network').clientHeight;return viewer.cy.nodes().every(n=>{const p=n.renderedPosition();return p.x>=-20&&p.y>=-20&&p.x<=w+20&&p.y<=h+20})}),'Fit recovers an in-bounds view at '+corner);
+    };
+    await setVisual({spread:200,spacing:400,'node-size':6,'degree-size':6,repulsion:10,'label-size':4});
+    await assertLegible('all visual maxima');
+    await setVisual({spread:0,spacing:10,'node-size':.2,'degree-size':0,repulsion:.1,'label-size':.3});
+    await assertLegible('all visual minima');
+    await setVisual({spacing:10,'node-size':6,'degree-size':6});
+    await assertLegible('the occlusion corner: largest nodes at tightest spacing');
+    await setVisual({spacing:65,'node-size':1,'degree-size':.6,repulsion:1.4,'label-size':4});
+    await assertLegible('the label corner: largest labels at full density');
+    await setVisual({spread:50,spacing:65,'node-size':1,'degree-size':.6,repulsion:1.4,'label-size':1});
     // Unresolvable items are named in the panel, never dropped.
-    await editor.fill('[Tom Morello, Zqxwv Notanartist]');
+    await editor.fill('[artist:Tom Morello, artist:Zqxwv Notanartist]');
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Could not be placed'),null,{timeout:WAIT});
     assert.match(await page.locator('#arith-result').textContent(),/Zqxwv Notanartist/);
