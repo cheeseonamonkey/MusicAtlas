@@ -1061,6 +1061,36 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(out.results[0].score, 1);
   assert.ok(!('zap' in kinds), kinds);
   console.log('mixed-class results fixtures passed');
+
+  // Bracketed placement: a set of points placed together and
+  // compared -- artist first, then area, then phrase point --
+  // with failures named, pairwise differentials over the
+  // affiliation lists, and links that leave no point alone.
+  const placed=await phraseGraph.placement(['Alpha','metal','zap','No Such Thing'],dirs);
+  assert.equal(placed.available,true);
+  assert.deepEqual(placed.items.map(i=>i.kind),['artist','genre','word']);
+  assert.deepEqual(placed.items.map(i=>i.name),['Alpha','metal','zap']);
+  assert.deepEqual(placed.unresolved,['No Such Thing']);
+  assert.equal(placed.items[0].areas[0].name,'metal');
+  assert.ok(approx(placed.items[0].areas[0].score,0.8944),placed.items[0].areas);
+  // zap's point IS Beta's column and metal's centroid is Beta's
+  // point, so that pair sits at cosine 1, above the link floor.
+  assert.ok(placed.links.some(l=>l.score===1&&!l.weak),placed.links);
+  // Not alone: every placed point appears in at least one link.
+  const linkedIds=new Set(placed.links.flatMap(l=>[l.from,l.to]));
+  for(const it of placed.items)assert.ok(linkedIds.has(it.id),it.name);
+  // Differentials: Alpha leans metal-ward and jazz-ward over
+  // zap (zap is orthogonal to Delta's jazz centroid), so a
+  // 'more metal than' / 'more jazz than' comparison exists.
+  assert.ok(placed.comparisons.some(c=>c.area==='metal'&&Math.abs(c.delta)>=.1),placed.comparisons);
+  assert.ok(placed.comparisons.some(c=>c.area==='jazz'&&Math.abs(c.delta)>=.19),placed.comparisons);
+  assert.ok(placed.centroid.areas.length>=1&&placed.spread!==null);
+  assert.ok(placed.projection.every(p=>p.position.length===3&&p.position.every(Number.isFinite)));
+  // A repeated item is placed once and reported as a duplicate.
+  const dup=await phraseGraph.placement(['Alpha','alpha'],dirs);
+  assert.equal(dup.items.length,1);
+  assert.deepEqual(dup.duplicates,['alpha']);
+  console.log('placement fixtures passed');
   // Item 5 instrumentation: the payload carries the phase split
   // (finite rounded milliseconds; the in-memory fixture store
   // makes them ~0 -- they are structural here, not a benchmark),
