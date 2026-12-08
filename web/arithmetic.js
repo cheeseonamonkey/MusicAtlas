@@ -215,31 +215,62 @@ const trimSpan=(text,[s,e])=>{while(s<e&&/\s/.test(text[s]))s++;while(e>s&&/\s/.
 // "Base but clause, clause and clause": 'but' is the pivot, clauses split
 // on commas and 'and', each clause is one operation. A segment-initial
 // 'also' is a hinge of its own (see splitSegments), and the 'except'
-// pivot lends its bare clause an away sign (see parseNL).
+// pivot lends its bare clause an away sign (see parseNL). 'except' is
+// a hinge wherever it stands, not only as the pivot: splitSegments
+// cuts at it mid-expression too, and the segments it governs carry
+// except:true (an 'also' segment resets that, like it resets the
+// bare-clause sign). An 'and' does not always cut: inside a
+// descriptive target it combines ('metal and punk' is ONE target --
+// a mixture, grounded as a single phrase) instead of opening a new
+// clause; see andJoinsTarget.
+
+// Does the 'and' at this point join the current segment's target
+// rather than open a new clause? It joins when the segment so far
+// is a descriptive target (not a like-frame: a like-frame's 'and'
+// joins artist NAMES, and a toward op takes a single artist point,
+// so those clauses stay separate) and what follows the 'and' does
+// not itself open a clause -- no frame word, no dose. A following
+// 'more' / 'less' / dose is an additive continuation with its own
+// frame and always cuts.
+function andJoinsTarget(text,segStart,cutStart,andLen){
+ const current=text.slice(segStart,cutStart).trim().toLowerCase();
+ if(!current)return false;
+ if(/\blike\b|\bsimilar\b/.test(current))return false;
+ const following=text.slice(cutStart+andLen).trimStart().toLowerCase();
+ if(!following)return false;
+ if(/^(?:more|less|like|similar\s+to|sounds?\s+like|not|also|towards?|away\s+from)\b/.test(following))return false;
+ if(/^[\d.]+%/.test(following))return false;
+ for(const [phrase] of INTENSIFIERS)if(following===phrase||following.startsWith(phrase+' '))return false;
+ return true;
+}
 
 function splitSegments(text,start){
- const out=[];let segStart=start,i=start;
- const isCut=j=>{
-  if(text[j]===',')return 1;
-  const m=/^\s+and\s+/i.exec(text.slice(j));return m?m[0].length:0;
- };
+ const raw=[];let segStart=start,i=start,nextExcept=false;
+ const push=end=>{raw.push({span:[segStart,end],except:nextExcept});nextExcept=false};
  while(i<text.length){
-  const cut=isCut(i);
-  if(cut){out.push([segStart,i]);i+=cut;segStart=i}
-  else i++;
+  if(text[i]===','){push(i);i++;segStart=i;continue}
+  const ex=/^\s+except(?:\s+that)?\s+/i.exec(text.slice(i));
+  if(ex){push(i);i+=ex[0].length;segStart=i;nextExcept=true;continue}
+  const and=/^\s+and\s+/i.exec(text.slice(i));
+  if(and&&!andJoinsTarget(text,segStart,i,and[0].length)){push(i);i+=and[0].length;segStart=i;continue}
+  i++;
  }
- out.push([segStart,text.length]);
+ push(text.length);
  // 'also' at the head of a segment (', also X', ', and also X') is
  // a hinge, not part of the clause: it closes the current clause
  // and opens a fresh one whose content is what follows it. Only
  // the head is stripped -- an 'also' inside a segment (an artist
  // named Also, a phrase that happens to contain the word) is
- // left exactly as written.
- return out.map(sp=>{
-  const [s,e]=trimSpan(text,sp);
+ // left exactly as written. The except state an 'except' cut
+ // starts persists across the segments that follow it, until an
+ // 'also' segment resets it.
+ let exceptState=false;
+ return raw.map(({span,except})=>{
+  if(except)exceptState=true;
+  const [s,e]=trimSpan(text,span);
   const m=/^also\s+/i.exec(text.slice(s,e));
-  if(!m)return {span:[s,e],also:false};
-  return {span:trimSpan(text,[s+m[0].length,e]),also:true};
+  if(m){exceptState=false;return {span:trimSpan(text,[s+m[0].length,e]),also:true,except:false}}
+  return {span:[s,e],also:false,except:exceptState};
  }).filter(({span})=>span[1]>span[0]);
 }
 
@@ -365,7 +396,7 @@ async function parseExplicitSequence(cx,text,baseSpan,start){
  return ops.length?{base,ops}:invalidClause(cx,[start,text.length],'No movement specified.');
 }
 
-async function parseNLClause(cx,text,span,bareSign=1){
+async function parseNLClause(cx,text,span,bareSign=1,underExcept=false){
  const [s,e]=span,raw=text.slice(s,e),lower=raw.toLowerCase();
  let mag=null,rest=lower,dosePhrase=null,doseExact=false;
  const byLength=(a,b)=>b[0].length-a[0].length;
@@ -434,11 +465,19 @@ async function parseNLClause(cx,text,span,bareSign=1){
   // the hinge sign (bareSign): under 'except' a bare target is an
   // exclusion (away); under any other pivot -- and after an 'also'
   // hinge -- it is the additive default (toward). The explicit
-  // frames above always keep their own sign.
-  [/^(.+)$/,bareSign,null,'concept',false]
+  // frames above keep their own sign -- except under 'except',
+  // whose exclusion governs the whole clause: a positive frame
+  // under it flips to exclusion, so 'except more metal' and
+  // 'except more like Beta' move AWAY, with their dose intact.
+  // A bare target under 'except' also resolves as an artist
+  // first: an exclusion names a thing (an artist, an area), not
+  // a description, and a bare artist there moves away like a
+  // 'less like' clause, not a symbolic subtraction.
+  [/^(.+)$/,bareSign,null,underExcept?'artist':'concept',false]
  ];
- for(const [re,sign,fallback,prefer,like] of patterns){
+ for(const [re,frameSign,fallback,prefer,like] of patterns){
   const m=re.exec(rest);if(!m)continue;
+  const sign=underExcept?-Math.abs(frameSign):frameSign;
   const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
   const found=await resolveTarget(cx,text.slice(...targetSpan),targetSpan,prefer);
   if(!found){cx.invalid++;return null;}
@@ -451,7 +490,7 @@ async function parseNLClause(cx,text,span,bareSign=1){
    const prior=priors[dosePhrase];
    if(prior)op.dosePrior=prior;
   }
-  if(found.kind==='artist')op.relation=like?(sign>0?'toward':'away'):(sign>0?'add':'subtract');
+  if(found.kind==='artist')op.relation=like?(sign>0?'toward':'away'):underExcept?'away':(sign>0?'add':'subtract');
   else op.relation=sign>0?'toward':'away';
   return op;
  }
@@ -463,8 +502,9 @@ async function parseNLClause(cx,text,span,bareSign=1){
 // Shared hinge recognition for parsing and completion. The predicate
 // remains meaningful even when its destination is not yet grounded.
 // Bare 'as' is the role frame ('X as a Y'); 'as if' stays first in
-// the alternation so the counterfactual wins where both could match.
-const HINGE=/\s+(as if|if(?:\s+only)?|but|except(?:\s+that)?|with|as)(?:\s+|$)/gi;
+// the alternation so the counterfactual wins where both could match,
+// and 'what if' is the same conditional frame asked as a question.
+const HINGE=/\s+(what if|as if|if(?:\s+only)?|but|except(?:\s+that)?|with|as)(?:\s+|$)/gi;
 const SUBJECT=/^(?:he|she|they|it|we)\s+/i;
 const STATE=/^(?:had been|would be|could be|were|was|is|are)\s+/i;
 function hinges(text){
@@ -484,10 +524,47 @@ function articleEnd(text,start){
  const m=/^(?:a|an)\s+/i.exec(text.slice(start));
  return m?start+m[0].length:start;
 }
+// Conditional-frame scaffolding ('if he made jazz', 'if she played
+// metal', 'if they were a punk band'): a subject pronoun, an
+// auxiliary and a creation/performance verb at the head of a
+// conditional clause are the frame's grammar, not the target.
+// FRAME_VERBS is a CLOSED list and only the clause-initial
+// position strips: evocative verb phrases are content and survive
+// whole ('if they smoked crack' keeps 'smoked crack', 'if he died
+// young' keeps 'died young' -- neither verb is on the list). Each
+// step strips only when something remains after it, so a strip
+// never empties the target ('if he made' keeps 'made').
+const SCAFFOLD_AUX=/^(?:had been|would be|could be|were|was|is|are|had|did|would|could|’d|'d)\s+/i;
+const FRAME_VERBS=new Set(['made','recorded','played','sang','wrote','becomes','became','goes','went']);
+function stripScaffold(text,start){
+ let s=start;
+ for(let n=0;n<4;n++){
+  const tail=text.slice(s);
+  let m=SUBJECT.exec(tail);
+  if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  m=SCAFFOLD_AUX.exec(tail);
+  if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  m=/^([A-Za-z]+)\s+/.exec(tail);
+  if(m&&FRAME_VERBS.has(m[1].toLowerCase())&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  m=/^(?:a|an)\s+/i.exec(tail);
+  if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  break;
+ }
+ return s;
+}
 async function parseNL(cx,text,pivot){
  const baseSpan=pivot.baseSpan||trimSpan(text,[0,pivot.index]);
  const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
  if(!base)cx.invalid++;
+ // A dual base ('Alpha and Beta but ...') is not supported. When
+ // the whole base fails but its head resolves, fail on the second
+ // name itself, so the underline names what is unsupported rather
+ // than the second artist being absorbed anywhere downstream.
+ if(!base){
+  const dual=/^(.+?)\s+and\s+(.+)$/i.exec(text.slice(...baseSpan));
+  if(dual&&await cx.context.lookupArtist(dual[1].trim()))
+   cx.clauses.push({span:[baseSpan[0]+dual[0].length-dual[2].length,baseSpan[1]],role:'origin',ok:false,confidence:0,message:'One base artist at a time: '+dual[2].trim()+' is a second base'});
+ }
  const ops=[];
  annotate(cx,'hinge',pivot.span);
  let start=predicateStart(text,pivot.end);
@@ -495,14 +572,33 @@ async function parseNL(cx,text,pivot){
  const segments=splitSegments(text,start);
  if(/(?:,\s*|\s+and\s+)$/i.test(text))invalidClause(cx,[text.length,text.length],'Expected another movement.');
  if(!segments.length)invalidClause(cx,[text.length,text.length],'Expected a movement after but.');
- // Hinge polarity for bare clauses: 'except' excludes, so a bare
- // target under it moves away; every other pivot is additive. An
- // 'also' hinge resets the polarity to the additive default for
- // its own clause and everything after it.
+ // Hinge polarity: 'except' is a distinct operator, not a generic
+ // pivot -- its exclusion governs every clause it reaches, whether
+ // it is the pivot, a mid-expression hinge (seg.except, cut by
+ // splitSegments) or a segment-initial word left by a comma cut.
+ // A bare target under it moves away, and parseNLClause flips the
+ // framed clauses too. An 'also' hinge resets the exclusion to
+ // the additive default for its own clause and everything after.
  let bareSign=/^except/i.test(pivot.word)?-1:1;
+ let underExcept=bareSign<0;
+ const conditional=/\bif\b/.test(pivot.word);
  for(const seg of segments){
-  if(seg.also)bareSign=1;
-  const op=await parseNLClause(cx,text,seg.span,bareSign);
+  let span=seg.span;
+  if(seg.except){bareSign=-1;underExcept=true}
+  const head=/^except(?:\s+that)?\s+/i.exec(text.slice(...span));
+  if(head){
+   annotate(cx,'hinge',trimSpan(text,[span[0],span[0]+head[0].length]));
+   span=trimSpan(text,[span[0]+head[0].length,span[1]]);
+   bareSign=-1;underExcept=true;
+  }
+  if(seg.also){bareSign=1;underExcept=false}
+  // Conditional clauses restart their frame per segment: strip
+  // each segment's own scaffolding (see stripScaffold).
+  if(conditional){
+   const stripped=stripScaffold(text,span[0]);
+   if(stripped>span[0]&&stripped<span[1])span=[stripped,span[1]];
+  }
+  const op=await parseNLClause(cx,text,span,bareSign,underExcept);
   if(op)ops.push(op);
  }
  return base?{base,ops}:null;
