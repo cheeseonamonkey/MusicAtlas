@@ -337,7 +337,17 @@ for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSetti
 const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
 
 // --- Artist arithmetic ---
-let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithExemplars={},arithPopularArtists=[],arithQuantityPriors={},arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false;
+let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithExemplars={},arithPopularArtists=[],arithQuantityPriors={},arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false,arithDirty=false;
+// The query box is the user's text, not the tab's: once they have
+// typed anything into it, no code path may ever write to it again --
+// no completion acceptance, no correction chip, no example card
+// replacing a half-typed query, no rewrite after evaluation.
+// Programmatic fills are allowed only into a field that is both
+// completely empty and untouched: arithDirty is set by the first
+// genuine 'input' event (see the listener below) and never cleared,
+// so a field the user emptied by hand is still modified. Every write
+// site below gates on arithPristine().
+const arithPristine=()=>!arithDirty&&$('arith-input').value==='';
 const arithNorm=Arithmetic.normalizeName;
 const arithCache=new Map(),arithChoices=new Map(),arithOverrides=new Map();
 async function arithLookup(segment){
@@ -431,7 +441,7 @@ function renderChips(result){
    pick.onchange=()=>{const a=choice.exact.find(a=>a.id===pick.value);if(!a||input.value!==text)return;arithOverrides.set(key,a);arithCache.delete(key);invalidateArith();parseArith()};
   }else if(!clause.ok&&clause.role==='origin'){
    for(const name of Arithmetic.closeArtistNames(segment,arithExemplars))box.append(button('Did you mean '+name+'?',()=>{
-    if(input.value!==text)return;
+    if(!arithPristine()||input.value!==text)return;
     input.setRangeText(name,...clause.span,'end');input.focus();changedArith();
    },'chip'));
   }
@@ -469,6 +479,7 @@ function dealSuggestions(){
  const examples=Arithmetic.suggestExpressions(arithDirectionList(),5,Math.random,arithPopularArtists).filter(s=>s!==input.placeholder);
  if(examples.length)input.placeholder=examples.shift();
  $('arith-cards').replaceChildren(...examples.slice(0,3).map(s=>button(s,()=>{
+  if(!arithPristine())return;
   const input=$('arith-input');input.value=s;input.focus();input.setSelectionRange(s.length,s.length);invalidateArith();closeArithSuggestions();parseArith();
  })));
 }
@@ -491,7 +502,7 @@ async function arithSuggest(){
  const append=(item,label)=>{
   const key=arithNorm(item.value);if(seen.has(key)||box.children.length>=12)return;seen.add(key);
   const b=button(item.value,()=>{
-   if(!current())return;
+   if(!current()||!arithPristine())return;
    input.setRangeText(item.value,item.start,item.end,'end');input.focus();invalidateArith();closeArithSuggestions();parseArith();
   },'arith-option');
   b.id='arith-option-'+box.children.length;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.tabIndex=-1;
@@ -665,6 +676,7 @@ async function runArith(){
  }catch(e){finish(opt,e.message)}
  finally{if(arithRun===run)arithRun=null}
 }
+$('arith-input').addEventListener('input',()=>{arithDirty=true});
 $('arith-input').addEventListener('input',changedArith);
 $('arith-input').addEventListener('compositionstart',()=>{arithComposing=true;invalidateArith();closeArithSuggestions()});
 $('arith-input').addEventListener('compositionend',()=>{arithComposing=false;changedArith()});
