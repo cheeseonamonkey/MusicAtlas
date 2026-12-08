@@ -340,14 +340,16 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(suggestions.size>450);
   assert.ok(dictionary.popularArtists.filter(a=>[...suggestions].some(s=>s.startsWith(a+' '))).length>200);
 
-  // Suggestion mix: semantic sentences (~45%) and bracketed
-  // placement arrays (~35-40%, the discovery surface) lead;
-  // membership and symbolic +/- forms together stay a minority
-  // (~15-20%); explicit percents are a rarity (~0.5% of slots,
-  // at most one card in a deal); semantic word targets tilt
-  // toward the verified adjective pool over genre names;
-  // quantity words come from the lexicon only, and one deal
-  // never repeats a dosage rung or a word target.
+  // Suggestion mix: semantic sentences are most of the deck
+  // (~68.5%) -- the variety lives in their targets, not the
+  // forms; bracketed placement arrays ~20% (the discovery
+  // surface); membership ~5% and ALWAYS symbolic; symbolic
+  // +/- ~6% beside it, majority compound; explicit percents
+  // are a rarity (~0.5% of slots, at most one card in a
+  // deal); semantic targets are genre-led with word targets
+  // mixed in at roughly a quarter to a third; quantity words
+  // come from the lexicon only, and one deal never repeats a
+  // dosage rung or a word target.
   const lexiconMap=new Map(Arithmetic.INTENSIFIERS);
   for(const band of Arithmetic.DOSE_BANDS)for(const w of band)
    assert.ok(lexiconMap.has(w),'dose word priced by the lexicon: '+w);
@@ -393,10 +395,20 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const symbolicShare=dealt.filter(isSymbolic).length/dealt.length;
   const arrayShare=dealt.filter(isArrayCard).length/dealt.length;
   const semanticShare=dealt.filter(isSemantic).length/dealt.length;
-  assert.ok(semanticShare>=.38&&semanticShare<=.55,'semantic sentences lead the deal, got '+semanticShare);
-  assert.ok(membershipShare>=.03&&membershipShare<=.20,'membership is a minority flavour, got '+membershipShare);
-  assert.ok(membershipShare+symbolicShare>=.10&&membershipShare+symbolicShare<=.28,'membership + symbolic +/- stay a minority, got '+(membershipShare+symbolicShare));
-  assert.ok(arrayShare>=.30&&arrayShare<=.45,'placement arrays are almost as common as sentences, got '+arrayShare);
+  assert.ok(semanticShare>=.60&&semanticShare<=.74,'semantic sentences are most of the deck, got '+semanticShare);
+  assert.ok(membershipShare<=.07,'membership is a sliver, got '+membershipShare);
+  assert.ok(membershipShare+symbolicShare>=.06&&membershipShare+symbolicShare<=.18,'membership + symbolic +/- stay a small minority, got '+(membershipShare+symbolicShare));
+  assert.ok(arrayShare>=.15&&arrayShare<=.26,'placement arrays are the discovery fifth, got '+arrayShare);
+  // Membership renders symbolically, always: glyphs, never
+  // the natural-language spellings.
+  for(const s of dealt.filter(isMembership))
+   assert.ok(/ - | \+ /.test(s)&&!/ but without | except /.test(s),'membership renders symbolically: '+s);
+  // Symbolic cards (membership + symbolic proper) lean
+  // compound: most carry two or more operators.
+  const symbolicCards=dealt.filter(s=>isMembership(s)||isSymbolic(s));
+  const multiShare=symbolicCards.filter(s=>(s.match(/ [-+] /g)||[]).length>=2).length/symbolicCards.length;
+  console.log('symbolic multi-step share: '+multiShare.toFixed(3)+' of '+symbolicCards.length+' symbolic cards');
+  assert.ok(multiShare>=.5,'most symbolic cards carry two or more operators, got '+multiShare);
   console.log('suggestion mix shares: semantic '+semanticShare.toFixed(3)+' membership '+membershipShare.toFixed(3)+' symbolic '+symbolicShare.toFixed(3)+' array '+arrayShare.toFixed(3));
   console.log('example deals: '+JSON.stringify(deals.slice(0,2)));
   // Array cards: small word-led sets. Every bare item comes
@@ -420,15 +432,32 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(arrayCards.some(s=>s.slice(1,-1).split(', ').length===1),'single-item arrays are dealt (the pure lookup)');
   assert.ok(arrayCards.some(s=>s.includes('artist:')),'some array cards name artists');
   assert.ok(arrayCards.some(s=>s.includes('genre:')),'some array cards name areas');
-  // The semantic tilt: across dealt semantic cards, more cards
-  // carry a pool adjective as a target than carry a direction
-  // name or alias -- a floor on the bias, not an exact figure.
+  // Semantic targets are genre-led again (the adjective tilt
+  // was reversed after the user saw the deck live): cards
+  // carrying a direction name or alias outnumber cards
+  // carrying a pool adjective, and the word-target share of
+  // semantic cards sits at roughly a quarter to a third.
   const esc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const semanticCards=dealt.filter(isSemantic);
   const adjCards=semanticCards.filter(s=>Arithmetic.ADJECTIVE_POOL.some(w=>new RegExp('\\b'+esc(w)+'\\b','i').test(s))).length;
   const genreCards=semanticCards.filter(s=>[...genreSurfaces].some(w=>new RegExp('\\b'+esc(w)+'\\b','i').test(s))).length;
   console.log('semantic target tilt: adjective cards '+adjCards+' vs genre cards '+genreCards+' of '+semanticCards.length+' semantic');
-  assert.ok(adjCards>genreCards,'adjective targets outnumber genre targets in the semantic family');
+  assert.ok(adjCards/semanticCards.length>=.22&&adjCards/semanticCards.length<=.38,'word targets are a quarter to a third of semantic cards, got '+(adjCards/semanticCards.length));
+  // Target variety is the invariant: across the sweep the
+  // semantic family deals a wide spread of distinct targets
+  // and no single target dominates. (Pins set from the
+  // measured spread logged here.)
+  const targetSurfaces=[...new Set([...Arithmetic.ADJECTIVE_POOL,...dictionary.directions.flatMap(d=>[d.name,...(d.aliases||[]),...(d.descriptors||[]),...(d.phrase?[d.phrase]:[])])])];
+  const targetRes=targetSurfaces.map(w=>[w,new RegExp('\\b'+esc(w)+'\\b','i')]);
+  const targetHits=new Map();
+  for(const s of semanticCards)for(const [w,re] of targetRes)
+   if(re.test(s))targetHits.set(w,(targetHits.get(w)||0)+1);
+  const totalHits=[...targetHits.values()].reduce((a,b)=>a+b,0);
+  const topTarget=[...targetHits.entries()].sort((a,b)=>b[1]-a[1])[0];
+  const topShare=topTarget?topTarget[1]/totalHits:0;
+  console.log('semantic target variety: '+targetHits.size+' distinct targets over '+totalHits+' target slots; most common "'+(topTarget?topTarget[0]:'')+'" at '+(topShare*100).toFixed(1)+'%');
+  assert.ok(targetHits.size>=150,'semantic targets spread widely, got '+targetHits.size);
+  assert.ok(topShare<=.05,'no single semantic target dominates, got '+topShare);
   const pctCards=dealt.filter(s=>/\d+%/.test(s));
   assert.ok(pctCards.length/dealt.length<=.01,'explicit % is a rarity, got '+pctCards.length+'/'+dealt.length);
   for(const deal of deals)
