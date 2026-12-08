@@ -703,6 +703,63 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   }
   console.log('except fixtures passed');
 
+  // 'without X' / 'with no X' are exclusion frames in the except
+  // family: the scaffolding ('without', an optional 'any',
+  // 'with no') never reaches the target, the remainder resolves
+  // artist-first, and the move is away -- never a toward move
+  // toward a verbatim 'without ...' concept. (The live defect:
+  // 'Nine Inch Nails but without any Mariqueen Maandig' parsed as
+  // toward "without any Mariqueen Maandig".)
+  {
+    const mmCtx={...editorCtx,lookupArtist:async name=>{
+      const n=name.toLowerCase();
+      if(n==='nine inch nails')return {id:uuid(0),name:'Nine Inch Nails'};
+      if(n==='mariqueen maandig')return {id:uuid(1),name:'Mariqueen Maandig'};
+      return editorCtx.lookupArtist(name);
+    }};
+    const mmText='Nine Inch Nails but without any Mariqueen Maandig';
+    const mm=await ArithmeticParsers.parse(mmText,mmCtx);
+    assert.ok(mm.ast,mm.clauses);
+    assert.equal(mm.ast.base.name,'Nine Inch Nails');
+    assert.equal(mm.ast.ops.length,1);
+    assert.equal(mm.ast.ops[0].kind,'artist');
+    assert.equal(mm.ast.ops[0].target.name,'Mariqueen Maandig');
+    assert.equal(mm.ast.ops[0].relation,'away');
+    assert.equal(mm.ast.ops[0].magnitude,Arithmetic.DEFAULT_MAGNITUDE);
+    assert.equal(mm.ast.ops[0].doseSource,'default');
+    const mmClause=mm.clauses.find(c=>c.role==='target');
+    assert.equal(mmText.slice(...mmClause.span),'Mariqueen Maandig');
+    // The frame also works as the pivot itself, with or without
+    // the 'any', and in its 'with no' spelling.
+    for(const t of ['Nine Inch Nails without any Mariqueen Maandig','Nine Inch Nails without Mariqueen Maandig','Nine Inch Nails with no Mariqueen Maandig']){
+      const r=await ArithmeticParsers.parse(t,mmCtx);
+      assert.ok(r.ast,t);
+      assert.deepEqual(r.ast.ops.map(o=>[o.target.name,o.kind,o.relation]),[['Mariqueen Maandig','artist','away']],t);
+    }
+    // A remainder that is not an artist is a concept -- away,
+    // with none of the scaffolding in the phrase.
+    const drums=await ArithmeticParsers.parse('Alpha but without drums',editorCtx);
+    assert.ok(drums.ast);
+    assert.deepEqual(drums.ast.ops.map(o=>[o.target,o.kind,o.relation]),[['drums','concept','away']]);
+    // Mid-expression, the frame cuts like 'except' does.
+    const midWo=await ArithmeticParsers.parse('Alpha but more metal without drums',editorCtx);
+    assert.ok(midWo.ast);
+    assert.deepEqual(midWo.ast.ops.map(o=>[o.target,o.relation]),[['metal','toward'],['drums','away']]);
+    // Regression: the additive 'with X' frame is untouched.
+    const withBeta=await ArithmeticParsers.parse('Alpha with Beta',editorCtx);
+    assert.ok(withBeta.ast);
+    assert.deepEqual(withBeta.ast.ops.map(o=>[o.target,o.kind,o.relation]),[['Beta','concept','toward']]);
+    // A same-name-ambiguous remainder follows the existing
+    // resolution rules -- no silent pick; the clause asks.
+    const ambCtx={...editorCtx,
+      lookupArtist:async name=>name.toLowerCase()==='twins'?null:editorCtx.lookupArtist(name),
+      ambiguousArtist:name=>name.toLowerCase()==='twins'};
+    const amb=await ArithmeticParsers.parse('Alpha but without Twins',ambCtx);
+    assert.equal(amb.ast,null);
+    assert.ok(amb.clauses.some(c=>!c.ok&&/Choose an artist identity/.test(c.message||'')));
+  }
+  console.log('without fixtures passed');
+
   // 'and' means something, by position. Between clauses it is an
   // additive continuation: the next clause keeps its own frame,
   // so these stay two operations.
