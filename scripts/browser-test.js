@@ -256,13 +256,14 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Placed set'),null,{timeout:WAIT});
     assert.match(await page.locator('#arith-result').textContent(),/is more .+ than/,'the comparison panel names a differential');
-    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:metal')),'the placed genre point is on the graph');
+    // ('metal' is an alias: the placed area is 'heavy metal'.)
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:heavy metal')),'the placed genre point is on the graph');
     assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'no placed point arrives alone');
     // The Artists slider caps placed artists by class: at 1,
     // one artist point leaves the graph, the genre point stays.
     await setSlider('artist',1);
     await page.waitForFunction(()=>[...model.nodes.values()].filter(n=>n.kind==='artist').length===1,null,{timeout:WAIT});
-    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:metal')),'the Artists slider leaves the placed genre point');
+    assert.ok(await page.evaluate(()=>model.nodes.has('placed-area:heavy metal')),'the Artists slider leaves the placed genre point');
     assert.ok(await page.evaluate(()=>{const linked=new Set([...model.links.values()].flatMap(e=>[e.source,e.target]));return [...model.nodes.keys()].every(id=>linked.has(id))}),'kept placed points stay connected under the sliders');
     // Unresolvable items are named in the panel, never dropped.
     await editor.fill('[Tom Morello, Zqxwv Notanartist]');
