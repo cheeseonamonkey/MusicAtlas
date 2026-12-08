@@ -629,7 +629,7 @@ function createGraph(store){
    const point={idx:acc.idx,val:acc.val,sig};
    if(!hnorm(point))throw Error('Empty musical projection for: '+surface);
    concepts.set(surface,point);
-   groundings.push({...report,coverage:total,areas:used,anchorSimilarity:similarity,weakAnchor:similarity<ANCHOR_DISCLOSURE_FLOOR});
+   groundings.push({...report,coverage:total,areas:used,anchorSimilarity:similarity,weakAnchor:weakAnchorFor(similarity)});
    return point;
   }
   // The popularity axis is a push along the signals block's popularity
@@ -680,8 +680,8 @@ function createGraph(store){
   // share would all but vanish, and a visible small step is the
   // honest reading of the move; the floor is a chosen epsilon,
   // declared here just as DEFAULT_MAGNITUDE is. When rho_A cannot
-  // be estimated (no neighbours section in the snapshot, or A has
-  // no usable neighbours) the declared magnitude stands, labelled
+  // be estimated (neither a neighbours section nor usable profile
+  // support on A) the declared magnitude stands, labelled
   // 'declared-default'. The percentage is an output of this
   // computation, never an input; quantified moves never reach here.
   const DEFAULT_STEP_EPSILON=.01;
@@ -787,26 +787,44 @@ function createGraph(store){
    return applyOps(v,node.ops||[]);
   }
   // rho_A: the base artist's local scale -- the mean cosine distance
-  // (1 - cos) from A to its top precomputed neighbours (up to 10, in
-  // the neighbours section's stored order), computed against the same
-  // joint vectors the neighbours were extracted from. Null when it
-  // cannot be estimated: no neighbours section in the snapshot, or
-  // none of A's neighbours has a usable vector.
+  // (1 - cos) from A to its top neighbours, computed against the same
+  // joint vectors the neighbours were extracted from. Two sources,
+  // in order: the neighbours section's stored top neighbours (up to
+  // 10, in stored order); and, on snapshots published without that
+  // section (the profile-only embeddings build emits none), the
+  // strongest entries of A's own profile row -- its support columns
+  // are artist ordinals ranked by shared-neighbour mass, the same
+  // rows the section is extracted from, with A's own column (the
+  // row's degree mass) excluded. Null when neither source yields a
+  // usable neighbour: the declared magnitude then stands.
   async function neighbourhoodScale(id,vec){
+   const vn=hnorm(vec);if(!vn)return null;
+   const meanDistance=async ids=>{
+    if(!ids.length)return null;
+    const vecs=await jointMany(ids);
+    let sum=0,used=0;
+    for(const nv of vecs){const nn=hnorm(nv);if(!nn)continue;sum+=1-hdot(vec,nv)/(vn*nn);used++}
+    return used?sum/used:null;
+   };
    const section=manifest.sections.neighbors;
-   if(!section)return null;
-   const size=section.block_size,pos=id%size;
-   const block=(await blocks('neighbors',[Math.floor(id/size)]))[0];
-   if(!block||!block.counts)return null;
-   let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
-   const count=Math.min(block.counts[pos]||0,10),vn=hnorm(vec);
-   if(!count||!vn)return null;
-   const bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4),ids=[];
-   for(let j=0;j<count;j++)ids.push(ints[off+j]);
-   const vecs=await jointMany(ids);
-   let sum=0,used=0;
-   for(const nv of vecs){const nn=hnorm(nv);if(!nn)continue;sum+=1-hdot(vec,nv)/(vn*nn);used++}
-   return used?sum/used:null;
+   if(section){
+    const size=section.block_size,pos=id%size;
+    const block=(await blocks('neighbors',[Math.floor(id/size)]))[0];
+    if(block&&block.counts){
+     let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+     const count=Math.min(block.counts[pos]||0,10);
+     if(count){
+      const bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4),ids=[];
+      for(let j=0;j<count;j++)ids.push(ints[off+j]);
+      const rho=await meanDistance(ids);
+      if(rho!==null)return rho;
+     }
+    }
+   }
+   const support=[];
+   for(let k=0;k<vec.idx.length;k++){const col=vec.idx[k];if(col!==id&&col<manifest.stats.artist)support.push([col,vec.val[k]])}
+   support.sort((a,b)=>b[1]-a[1]);
+   return meanDistance(support.slice(0,10).map(e=>e[0]));
   }
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
   if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
@@ -925,8 +943,15 @@ function createGraph(store){
  // Disclosure floor for grounder blends, shared by arithmetic()'s
  // grounding records and the inspector's exploratory fallback
  // below: a blend whose best area similarity falls under it is
- // flagged weak and disclosed, never silently trusted.
+ // flagged weak and disclosed, never silently trusted. The gated
+ // quantity is the grounder's top-area cosine (the max over the
+ // area's name/alias/descriptor anchor points), and the gate is
+ // applied to the value as displayed -- the similarity rounded to
+ // the nearest percent -- so the disclosure line fires exactly
+ // when the displayed similarity is below the floor, never at a
+ // displayed 60% that merely rounds up to it.
  const ANCHOR_DISCLOSURE_FLOOR=.6;
+ const weakAnchorFor=similarity=>Math.round(similarity*100)<Math.round(ANCHOR_DISCLOSURE_FLOOR*100);
  // --- Cross-class inspector ---
  // For any entity -- artist, area, phrase -- the lists that separate
  // it from the others, in the vocabulary of the other classes: an
@@ -961,7 +986,7 @@ function createGraph(store){
   const areas=(report.areas||[]).filter(a=>a&&Number.isFinite(a.weight)&&a.weight>0)
    .map(a=>({name:a.name,weight:Math.round(a.weight*10000)/10000})).sort((x,y)=>y.weight-x.weight);
   if(!areas.length)return null;
-  return {similarity,weakAnchor:similarity<ANCHOR_DISCLOSURE_FLOOR,areas};
+  return {similarity,weakAnchor:weakAnchorFor(similarity),areas};
  }
  async function inspectVector(id){
   if(inspectState.vectors.has(id))return hclone(inspectState.vectors.get(id));
