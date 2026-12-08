@@ -480,6 +480,11 @@ function createGraph(store){
   }
   return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
  }
+ // The parser's phrase-key rule (arithmetic.js normalizeName),
+ // replicated: NFKC, lowercase, dashes become spaces, whitespace
+ // collapsed. embeddings.py phrase_normalise is the third copy; the
+ // phrases section's keys are built under this rule.
+ const phraseNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
  async function arithmetic(ast,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
   // The encoding gate: a snapshot carrying the old dense profile
@@ -549,9 +554,7 @@ function createGraph(store){
   // published point resolves to that point directly -- the same class
   // of object as an artist point or an area centroid -- and only a
   // phrase WITHOUT one falls through to the grounder blend below.
-  // Keys are normalised by the parser's rule (arithmetic.js
-  // normalizeName, replicated here and in embeddings.py).
-  const phraseNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
+  // Keys are normalised by phraseNorm (createGraph scope).
   const phraseSection=manifest.sections.phrases;
   async function phrasePoint(surface){
    if(!phraseSection||phraseSection.encoding!=='sparse-topk-b64'||!Array.isArray(phraseSection.keys))return null;
@@ -808,6 +811,120 @@ function createGraph(store){
   const projection=projectPoints(points);
   return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
  }
- return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,stats:()=>manifest.stats};
+ // --- Cross-class inspector ---
+ // For any entity -- artist, area, phrase -- the lists that separate
+ // it from the others, in the vocabulary of the other classes: an
+ // area's most distinctive words (cosine to the area minus the word's
+ // best cosine to any other area, so a word near every area earns
+ // nothing), a word's areas and artists, an artist's words and areas.
+ // Everything is computed from the same published sections as
+ // arithmetic(): artist points and seed centroids as there, phrase
+ // points from the phrases section. Centroids, phrase points and
+ // artist vectors are cached in the closure -- an inspector session
+ // computes each at most once. Artist lists for areas and phrases
+ // come from support-derived candidates scored exactly (the same
+ // candidate discipline the tab discloses for neighbour search);
+ // word and area lists for an artist, and area lists for a phrase,
+ // are scored against every published point / centroid, globally.
+ const inspectState={vectors:new Map(),areas:new Map(),phrases:null};
+ const inspectSig=()=>{const info=manifest.embeddings||{},scale=info.signals?.nn_scale,use=!!(manifest.sections.signals&&typeof scale==='number');return {use,scale:use?scale:0,dim:use?(manifest.sections.signals.dim||(info.signals?.fields||[]).length):0}};
+ const cosOf=(a,b)=>{const na=hnorm(a),nb=hnorm(b);return na&&nb?hdot(a,b)/(na*nb):0};
+ async function inspectVector(id){
+  if(inspectState.vectors.has(id))return hclone(inspectState.vectors.get(id));
+  const {use,scale,dim}=inspectSig(),ps=manifest.sections.profile_embedding,ss=use?manifest.sections.signals.block_size:1;
+  const [pb,sb]=await Promise.all([blocks('profile_embedding',[Math.floor(id/ps.block_size)]),use?blocks('signals',[Math.floor(id/ss)]):[]]);
+  const p=sparseRow('profile_embedding',id,pb[0]),sig=use?embeddingRow('signals',id,sb[0]):new Float32Array(0);
+  if(use)for(let k=0;k<dim;k++)sig[k]*=scale;
+  const v={idx:p.idx,val:p.val,sig};
+  inspectState.vectors.set(id,v);
+  return hclone(v);
+ }
+ async function inspectPhrases(){
+  if(inspectState.phrases!==null)return inspectState.phrases;
+  const section=manifest.sections.phrases;
+  if(!section||section.encoding!=='sparse-topk-b64'||!Array.isArray(section.keys)){inspectState.phrases=false;return false}
+  const size=section.block_size,count=Math.ceil(section.keys.length/size),{use,scale,dim}=inspectSig();
+  const data=await blocks('phrases',Array.from({length:count},(_,i)=>i)),out=[];
+  for(let b=0;b<count;b++){
+   const block=data[b];if(!block)continue;
+   for(let pos=0;pos<block.counts.length;pos++){
+    const row=b*size+pos;if(row>=section.keys.length)break;
+    const p=sparseRow('phrases',row,block),sig=new Float32Array(dim);
+    if(use&&block.sig_dim){const ints=new Int8Array(b64bytes(block.sig_data).buffer),sscale=block.sig_scales[pos]||0;for(let k=0;k<Math.min(dim,block.sig_dim);k++)sig[k]=ints[pos*block.sig_dim+k]*sscale*scale}
+    out.push({key:section.keys[row],point:{idx:p.idx,val:p.val,sig},anchors:block.anchors[pos]||0,blend:block.blend[pos]||[]});
+   }
+  }
+  inspectState.phrases=out;return out;
+ }
+ async function inspectArea(name,directions,progress){
+  if(inspectState.areas.has(name))return inspectState.areas.get(name);
+  const seeds=directions?.[name]?.seeds||[];
+  let centroid=null;
+  if(seeds.length){
+   const {dim}=inspectSig(),ids=(await Promise.all(seeds.map(async seed=>{try{return await resolve(seed,progress)}catch{return null}}))).filter(id=>id!==null);
+   let acc=null;const sig=new Float32Array(dim);let used=0;
+   for(const id of ids){
+    const v=await inspectVector(id);
+    if(!hnorm(v))continue;
+    acc=acc?spUnion(acc,v,(x,y)=>x+y):v;
+    for(let k=0;k<dim;k++)sig[k]+=v.sig[k];used++;
+   }
+   if(used){
+    for(let k=0;k<acc.val.length;k++)acc.val[k]/=used;
+    for(let k=0;k<dim;k++)sig[k]/=used;
+    centroid={idx:acc.idx,val:acc.val,sig};
+   }
+  }
+  inspectState.areas.set(name,centroid);
+  return centroid;
+ }
+ async function inspectArtists(point,extra=[]){
+  const cand=new Set(extra),order=[...point.idx.keys()].sort((a,b)=>point.val[b]-point.val[a]).slice(0,96);
+  for(const k of order){const id=point.idx[k];if(id<manifest.stats.artist)cand.add(id)}
+  const scored=[];
+  for(const id of cand){const v=await inspectVector(id);if(hnorm(v))scored.push([id,cosOf(point,v)])}
+  scored.sort((a,b)=>b[1]-a[1]);
+  const top=scored.slice(0,10),people=await artists(top.map(([id])=>id));
+  return people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000}));
+ }
+ async function inspect(req,directions={},progress=()=>{}){
+  const profileSection=manifest.sections.profile_embedding;
+  if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
+  const phrases=await inspectPhrases(),phrasesAvailable=!!phrases;
+  const allAreas=async()=>{
+   const out=new Map();
+   for(const name of Object.keys(directions||{})){const c=await inspectArea(name,directions,progress);if(c)out.set(name,c)}
+   return out;
+  };
+  const round=x=>Math.round(x*10000)/10000;
+  if(req.kind==='artist'){
+   const id=await resolve(req.id||req.name,progress),v=await inspectVector(id),me=(await artists([id]))[0];
+   const words=phrasesAvailable?phrases.map(p=>({phrase:p.key,score:round(cosOf(v,p.point))})).sort((a,b)=>b.score-a.score).slice(0,10):[];
+   const areas=await allAreas(),areaList=[...areas].map(([name,c])=>({name,score:round(cosOf(v,c))})).sort((a,b)=>b.score-a.score).slice(0,10);
+   return {available:true,kind:'artist',name:me?.name||req.name,phrasesAvailable,words,areas:areaList};
+  }
+  if(req.kind==='area'){
+   const c=await inspectArea(req.name,directions,progress);
+   if(!c)return {available:true,kind:'area',name:req.name,found:false,phrasesAvailable};
+   const areas=await allAreas();
+   const words=phrasesAvailable?phrases.map(p=>{
+    let best=-Infinity;
+    for(const [name,other] of areas){if(name===req.name)continue;const s=cosOf(p.point,other);if(s>best)best=s}
+    const own=cosOf(p.point,c);
+    return {phrase:p.key,score:round(own-(best===-Infinity?0:best)),cos:round(own)};
+   }).sort((a,b)=>b.score-a.score).slice(0,10):[];
+   const seedIds=(await Promise.all((directions[req.name]?.seeds||[]).map(async s=>{try{return await resolve(s,progress)}catch{return null}}))).filter(x=>x!==null);
+   return {available:true,kind:'area',name:req.name,found:true,phrasesAvailable,words,artists:await inspectArtists(c,seedIds)};
+  }
+  if(req.kind==='phrase'){
+   if(!phrasesAvailable)return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable};
+   const hit=phrases.find(p=>p.key===phraseNorm(req.surface));
+   if(!hit)return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable};
+   const areas=await allAreas(),areaList=[...areas].map(([name,c])=>({name,score:round(cosOf(hit.point,c))})).sort((a,b)=>b.score-a.score).slice(0,10);
+   return {available:true,kind:'phrase',name:req.surface,found:true,phrasesAvailable,anchors:hit.anchors,areas:areaList,artists:await inspectArtists(hit.point)};
+  }
+  throw Error('Unknown inspect kind: '+req.kind);
+ }
+ return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,inspect,stats:()=>manifest.stats};
 }
 if(typeof module!=='undefined')module.exports={createGraph};
