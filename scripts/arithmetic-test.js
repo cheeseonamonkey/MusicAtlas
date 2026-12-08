@@ -103,7 +103,20 @@ const NEIGHBORS = {
   scores: Buffer.from(new Int8Array(5)).toString('base64'),
 };
 
-function makeStore(profileSection) {
+// Phrase points fixture: two published phrases over the toy geometry.
+//   blorp {12:1} -- Epsilon's column, deliberately NOT the grounder's
+//   metal blend, so preference for the published point is observable.
+//   zap   {11:1} -- Beta's column.
+const PHRASES = {
+  entry: { block_size: 512, width: 96, encoding: 'sparse-topk-b64', sig_dim: 2,
+           keys: ['blorp', 'zap'] },
+  block: { ...sparseBlock([[[12, 2]], [[11, 2]]]),
+           anchors: [4, 3], blend: [[['metal', 1]], [['metal', 1]]],
+           sig_dim: 2, sig_scales: [0.5, 0.5],
+           sig_data: Buffer.from(new Int8Array(4)).toString('base64') },
+};
+
+function makeStore(profileSection, phrasesSection) {
   const manifest = {
     stats: { artist: NAMES.length },
     sections: {
@@ -111,6 +124,7 @@ function makeStore(profileSection) {
       signals: { block_size: 512, dim: 2, encoding: 'int8-rowscale-b64' },
       neighbors: { block_size: 512, count: 50, encoding: 'topk-pairs-b64' },
       ...(profileSection ? { profile_embedding: profileSection } : {}),
+      ...(phrasesSection ? { phrases: phrasesSection.entry } : {}),
     },
     embeddings: { signals: { nn_scale: 0.5, fields: ['cat:collaborations', 'popularity'] } },
   };
@@ -119,6 +133,7 @@ function makeStore(profileSection) {
     profile_embedding: [sparseBlock(PROFILE)],
     signals: [SIGNALS],
     neighbors: [NEIGHBORS],
+    ...(phrasesSection ? { phrases: [phrasesSection.block] } : {}),
   };
   return {
     manifest,
@@ -429,6 +444,49 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const blorp=await ArithmeticParsers.parse('Alpha but a bit more blorp',ctx);
   assert.ok(blorp.ast);
   await assert.rejects(weakGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}}),/insufficient musical anchor evidence/);
+
+  // Phrase points: a published phrase point is preferred over the
+  // grounder blend, the lookup normalises like the parser, and a
+  // phrase with no published point falls back to the grounder path.
+  const phraseStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'},PHRASES);
+  const phraseGraph=createGraph(phraseStore);
+  out=await phraseGraph.arithmetic({base:ref(0),ops:[
+    {sign:1,kind:'concept',target:'Blorp',relation:'toward',magnitude:1}]},{});
+  s=byName(out);
+  assert.equal(s.Epsilon,1);            // blorp's published point is {12:1}
+  assert.equal(s.Gamma,0);              // the grounder blend would land on Beta
+  assert.equal(out.groundings[0].source,'phrase-point');
+  assert.equal(out.groundings[0].anchors,4);
+  out=await phraseGraph.arithmetic({base:ref(0),ops:[
+    {sign:1,kind:'concept',target:'metal',relation:'toward',magnitude:1}]},
+    {metal:{seeds:[uuid(1)]}});
+  assert.equal(byName(out).Gamma,1);    // no 'metal' key: grounder path
+  assert.equal(out.groundings[0].source,undefined);
+
+  // Inspector: cross-class differentials over the same fixture.
+  const dirs={metal:{seeds:[uuid(1)]},jazz:{seeds:[uuid(3)]}};
+  const insArtist=await phraseGraph.inspect({kind:'artist',id:uuid(0),name:'Alpha'},dirs);
+  assert.equal(insArtist.phrasesAvailable,true);
+  assert.equal(insArtist.words[0].phrase,'zap');
+  assert.ok(approx(insArtist.words[0].score,0.8944),insArtist.words);
+  assert.equal(insArtist.areas[0].name,'metal');
+  assert.ok(approx(insArtist.areas[0].score,0.8944),insArtist.areas);
+  assert.ok(approx(insArtist.areas[1].score,0.2),insArtist.areas);
+  const insArea=await phraseGraph.inspect({kind:'area',name:'metal'},dirs);
+  assert.equal(insArea.words[0].phrase,'zap');
+  assert.equal(insArea.words[0].score,1);   // cos 1 to metal, 0 to jazz
+  assert.equal(insArea.artists[0].name,'Beta');
+  assert.equal(insArea.artists[0].score,1);
+  const insPhrase=await phraseGraph.inspect({kind:'phrase',surface:'zap'},dirs);
+  assert.equal(insPhrase.found,true);
+  assert.equal(insPhrase.anchors,3);
+  assert.equal(insPhrase.areas[0].name,'metal');
+  assert.equal(insPhrase.areas[0].score,1);
+  const insBare=await graph.inspect({kind:'artist',id:uuid(0),name:'Alpha'},dirs);
+  assert.equal(insBare.phrasesAvailable,false);   // default store: no phrases section
+  assert.deepEqual(insBare.words,[]);
+  assert.equal(insBare.areas[0].name,'metal');
+  console.log('phrase points and inspector fixtures passed');
   console.log('contextual dose',closeOut.doseAdjustments[0],distantOut.doseAdjustments[0]);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
