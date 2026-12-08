@@ -24,6 +24,10 @@ else
  "$tmp/degrees" -db "$db" export-static | gzip -n -6 > "$tmp/graph.json.gz"
  uv run --no-project --with orjson==3.11.4 scripts/static-index.py "$tmp/graph.json.gz" "$tmp/index" --stats "$tmp/stats.txt"
  uv run --no-project --with orjson==3.11.4 scripts/static-index.py "$tmp/graph.json.gz" "$tmp/index" --stats "$tmp/stats.txt" --verify
+ # The seed site must carry the sparse profile section like a release
+ # build: the pages/browser arithmetic fixtures gate on it and would
+ # otherwise silently skip in CI.
+ uv run --no-project --python 3.12 --with numpy==2.2.6 --with scipy==1.15.3 --with orjson==3.11.4 python scripts/embeddings.py "$tmp/index" --profile-only
  python3 scripts/install-index.py "$tmp/index" "$api"
 fi
 mkdir -p "$api/ontology"
