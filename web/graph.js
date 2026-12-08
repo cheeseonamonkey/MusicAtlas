@@ -518,6 +518,9 @@ function createGraph(store){
   }
   const joint=async id=>(await jointMany([id]))[0];
   const warnings=[],resolved=new Map(),doseAdjustments=[],groundings=[],seedIDs=new Set(),sources=new Set();
+  // The base artist's local scale rho (see neighbourhoodScale below):
+  // assigned once the base is resolved, read by defaultStep.
+  let rhoA=null;
   // Operands of the expression, by class, for the mixed-class
   // results merge: direction targets and the areas a concept
   // blended over (operandAreas), and concept surfaces that
@@ -642,9 +645,11 @@ function createGraph(store){
   // interpolation with absolute displacement using the actual distance
   // relative to orthogonal vectors. Keep the correction inside its
   // lexical band; exact numeric and explicit reference doses never adapt.
+  // Unquantified moves (doseSource 'default') are not priors at all --
+  // they carry no dose to correct -- and go through defaultStep instead.
   function contextualDose(v,p,op){
    const prior=op.dosePrior,alpha=op.magnitude??1;
-   if(!['lexical','default'].includes(op.doseSource)||!prior||alpha<=0||alpha>=1)return alpha;
+   if(op.doseSource!=='lexical'||!prior||alpha<=0||alpha>=1)return alpha;
    const a=hnorm(v),b=hnorm(p),norm2=a*a+b*b;
    if(!a||!b||!norm2)return alpha;
    const d=Math.sqrt(Math.max(0,(norm2-2*hdot(v,p))/norm2));
@@ -654,6 +659,38 @@ function createGraph(store){
    doseAdjustments.push({phrase:op.dosePhrase,source:op.doseSource,target:op.target.name||op.target,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
    return applied;
   }
+  // Unquantified moves (doseSource 'default': a bare "more X" /
+  // "except X" with no dose phrase, a bare symbolic direction) carry
+  // no dose of their own, so the step is derived from the geometry
+  // instead of standing at the declared DEFAULT_MAGNITUDE: one local
+  // neighbourhood step. The step length -- the share of the A->B
+  // displacement actually travelled -- is set equal to rho_A, the
+  // base artist A's local scale (the mean cosine distance from A to
+  // its top precomputed neighbours; see neighbourhoodScale). With d
+  // the cosine distance (1 - cos) from the current point to B,
+  // measured in the same metric, alpha = rho_A / d. The step is
+  // capped at 1 -- an unquantified move never travels past B -- and
+  // floored at DEFAULT_STEP_EPSILON: when B is extremely far the raw
+  // share would all but vanish, and a visible small step is the
+  // honest reading of the move; the floor is a chosen epsilon,
+  // declared here just as DEFAULT_MAGNITUDE is. When rho_A cannot
+  // be estimated (no neighbours section in the snapshot, or A has
+  // no usable neighbours) the declared magnitude stands, labelled
+  // 'declared-default'. The percentage is an output of this
+  // computation, never an input; quantified moves never reach here.
+  const DEFAULT_STEP_EPSILON=.01;
+  function defaultStep(v,p,op){
+   const alpha=op.magnitude??1,target=op.target.name||op.target;
+   const declared=()=>{doseAdjustments.push({phrase:op.dosePhrase||'unquantified move',source:'default',target,prior:alpha,applied:alpha,method:'declared-default'});return alpha};
+   if(rhoA===null)return declared();
+   const a=hnorm(v),b=hnorm(p);
+   if(!a||!b)return declared();
+   const d=1-hdot(v,p)/(a*b);
+   const applied=d<=0?1:Math.min(1,Math.max(DEFAULT_STEP_EPSILON,rhoA/d));
+   doseAdjustments.push({phrase:op.dosePhrase||'unquantified move',source:'default',target,prior:alpha,applied,rho:rhoA,distance:d,relation:op.relation||(op.sign<0?'away':'toward'),method:'neighbourhood-step'});
+   return applied;
+  }
+  function moveDose(v,p,op){return op.doseSource==='default'?defaultStep(v,p,op):contextualDose(v,p,op)}
   async function applyOps(v,ops){
    const scale=hnorm(v);
    for(const op of ops){
@@ -675,7 +712,7 @@ function createGraph(store){
      // Movement toward / away from the area's centroid: the step is the
      // differential against the running vector, so toward with
      // magnitude 1 lands exactly on the centroid.
-     const f=contextualDose(v,c,op)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
+     const f=moveDose(v,c,op)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
      moveToward(v,c,f);
      continue;
     }
@@ -720,7 +757,7 @@ function createGraph(store){
      // Movement toward / away from the artist, not addition: the step is
      // the differential against the running vector, so toward with
      // magnitude 1 lands exactly on the artist's vector.
-     const f=contextualDose(v,p,op)*(op.relation==='toward'?1:-1);
+     const f=moveDose(v,p,op)*(op.relation==='toward'?1:-1);
      moveToward(v,p,f);
     }
     else{
@@ -743,8 +780,31 @@ function createGraph(store){
    }
    return applyOps(v,node.ops||[]);
   }
+  // rho_A: the base artist's local scale -- the mean cosine distance
+  // (1 - cos) from A to its top precomputed neighbours (up to 10, in
+  // the neighbours section's stored order), computed against the same
+  // joint vectors the neighbours were extracted from. Null when it
+  // cannot be estimated: no neighbours section in the snapshot, or
+  // none of A's neighbours has a usable vector.
+  async function neighbourhoodScale(id,vec){
+   const section=manifest.sections.neighbors;
+   if(!section)return null;
+   const size=section.block_size,pos=id%size;
+   const block=(await blocks('neighbors',[Math.floor(id/size)]))[0];
+   if(!block||!block.counts)return null;
+   let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+   const count=Math.min(block.counts[pos]||0,10),vn=hnorm(vec);
+   if(!count||!vn)return null;
+   const bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4),ids=[];
+   for(let j=0;j<count;j++)ids.push(ints[off+j]);
+   const vecs=await jointMany(ids);
+   let sum=0,used=0;
+   for(const nv of vecs){const nn=hnorm(nv);if(!nn)continue;sum+=1-hdot(vec,nv)/(vn*nn);used++}
+   return used?sum/used:null;
+  }
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
   if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
+  rhoA=await neighbourhoodScale(baseID,baseVec);
   const origin=hclone(baseVec),v=await applyOps(baseVec,ast.ops||[]);
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
