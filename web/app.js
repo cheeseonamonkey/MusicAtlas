@@ -939,11 +939,33 @@ async function arithResultKey(text,ast){
 function arithCacheKeys(){
  const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(ARITH_CACHE_PREFIX))keys.push(k)}}catch{}return keys;
 }
+// A stored payload is untrusted input across deploys: the
+// envelope checks (version, snapshot, TTL) say whose entry it
+// is and how old, but the renderer dereferences the payload's
+// shape unconditionally -- a result's score, a projection
+// point's position -- so an entry whose payload drifted shape
+// under a long-lived semantics version, or was written
+// partially, must read as a miss and be evicted here, never
+// reach the renderer. A bad record then costs at most one
+// recompute; it can never break every refresh the same way.
+function arithPayloadValid(payload){
+ if(!payload||typeof payload!=='object')return false;
+ const out=payload.out;
+ if(!out||typeof out!=='object'||typeof out.available!=='boolean')return false;
+ if(payload.baseName!==undefined&&typeof payload.baseName!=='string')return false;
+ if(!Array.isArray(payload.memberIds)||payload.memberIds.some(id=>typeof id!=='string'))return false;
+ if(payload.edges!==null&&payload.edges!==undefined&&(!Array.isArray(payload.edges)||payload.edges.some(e=>!e?.from?.id||!e?.to?.id)))return false;
+ if(!out.available)return true;
+ if(typeof out.pool!=='number'||!Number.isFinite(out.pool))return false;
+ if(!Array.isArray(out.results)||out.results.some(a=>!a||typeof a.name!=='string'||typeof a.score!=='number'||!Number.isFinite(a.score)))return false;
+ if(out.projection!==undefined&&(!Array.isArray(out.projection)||out.projection.some(p=>!p||typeof p.id!=='string'||!Array.isArray(p.position)||p.position.length!==3||p.position.some(v=>typeof v!=='number'||!Number.isFinite(v)))))return false;
+ return true;
+}
 function arithResultGet(key){
  try{
   const raw=localStorage.getItem(ARITH_CACHE_PREFIX+key);if(!raw)return null;
   const entry=JSON.parse(raw);
-  if(!entry||entry.version!==ARITH_RESULT_VERSION||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_CACHE_TTL){localStorage.removeItem(ARITH_CACHE_PREFIX+key);return null}
+  if(!entry||entry.version!==ARITH_RESULT_VERSION||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_CACHE_TTL||!arithPayloadValid(entry.payload)){localStorage.removeItem(ARITH_CACHE_PREFIX+key);return null}
   return entry.payload;
  }catch{return null}
 }
@@ -1352,7 +1374,10 @@ async function runArith(){
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
  const key=await arithResultKey(text,result.ast),hit=key?arithResultGet(key):null;
- if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
+ if(hit){
+  try{operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
+  catch{try{localStorage.removeItem(ARITH_CACHE_PREFIX+key)}catch{}/* A stored record the current renderer cannot replay is a miss, not a wedge: evict it and compute fresh below, so a refresh self-heals instead of breaking the same way every time. */}
+ }
  const opt=begin('Computing arithmetic…'),run=operation;
  arithRun=run;
  // Liveness for the background-resilience check below: every
