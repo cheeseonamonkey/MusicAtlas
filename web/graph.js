@@ -1122,6 +1122,109 @@ function createGraph(store){
   }
   return {available:true,rho:rho===null?null:round(rho),dirs};
  }
+ // --- Bracketed placement ---
+ // A bracketed array ([Beck, Jorge Oliva, garage rock]) is a
+ // first-class semantic value: a SET of points, placed together
+ // and compared, never an expression -- nothing is added, moved
+ // or averaged. Each item resolves by the tab's usual routes, in
+ // order: artist (exact search resolution), then area (direction
+ // name / alias / phrase form), then a published phrase point.
+ // An item no route can place is reported by name in `unresolved`,
+ // never silently dropped. The payload carries each point's area
+ // affiliations (the same joint cosine arithmetic() attaches to
+ // projection points), the pairwise differentials over those
+ // affiliations, the set's own centroid affiliations and spread
+ // (an array's centre and dispersion are meaningful in this
+ // space), and the links that keep placed points from arriving
+ // alone: pairs at or above PLACEMENT_LINK_FLOOR are linked, and
+ // any point with no such pair keeps its single strongest link,
+ // marked weak, so no point renders as a lone dot unexplained.
+ const PLACEMENT_LINK_FLOOR=.1;
+ async function placement(values,directions={},progress=()=>{}){
+  const profileSection=manifest.sections.profile_embedding;
+  if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
+  const round=x=>Math.round(x*10000)/10000;
+  const areaByKey=new Map();
+  for(const [name,dir] of Object.entries(directions||{}))
+   for(const alias of [name,...(dir?.aliases||[]),...(dir?.phrase?[dir.phrase]:[])])areaByKey.set(norm(alias),name);
+  const items=[],unresolved=[],duplicates=[],seen=new Set();
+  for(const raw of values||[]){
+   const input=String(raw).trim();if(!input)continue;
+   let placed=null;
+   try{
+    const id=await resolve(input,progress),v=await inspectVector(id);
+    if(hnorm(v)){const a=(await artists([id]))[0];placed={input,name:a.name,kind:'artist',point:{...a,role:'placed',kind:'artist',vector:v}}}
+   }catch{}
+   if(!placed){
+    const canon=areaByKey.get(norm(input));
+    if(canon){const c=await inspectArea(canon,directions,progress);if(c&&hnorm(c))placed={input,name:canon,kind:'genre',point:{id:'placed-area:'+canon,name:canon,role:'placed',kind:'genre',virtual:true,vector:c}}}
+   }
+   if(!placed){
+    const phrases=await inspectPhrases(),hit=phrases?phrases.find(p=>p.key===phraseNorm(input)):null;
+    if(hit&&hnorm(hit.point))placed={input,name:hit.key,kind:'word',anchors:hit.anchors,point:{id:'placed-phrase:'+hit.key,name:hit.key,role:'placed',kind:'word',virtual:true,vector:hclone(hit.point)}};
+   }
+   if(!placed){unresolved.push(input);continue}
+   if(seen.has(placed.point.id)){duplicates.push(input);continue}
+   seen.add(placed.point.id);items.push(placed);
+  }
+  // Affiliations: every placed point against every area centroid.
+  const cents=[];
+  for(const name of Object.keys(directions||{})){const c=await inspectArea(name,directions,progress);if(c)cents.push([name,c])}
+  for(const it of items){
+   it.aff=cents.map(([name,c])=>({name,score:round(cosOf(it.point.vector,c))})).sort((a,b)=>b.score-a.score);
+   it.areas=it.aff.slice(0,3);
+   const top=it.aff[0];
+   if(top&&top.score>.05){it.point.area=top.name;it.point.areaScore=top.score}
+  }
+  // Pairwise cosines, the links drawn from them, and the
+  // not-alone guarantee over the placed set.
+  const pairs=[],links=[],linked=new Set();
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+   const s=round(cosOf(items[i].point.vector,items[j].point.vector));
+   pairs.push({from:items[i].point.id,to:items[j].point.id,score:s});
+   if(s>=PLACEMENT_LINK_FLOOR){links.push({from:items[i].point.id,to:items[j].point.id,score:s,weak:false});linked.add(items[i].point.id);linked.add(items[j].point.id)}
+  }
+  for(const it of items){
+   if(linked.has(it.point.id)||items.length<2)continue;
+   const best=pairs.filter(p=>p.from===it.point.id||p.to===it.point.id).sort((a,b)=>b.score-a.score)[0];
+   if(best){links.push({from:best.from,to:best.to,score:best.score,weak:true});linked.add(it.point.id)}
+  }
+  // Comparative readout: per pair, the areas where the two
+  // points' affiliations differ most (at least a percentage
+  // point, top two per pair). Past six points the pairs explode,
+  // so each later point is compared against the first instead.
+  const pairIdx=[];
+  if(items.length<=6)for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)pairIdx.push([i,j]);
+  else for(let j=1;j<items.length;j++)pairIdx.push([0,j]);
+  const comparisons=[];
+  for(const [i,j] of pairIdx){
+   const a=items[i],b=items[j],am=new Map(a.aff.map(x=>[x.name,x.score])),bm=new Map(b.aff.map(x=>[x.name,x.score]));
+   const diffs=[...new Set([...am.keys(),...bm.keys()])].map(name=>({a:a.name,b:b.name,area:name,delta:round((am.get(name)||0)-(bm.get(name)||0))}))
+    .filter(d=>Math.abs(d.delta)>=.01).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)).slice(0,2);
+   comparisons.push(...diffs);
+   if(comparisons.length>=12)break;
+  }
+  comparisons.length=Math.min(comparisons.length,12);
+  // The set as a value: its centroid's affiliations and the
+  // RMS angle of the points around that centroid.
+  let centroid=null,spread=null;
+  if(items.length){
+   let acc=null;const sigDim=items[0].point.vector.sig.length,sig=new Float32Array(sigDim);
+   for(const it of items){const v=it.point.vector;acc=acc?spUnion(acc,v,(x,y)=>x+y):hclone(v);for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k]}
+   for(let k=0;k<acc.val.length;k++)acc.val[k]/=items.length;
+   for(let k=0;k<sigDim;k++)sig[k]/=items.length;
+   const c={idx:acc.idx,val:acc.val,sig};
+   if(hnorm(c)){
+    centroid={areas:cents.map(([name,cc])=>({name,score:round(cosOf(c,cc))})).sort((a,b)=>b.score-a.score).slice(0,3)};
+    if(items.length>1){
+     const rms=Math.sqrt(items.reduce((sum,it)=>sum+Math.acos(Math.min(1,Math.max(-1,cosOf(it.point.vector,c))))**2,0)/items.length);
+     spread=Math.round(rms*180/Math.PI);
+    }
+   }
+  }
+  const projection=projectPoints(items.map(it=>it.point));
+  return {available:true,placement:true,items:items.map(({point,aff,...rest})=>({...rest,id:point.id})),unresolved,duplicates,pairs,links,comparisons,centroid,spread,projection};
+ }
  async function inspect(req,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
   if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
@@ -1174,6 +1277,6 @@ function createGraph(store){
   }
   throw Error('Unknown inspect kind: '+req.kind);
  }
- return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,arithContext,inspect,warmArtists,stats:()=>manifest.stats};
+ return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,arithContext,placement,inspect,warmArtists,stats:()=>manifest.stats};
 }
 if(typeof module!=='undefined')module.exports={createGraph};
