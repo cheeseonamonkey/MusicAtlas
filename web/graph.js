@@ -492,6 +492,13 @@ function createGraph(store){
   // decoding a sparse block as dense garbage.
   if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
   if(!ast||!ast.base)throw Error('Invalid expression');
+  // Phase timings ride the payload so a first-time compute can say
+  // where its time went: operands (resolve + apply the expression),
+  // pool (candidate block fetches), scoring (the batched cosine
+  // loop), finish (hydration, projection, the mixed-class merge).
+  // Rounded milliseconds; instrumentation only, results unchanged.
+  const t0=performance.now(),timing={};let tMark=t0;
+  const phase=name=>{const now=performance.now();timing[name]=Math.round(now-tMark);tMark=now};
   const info=manifest.embeddings||{},sigScale=info.signals?.nn_scale,sigFields=info.signals?.fields||[];
   const useSignals=!!(manifest.sections.signals&&typeof sigScale==='number');
   const sigDim=useSignals?(manifest.sections.signals.dim||sigFields.length):0;
@@ -805,6 +812,7 @@ function createGraph(store){
   if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
   rhoA=await neighbourhoodScale(baseID,baseVec);
   const origin=hclone(baseVec),v=await applyOps(baseVec,ast.ops||[]);
+  phase('operands');
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
   // that is the geometry, not a bug. (The full matrix stays an optional
@@ -843,6 +851,7 @@ function createGraph(store){
     for(let j=0;j<count;j++)pool.add(ints[off+j]);
    }
   }
+  phase('pool');
   const exclude=new Set([...sources,...seedIDs]),cand=[...pool].filter(id=>!exclude.has(id)),rn=hnorm(v);
   if(!rn)return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']};
   const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
@@ -857,6 +866,7 @@ function createGraph(store){
     const cv=batch[j],cn=hnorm(cv);if(cn)scored.push([ids[j],hdot(unit,cv)/cn]);
    }
   }
+  phase('scoring');
   scored.sort((a,b)=>b[1]-a[1]);
   // Neighbourhood dispersion of the result, in the full space: the
   // RMS angle between the result direction and its closest
@@ -909,7 +919,8 @@ function createGraph(store){
    }
   }
   merged.sort((a,b)=>b.score-a.score);
-  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
+  phase('finish');
+  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion,timing};
  }
  // Disclosure floor for grounder blends, shared by arithmetic()'s
  // grounding records and the inspector's exploratory fallback
@@ -961,6 +972,29 @@ function createGraph(store){
   const v={idx:p.idx,val:p.val,sig};
   inspectState.vectors.set(id,v);
   return hclone(v);
+ }
+ // Typing-time warm-up (best-effort, results-neutral): resolve the
+ // expression's operand artists and pull the blocks a Compute will
+ // need -- their profile/signals rows and their precomputed
+ // neighbours block -- into the range store's caches, plus the
+ // phrases section the mixed-class merge reads. Anything that
+ // fails to resolve is skipped; a warm call never throws and
+ // never changes what a later compute returns.
+ async function warmArtists(values){
+  const ps=manifest.sections.profile_embedding;
+  if(!ps||ps.encoding!=='sparse-topk-b64')return;
+  const jobs=[];
+  for(const value of values||[]){
+   jobs.push((async()=>{
+    let id;try{id=await resolve(value)}catch{return}
+    const want=[blocks('profile_embedding',[Math.floor(id/ps.block_size)])];
+    if(manifest.sections.signals)want.push(blocks('signals',[Math.floor(id/manifest.sections.signals.block_size)]));
+    if(manifest.sections.neighbors)want.push(blocks('neighbors',[Math.floor(id/manifest.sections.neighbors.block_size)]));
+    await Promise.all(want);
+   })());
+  }
+  await Promise.all(jobs);
+  try{await inspectPhrases()}catch{}
  }
  async function inspectPhrases(){
   if(inspectState.phrases!==null)return inspectState.phrases;
@@ -1062,6 +1096,6 @@ function createGraph(store){
   }
   throw Error('Unknown inspect kind: '+req.kind);
  }
- return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,inspect,stats:()=>manifest.stats};
+ return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,inspect,warmArtists,stats:()=>manifest.stats};
 }
 if(typeof module!=='undefined')module.exports={createGraph};
