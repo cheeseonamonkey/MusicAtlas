@@ -605,7 +605,25 @@ async function openInspector(req){
 function renderInspector(body,out,req){
  body.replaceChildren();
  if(!out?.available){body.append(el('p','Embeddings not published yet — this snapshot has no profile vectors, so no differential can be computed.'));return}
- if(out.found===false){body.append(el('p',req.kind==='phrase'?'No published point for this phrase yet — it has too little anchor evidence in this snapshot, so it stays unresolvable rather than inventing a position.':'No point for this entity in this snapshot.'));return}
+ if(out.found===false){
+  // A phrase with no published point still gets the grounder's
+  // exploratory blend listed -- the genres it leans toward, each
+  // itself inspectable -- with the weak-anchor disclosure when the
+  // anchor is loose. No blend at all keeps the dead-end message.
+  if(req.kind==='phrase'&&out.exploratory){
+   body.append(el('p','No published point for this phrase yet — too little anchor evidence in this snapshot, so no position is invented for it. The grounder’s exploratory sketch of where it leans:','arith-note'));
+   body.append(el('h3','Exploratory genres','inspect-h'));
+   for(const a of out.areas||[]){
+    const r=el('div',undefined,'inspect-row');
+    r.append(button(a.name,()=>openInspector({kind:'area',name:a.name}),'inspect-link'),el('span',' ≈'+Math.round(a.weight*100)+'%','arith-score'));
+    body.append(r);
+   }
+   if(out.weakAnchor)body.append(el('p','Weak anchor: “'+out.name+'” sits only loosely in the space (best area similarity '+Math.round(out.similarity*100)+'%) — treat the result as a sketch.','arith-note'));
+   return;
+  }
+  body.append(el('p',req.kind==='phrase'?'No published point for this phrase yet — it has too little anchor evidence in this snapshot, so it stays unresolvable rather than inventing a position.':'No point for this entity in this snapshot.'));
+  return;
+ }
  const pct=x=>Math.round(x*100)+'%';
  const list=(heading,items,make)=>{
   if(!items?.length)return;
