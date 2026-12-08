@@ -192,6 +192,19 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(!('Delta' in s), s);
   assert.equal(out.results[0].name, 'Gamma');
 
+  // Area affiliation: every projection point carries its strongest
+  // area (joint cosine over the direction centroids), floored at
+  // the between-area mean -- Epsilon is orthogonal to both
+  // centroids, so it belongs to no area and gets no label.
+  out = await graph.arithmetic({ base: ref(0), ops: [] },
+    { metal: { seeds: [uuid(1)] }, rock: { seeds: [uuid(3)] } });
+  const pt = name => out.projection.find(p => p.name === name);
+  assert.equal(pt('Alpha').area, 'metal');   // origin: .894 to Beta's centroid
+  assert.equal(pt('Gamma').area, 'metal');   // parallel to Beta
+  assert.equal(pt('Delta').area, 'rock');    // Delta is rock's seed
+  assert.equal(pt('Epsilon').area, undefined);
+  assert.ok(pt('Alpha').areaScore > 0.8 && pt('Delta').areaScore > 0.9);
+
   // Popularity axis: a push along the signals popularity coordinate,
   // scaled by the entry norm. Delta (the popular candidate) gains
   // exactly the computed amount; Gamma (no popularity) only dilutes.
