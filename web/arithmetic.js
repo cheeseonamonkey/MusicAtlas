@@ -161,20 +161,20 @@ const normalizeName=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u201
 // Fallback directions if web/directions.json cannot be loaded. The canonical
 // copy is directions.json; this subset keeps the parser useful standalone.
 const DEFAULT_DIRECTIONS=[
- {name:'metal',seeds:['Metallica','Slayer','Black Sabbath','Iron Maiden']},
- {name:'jazz',phrase:'jazzy',seeds:['Miles Davis','John Coltrane','Duke Ellington','Thelonious Monk']},
- {name:'classical',seeds:['Ludwig van Beethoven','Johann Sebastian Bach','Wolfgang Amadeus Mozart','Frédéric Chopin']},
- {name:'funk',phrase:'funky',seeds:['James Brown','Parliament','Funkadelic','Sly & The Family Stone']},
- {name:'church music',aliases:['church','gospel'],seeds:['Mahalia Jackson','The Staple Singers','Kirk Franklin','Mormon Tabernacle Choir']},
- {name:'novelty',aliases:['comedy'],seeds:['"Weird Al" Yankovic','Spike Jones','Tom Lehrer','Ray Stevens']},
- {name:'pop',seeds:['Taylor Swift','Katy Perry','ABBA','Michael Jackson']},
- {name:'hip-hop',aliases:['hip hop','rap'],seeds:['Kendrick Lamar','Jay-Z','Nas','Public Enemy']},
- {name:'electronic',aliases:['electronica'],seeds:['Daft Punk','Kraftwerk','Aphex Twin','The Chemical Brothers']},
- {name:'country',seeds:['Johnny Cash','Dolly Parton','Hank Williams','Willie Nelson']},
- {name:'punk',seeds:['Ramones','Sex Pistols','The Clash','Blink-182']},
- {name:'blues',seeds:['B.B. King','Muddy Waters','Robert Johnson',"Howlin' Wolf"]},
- {name:'rock',seeds:['The Beatles','Led Zeppelin','Pink Floyd','The Rolling Stones']},
- {name:'popularity',kind:'axis',aliases:['popular','fame']}
+ {"name":"heavy metal","seeds":["5182c1d9-c7d2-4dad-afa0-ccfeada921a8","ca891d65-d9b0-4258-89f7-e6ba29d83767","6b335658-22c8-485d-93de-0bc29a1d0349","57961a97-3796-4bf7-9f02-a985a8979ae9"],"aliases":["metal","traditional metal","NWOBHM"]},
+ {"name":"jazz","seeds":["561d854a-6a28-4aa7-8c99-323e6ce46c2a","b625448e-bf4a-41c3-a421-72ad46cdb831","3af06bc4-68ad-4cae-bb7a-7eeeb45e411f","8e8c7417-c905-46b1-b42a-5260b4274ed4"],"phrase":"jazzy"},
+ {"name":"classical","seeds":["24f1766e-9635-4d58-a4d4-9413f9f98a4c","1f9df192-a621-4f54-8850-2c5373b7eac9","b972f589-fb0e-474e-b64a-803b0364fa75","09ff1fe8-d61c-4b98-bb82-18487c74d7b7"],"aliases":["classical music"]},
+ {"name":"funk","seeds":["20ff3303-4fe2-4a47-a1b6-291e26aa3438","d1947987-9614-49ae-bd36-8000e6b6f7d0","cf042013-3edd-46c4-9b0e-a62faac98d0b","b7ec4c54-1f93-4bf2-957f-7b9921ab84ea"],"phrase":"funky"},
+ {"name":"gospel","seeds":["1bebb19e-9305-4da8-a3fd-5dd40a6e517e","3d49e36a-cc9e-411e-93c6-d1646ba5bd3a","685332a4-12ed-4c3b-8d0e-04e6a37e28f0","2f9ecbed-27be-40e6-abca-6de49d50299e"],"aliases":["church music","church","gospel music"]},
+ {"name":"novelty","seeds":["7746d775-9550-4360-b8d5-c37bd448ce01","469766dd-1b1b-4c66-af3d-d443e6d49be0","359363a8-1dc7-40c9-9337-f5aa507000b6","140220f3-95fe-417a-8b66-4102d2deacb9"],"aliases":["comedy","novelty songs","parody","comedy music"]},
+ {"name":"pop","seeds":["d87e52c5-bb8d-4da8-b941-9f4928627dc8","f27ec8db-af05-4f36-916e-3d57f91ecf5e","20244d07-534f-4eff-b4d4-930878889970","122d63fc-8671-43e4-9752-34e846d62a9c"],"aliases":["pop music","popular music"]},
+ {"name":"hip-hop","seeds":["381086ea-f511-4aba-bdf9-71c753dc5077","f82bcf78-5b69-4622-a5ef-73800768d9ac","cfbc0924-0035-4d6c-8197-f024653af823","bf2e15d0-4b77-469e-bfb4-f8414415baca"],"aliases":["rap","hip hop"]},
+ {"name":"electronic","seeds":["5700dcd4-c139-4f31-aa3e-6382b9af9032","056e4f3e-d505-4dad-8ec1-d04f521cbb56","f22942a1-6f70-4f48-866e-238cb2308fbd","1946a82a-f927-40c2-8235-38d64f50d043"],"aliases":["electronica","electronic music"]},
+ {"name":"country","seeds":["d43d12a1-2dc9-4257-a2fd-0a3bb1081b86","1d543e07-d0d2-4834-a8db-d65c50c2a856","906bddec-bc73-49f8-ac1e-eaee691c6cf9","668fd73c-bf54-4310-a139-305517f05311"],"aliases":["country music"]},
+ {"name":"punk rock","seeds":["d6ed7887-a401-47a8-893c-34b967444d26","e5db18cb-4b1f-496d-a308-548b611090d3","8f92558c-2baa-4758-8c38-615519e9deda","084308bd-1654-436f-ba03-df6697104e19"],"aliases":["punk"]},
+ {"name":"blues","seeds":["dcb03ce3-67a5-4eb3-b2d1-2a12d93a38f3","f86f1f07-d182-45ce-ae93-ef610880ca72","436742b2-eb19-484e-86f3-a83dfa817f76","ca5b38c2-f39d-45a4-ad3d-daf4448846ef"]},
+ {"name":"rock","seeds":["b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d","678d88b2-87b0-403b-b63d-5da7465aecc3","b071f9fa-14b0-4217-8e97-eb41da73f598","83d91898-7763-47d7-b03b-b92132375c47"],"aliases":["rock music","rock and roll","rock & roll"]},
+ {"name":"popularity","aliases":["popular","fame"],"kind":"axis"}
 ];
 
 function directionIndex(directions){
@@ -237,6 +237,84 @@ async function resolveTarget(cx,segment,span,prefer){
  for(const step of order){found=await step();if(found)break}
  cx.clauses.push({span,ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
  return found;
+}
+
+// Explicit signed movement is deterministic evidence. Keep it in the
+// existing rule parser, rather than asking the learned compiler to guess
+// known numeric values or to reinterpret unsupported transformations.
+const EXPLICIT_MOVE=/^(towards?|away from)\s+(.+)\s+by\s+(.+)$/i;
+const PREFIXED_MOVE=/^(from the result\s+)?move\s+(.+?)\s+(towards?|away from)\s+(.+)$/i;
+const EXPLICIT_PERCENT=/^(\d+(?:\.\d+)?|\.\d+)%$/;
+const DOSE_REFERENCE=new Map([['the same amount',1],['that amount',1],
+ ['half that amount',.5],['twice that amount',2],['double that amount',2]]);
+const explicitStart=s=>/^(?:towards?|away from|move|from the result move|starting from)\s+/i.test(s);
+
+function invalidClause(cx,span,message){
+ cx.invalid++;
+ cx.clauses.push({span,ok:false,confidence:0,message});
+ return null;
+}
+
+async function parseExplicitMove(cx,text,span,previous){
+ const [s,e]=span,raw=text.slice(s,e),post=EXPLICIT_MOVE.exec(raw),pre=PREFIXED_MOVE.exec(raw);
+ if(!post&&!pre)return invalidClause(cx,span,'Expected an explicit movement and dose.');
+ if(pre?.[1]&&!previous)return invalidClause(cx,span,'No previous result to move from.');
+ const [direction,target,dose]=post?[post[1],post[2],post[3]]:[pre[3],pre[4],pre[2]];
+ const sign=/^away/i.test(direction)?-1:1;
+ const phrase=dose.trim().toLowerCase();
+ const numeric=EXPLICIT_PERCENT.exec(phrase);
+ let magnitude=numeric?Number(numeric[1])/100:INTENSIFIER_MAP.get(phrase);
+ if(DOSE_REFERENCE.has(phrase)){
+  if(!previous)return invalidClause(cx,span,'No previous magnitude to reference.');
+  magnitude=previous.magnitude*DOSE_REFERENCE.get(phrase);
+ }
+ if(!Number.isFinite(magnitude)||magnitude<0)
+  return invalidClause(cx,span,'Unresolved magnitude: '+dose);
+ const targetText=target.trim();
+ const targetStart=s+(post?post[1].length+raw.slice(post[1].length).search(/\S/):raw.length-target.length);
+ const targetSpan=trimSpan(text,[targetStart,targetStart+target.length]);
+ let found;
+ if(normalizeName(targetText)==='the same target'){
+  if(!previous)return invalidClause(cx,targetSpan,'No previous target to reference.');
+  found={kind:previous.kind,target:previous.target};
+  cx.clauses.push({span:targetSpan,ok:true,confidence:1});
+ }else{
+  found=await resolveTarget(cx,targetText,targetSpan,'artist');
+  if(!found){cx.invalid++;return null}
+ }
+ if(found.kind==='axis')return invalidClause(cx,targetSpan,'An axis is not a target point.');
+ return {sign,kind:found.kind,target:found.target,magnitude,relation:sign>0?'toward':'away'};
+}
+
+// Recognise only a complete, explicitly introduced origin and ordered
+// movement clauses. No partial AST on failure. Keep offsets in the
+// original text so the existing UI can underline unresolved operands.
+async function parseExplicitSequence(cx,text,baseSpan,start){
+ const segments=[];let at=start;
+ const separators=/(?:,\s*(?:then\s+)?|\s+then\s+)(?=(?:starting from|towards?|away from|move|from the result move)\s+)/gi;
+ separators.lastIndex=start;
+ for(let m;(m=separators.exec(text));){
+  segments.push(trimSpan(text,[at,m.index]));at=m.index+m[0].length;
+ }
+ segments.push(trimSpan(text,[at,text.length]));
+ if(segments.some(([a,b])=>a===b))return invalidClause(cx,[start,text.length],'Empty movement clause.');
+ const origins=segments.filter(([a,b])=>/^starting from\s+/i.test(text.slice(a,b)));
+ if(baseSpan?origins.length!==0:origins.length!==1)
+  return invalidClause(cx,[0,text.length],'Specify exactly one origin.');
+ if(!baseSpan){
+  const [a,b]=origins[0],prefix=/^starting from\s+/i.exec(text.slice(a,b));
+  baseSpan=trimSpan(text,[a+prefix[0].length,b]);
+ }
+ const base=await resolveArtist(cx,text.slice(...baseSpan),baseSpan);
+ if(!base){cx.invalid++;return null}
+ const ops=[];
+ for(const span of segments){
+  if(origins.includes(span))continue;
+  const op=await parseExplicitMove(cx,text,span,ops.at(-1));
+  if(!op)return null;
+  ops.push(op);
+ }
+ return ops.length?{base,ops}:invalidClause(cx,[start,text.length],'No movement specified.');
 }
 
 async function parseNLClause(cx,text,span){
@@ -455,8 +533,12 @@ const RuleParser={
   const clauses=[];
   if(!text.trim())return {ast:null,clauses};
   const cx={context,clauses,directions:directionIndex(context.directions||DEFAULT_DIRECTIONS),invalid:0};
-  const ast=/\s+but\s+/i.test(text)?await parseNL(cx,text):await parseSymbolic(cx,text);
-  return {ast:cx.invalid?null:ast,clauses};
+  const pivot=/\s+but\s+/i.exec(text);
+  const start=pivot?pivot.index+pivot[0].length:0;
+  const explicit=explicitStart(text.slice(start).trimStart())&&(pivot||/\bstarting from\s+/i.test(text));
+  const ast=explicit?await parseExplicitSequence(cx,text,pivot?trimSpan(text,[0,pivot.index]):null,start)
+   :pivot?await parseNL(cx,text):await parseSymbolic(cx,text);
+  return {ast:cx.invalid?null:ast,clauses:clauses.sort((a,b)=>a.span[0]-b.span[0])};
  }
 };
 

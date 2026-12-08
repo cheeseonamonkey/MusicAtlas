@@ -963,3 +963,19 @@ the raw word harvest; implement a portable feature/resolver path;
 evaluate a new natural-query holdout, modifier transforms, reference
 resolution and out-of-vocabulary entities; measure real resource cost;
 do not silently execute incomplete or unresolved graphs.
+
+### Runtime integration
+
+The selected checkpoints and standalone raw-query inference now live
+in `semantic/lucero` (see its README). The learned model returns
+unresolved proposals rather than executing uncertain operations.
+The canonical web parser supports explicit sequential movement and
+preceding-dose/target references, preserving the existing AST contract.
+The runtime area dictionary is generated from 119 authored concepts
+and 470 resolved exemplar records; CI checks generation parity.
+Corpus replay with fixture identity lookup: 5,046/5,046 supported
+sequential graphs exact; 954/954 unsupported common-origin sums
+abstained. This is a synthetic corpus check, not independent validation.
+The full word harvest and production profile_embedding snapshot are
+still unavailable locally. Browser inference integration is not yet
+implemented.

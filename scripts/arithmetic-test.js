@@ -231,6 +231,40 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(parsed.ast.ops[0].relation, 'toward');
   assert.equal(parsed.ast.ops[0].magnitude, 0.3);
 
+  // Explicit signed movements use the existing AST/evaluator; origin
+  // may be placed in the middle without becoming another operand.
+  parsed = await ArithmeticParsers.parse('toward Beta by 100%, starting from Alpha, then away from Gamma by 25%', ctx);
+  assert.equal(parsed.ast.base.name, 'Alpha');
+  assert.deepEqual(parsed.ast.ops.map(o => [o.target.name,o.relation,o.magnitude]),
+    [['Beta','toward',1],['Gamma','away',.25]]);
+  for (const clause of parsed.clauses) assert.ok(clause.ok);
+  out = await graph.arithmetic(parsed.ast, {});
+  assert.equal(out.available,true);
+  parsed = await ArithmeticParsers.parse('Alpha but toward Beta by 150%, then away from the same target by half that amount', ctx);
+  assert.deepEqual(parsed.ast.ops.map(o => [o.target.name,o.relation,o.magnitude]),
+    [['Beta','toward',1.5],['Beta','away',.75]]);
+  parsed = await ArithmeticParsers.parse('Starting from Alpha, move 150% toward Beta, then from the result move half that amount away from the same target', ctx);
+  assert.deepEqual(parsed.ast.ops.map(o => [o.target.name,o.relation,o.magnitude]),
+    [['Beta','toward',1.5],['Beta','away',.75]]);
+  parsed = await ArithmeticParsers.parse('Alpha but toward metal by slightly', ctx);
+  assert.equal(parsed.ast.ops[0].kind,'direction');
+  assert.equal(parsed.ast.ops[0].magnitude,.1);
+  for(const text of [
+    'Alpha but toward Beta by half that amount',
+    'Alpha but toward the same target by 50%',
+    'Alpha but toward Beta by 50%, then away from Gamma by almost',
+    'Alpha but toward Beta by 50%, then toward unknown by 10%',
+    'toward Beta by 20%, starting from Alpha, starting from Gamma',
+    'Alpha but toward Beta by 50%, then',
+    'Alpha but toward Beta by -50%',
+    'Starting from Alpha, move 25% toward Beta; independently from the same starting point, move 100% toward Gamma; add the two displacement vectors',
+    'Starting from Alpha, from the result move 25% toward Beta',
+  ]){
+    parsed = await ArithmeticParsers.parse(text,ctx);
+    assert.equal(parsed.ast,null,text);
+    assert.ok(parsed.clauses.some(c=>!c.ok),text);
+  }
+
   // Encoding gate (Q2): dense-encoded or absent profile sections
   // report the not-published state; nothing decodes garbage.
   const dense = createGraph(makeStore(
@@ -241,5 +275,13 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.deepEqual(await absent.arithmetic({ base: ref(0), ops: [] }),
     { available: false, reason: 'not-published' });
 
+  const { Arithmetic } = require('../web/arithmetic.js');
+  const directions = require('../web/directions.json').directions;
+  const index = Arithmetic.directionIndex(directions);
+  assert.equal(index.get('metal').name, 'heavy metal');
+  assert.equal(index.get('gospel').name, 'gospel');
+  assert.equal(index.get('punk').name, 'punk rock');
+  assert.equal(directions.length, require('../research/lexicon/genres.json').genres.length);
+  for(const d of directions) assert.ok(d.seeds.length && d.seeds.every(x=>/^[0-9a-f-]{36}$/i.test(x)),d.name);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
