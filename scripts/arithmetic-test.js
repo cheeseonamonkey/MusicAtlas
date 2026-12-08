@@ -365,6 +365,50 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   input='Alpha but toward Beta by sli';
   assert.deepEqual(complete(input).items.map(x=>x.value),['slightly']);
   assert.equal(complete(input).artist,false);
+  // Suggestion caps and context: magnitude suggestions cap at 3,
+  // chosen as the lexical rungs nearest the measured step's
+  // {alpha/2, alpha, 2*alpha}; target suggestions cap at 2, chosen
+  // from the interesting band of per-direction alphas. Selection
+  // is a deterministic function of the context: same context, same
+  // suggestions, every render -- no per-keystroke reshuffle.
+  const completeCtx=(input,ctx,caret=input.length)=>Arithmetic.completion(input,caret,dictionary.directions,dictionary.quantityAliases,{},ctx);
+  const byRole=(out,role)=>out.items.filter(i=>i.role===role).map(i=>i.value);
+  const bySlot='Alpha but toward Beta by ';
+  const magOf=v=>v.endsWith('%')?Number(v.slice(0,-1))/100:new Map(Arithmetic.INTENSIFIERS).get(v);
+  // (a) The caps, with and without context.
+  assert.equal(byRole(completeCtx(bySlot,{rho:.5,alpha:.4,key:'Alpha|metal'}),'magnitude').length,3);
+  assert.equal(byRole(completeCtx('Alpha but more r',null),'target').length,2);
+  // (b) Two base->target distances produce visibly different
+  // trios: each carries a rung near the step and a rung near half
+  // of it, and the near trio sits far above the far one.
+  const trioNear=byRole(completeCtx(bySlot,{rho:.5,alpha:.9,key:'Alpha|metal'}),'magnitude');
+  const trioFar=byRole(completeCtx(bySlot,{rho:.5,alpha:.08,key:'Alpha|metal'}),'magnitude');
+  assert.notDeepEqual(trioNear,trioFar);
+  for(const [trio,alpha] of [[trioNear,.9],[trioFar,.08]]){
+   const mags=trio.map(magOf);
+   assert.ok(mags.some(m=>Math.abs(m-alpha)<=.12),trio);
+   assert.ok(mags.some(m=>Math.abs(m-alpha/2)<=.09),trio);
+  }
+  // No target resolved yet: the rungs gather around fractions of
+  // the base's own neighbourhood scale instead.
+  const trioRho=byRole(completeCtx(bySlot,{rho:.5,alpha:null,key:'Alpha'}),'magnitude');
+  assert.ok(trioRho.map(magOf).some(m=>Math.abs(m-.5)<=.1),trioRho);
+  // (c) Stability: identical inputs and context, identical items.
+  assert.deepEqual(completeCtx(bySlot,{rho:.5,alpha:.4,key:'Alpha|metal'}),completeCtx(bySlot,{rho:.5,alpha:.4,key:'Alpha|metal'}));
+  assert.deepEqual(completeCtx('Alpha but more met',{rho:.5,alpha:null,dirAlpha:{'heavy metal':.4,'metalcore':.97},key:'Alpha'}),
+   completeCtx('Alpha but more met',{rho:.5,alpha:null,dirAlpha:{'heavy metal':.4,'metalcore':.97},key:'Alpha'}));
+  // (d) The interesting band reorders and displaces: with steps
+  // heavy metal .97 (the base would all but become it) and
+  // metalcore .4 (band centre), the band-centred match leads;
+  // in a synthetic catalog the boring near match falls off the
+  // cap entirely, while the no-context order stays catalog order.
+  assert.deepEqual(byRole(completeCtx('Alpha but more met',{rho:.5,alpha:null,dirAlpha:{'heavy metal':.97,'metalcore':.4},key:'Alpha'}),'target'),['metalcore','metal']);
+  assert.deepEqual(byRole(complete('Alpha but more met'),'target'),['metal','metalcore']);
+  const fakeDirs=[{name:'nearland'},{name:'midland'},{name:'farland'}];
+  const fakeCtx={rho:.5,alpha:null,dirAlpha:{nearland:.97,midland:.4,farland:.03},key:'Alpha'};
+  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs,[],{},fakeCtx),'target'),['midland','farland']);
+  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs),'target'),['nearland','midland']);
+  console.log('contextual suggestion fixtures passed');
   for(const hinge of ['but','if','as if','except','with','as']){
     const text='Alpha '+hinge+' more like Beta';
     const result=await ArithmeticParsers.parse(text,editorCtx);
@@ -514,6 +558,25 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(profBare.doseAdjustments[0].method,'declared-default');
   assert.equal(profBare.doseAdjustments[0].applied,.3);
   console.log('profile-only neighbourhood step fixtures passed');
+  // Suggestion context: arithContext reports the same rho and the
+  // same step alphas the evaluator itself takes -- the dropdown's
+  // numbers and the compute's numbers are one computation. Metal's
+  // centroid is Beta (d = .1056, inside one step, alpha caps at
+  // 1); jazz's is Delta (d = .8, alpha = rho / .8 = .6285, exactly
+  // the applied step of the unquantified move toward Delta above).
+  const actx=await graph.arithContext(uuid(0),{metal:{seeds:[uuid(1)]},jazz:{seeds:[uuid(3)]}});
+  assert.equal(actx.available,true);
+  assert.ok(approx(actx.rho,.5028),actx);
+  assert.ok(approx(actx.dirs.metal.d,.1056),actx.dirs);
+  assert.equal(actx.dirs.metal.alpha,1);
+  assert.ok(approx(actx.dirs.jazz.d,.8),actx.dirs);
+  assert.ok(approx(actx.dirs.jazz.alpha,.6285),actx.dirs);
+  assert.ok(approx(actx.dirs.jazz.alpha,nearStep.doseAdjustments[0].applied),actx.dirs);
+  // An artist with no embedding gets the honest empty context.
+  const actxBare=await graph.arithContext(uuid(5),{metal:{seeds:[uuid(1)]}});
+  assert.equal(actxBare.rho,null);
+  assert.deepEqual(actxBare.dirs,{});
+  console.log('suggestion context fixtures passed');
   // A bare negation of an ungrounded phrase abstains at parse time:
   // 'not gay' has no point in the space, and negating an ungrounded
   // phrase does not ground it. A negation whose inner phrase IS a
