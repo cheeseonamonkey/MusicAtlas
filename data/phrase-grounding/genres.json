@@ -1,0 +1,1489 @@
+{
+  "lexicon": "MusicAtlas Concept Lexicon",
+  "module": "genres",
+  "version": "1.0",
+  "date": "2026-12-06",
+  "license": "CC0 — vocabulary design only. Genre names/aliases are MusicBrainz genre-entity vocabulary (CC0 core data); hierarchy grafted from FMA (CC BY 4.0, attributed); exemplar names are canonical head-genre exemplars of the kind carried by Wikidata P136 (CC0). No per-entity assignments from any NC-SA source are included. See LEXICON-DESIGN.md for the ingestion rules.",
+  "semantics": {
+    "model": "Genres are AREAS, not directions. A genre is a distribution of artist points in profile space; there are no absolute directions, only points, areas, and relative movement between them (toward an area, away from it, or into an intersection of areas).",
+    "exemplars": "The defining sample of the area. The exemplars listed for a genre are the sample from which the area is derived — they are not illustrations and not per-entity assignments. A genre's centroid and spread are COMPUTED properties of the exemplar set's profile vectors at index-build time; they are never stored in this file and never hand-set.",
+    "subgenres": "Nested areas: a subgenre's distribution sits inside its parent genre's area (gradient positions within the parent, not separate directions).",
+    "descriptors": "Words users type when they do not know the genre's name. They describe where the area sits in listener language; they are vocabulary, not features.",
+    "contrasts": "Nearest-neighbour areas, with the note naming what separates the two distributions. A contrast pair is the training anchor for relative movement: 'X without the Y' means travel from X's area away from the part of it that leans toward Y.",
+    "family": "A coarse partition of the concept space for browsing and scheme organisation only. Families carry no geometry."
+  },
+  "families": [
+    {"id": "rock", "label": "Rock"},
+    {"id": "metal", "label": "Metal"},
+    {"id": "pop", "label": "Pop"},
+    {"id": "hip-hop", "label": "Hip-hop"},
+    {"id": "electronic", "label": "Electronic"},
+    {"id": "jazz", "label": "Jazz"},
+    {"id": "classical", "label": "Classical"},
+    {"id": "country", "label": "Country"},
+    {"id": "folk", "label": "Folk"},
+    {"id": "blues", "label": "Blues"},
+    {"id": "r-and-b-and-soul", "label": "R&B & soul"},
+    {"id": "jamaican-caribbean", "label": "Jamaican & Caribbean"},
+    {"id": "latin", "label": "Latin"},
+    {"id": "world-regional", "label": "World & regional"},
+    {"id": "stage-and-screen", "label": "Stage & screen"}
+  ],
+  "genres": [
+    {
+      "id": "rock",
+      "prefLabel": "rock",
+      "altLabels": ["rock music", "rock and roll", "rock & roll"],
+      "subgenres": ["alternative-rock", "indie-rock", "hard-rock", "progressive-rock", "psychedelic-rock", "punk-rock", "glam-rock", "soft-rock", "garage-rock", "folk-rock", "blues-rock"],
+      "descriptors": ["guitar-driven", "riff-heavy", "anthemic", "raw", "loud", "rebellious", "band-in-a-room"],
+      "exemplars": ["The Beatles", "Led Zeppelin", "The Rolling Stones", "Pink Floyd"],
+      "contrasts": [
+        {"against": "pop", "note": "rock without pop's hook-first economy and single-led format — the album and the guitar band are the unit"},
+        {"against": "electronic", "note": "rock without electronic's studio-as-instrument — people playing instruments in real time is the founding fiction"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "alternative-rock",
+      "prefLabel": "alternative rock",
+      "altLabels": ["alt-rock", "alternative"],
+      "subgenres": ["indie-rock", "grunge", "shoegaze", "emo"],
+      "descriptors": ["left-of-centre", "angular", "jangly", "college-radio", "guitar-based but restless"],
+      "exemplars": ["R.E.M.", "Radiohead", "The Smiths", "Sonic Youth"],
+      "contrasts": [
+        {"against": "indie-rock", "note": "alternative rock without indie rock's infrastructure — same instincts at major-label scale"},
+        {"against": "rock", "note": "alternative rock without mainstream rock's arena centre — defined against the parent it grew out of"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "indie-rock",
+      "prefLabel": "indie rock",
+      "altLabels": ["indie"],
+      "subgenres": [],
+      "descriptors": ["lo-fi", "scrappy", "DIY", "jangly", "earnest", "small-room"],
+      "exemplars": ["Pavement", "The Strokes", "Arctic Monkeys", "Vampire Weekend"],
+      "contrasts": [
+        {"against": "alternative-rock", "note": "indie rock without alternative rock's scale — independent labels and low budgets as an aesthetic, not just a business model"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "classic-rock",
+      "prefLabel": "classic rock",
+      "altLabels": ["album-oriented rock", "AOR"],
+      "subgenres": [],
+      "descriptors": ["seventies", "stadium", "guitar solos", "vinyl-era", "radio-format"],
+      "exemplars": ["Led Zeppelin", "Fleetwood Mac", "Eagles", "Pink Floyd"],
+      "contrasts": [
+        {"against": "indie-rock", "note": "classic rock without indie rock's smallness — an era and a radio format as much as a sound: canonical, big, finished"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "hard-rock",
+      "prefLabel": "hard rock",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["heavy riffs", "blues-based", "swaggering", "high-voltage", "arena-sized"],
+      "exemplars": ["AC/DC", "Guns N' Roses", "Aerosmith", "Deep Purple"],
+      "contrasts": [
+        {"against": "heavy-metal", "note": "hard rock without metal's extremity — the boundary is gain, tempo and menace; hard rock keeps the blues looseness"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "progressive-rock",
+      "prefLabel": "progressive rock",
+      "altLabels": ["prog", "prog rock"],
+      "subgenres": [],
+      "descriptors": ["long-form", "odd meters", "virtuosic", "conceptual", "symphonic", "side-long suites"],
+      "exemplars": ["Pink Floyd", "Yes", "Genesis", "King Crimson", "Rush"],
+      "contrasts": [
+        {"against": "punk-rock", "note": "prog without punk's economy — punk was partly a reaction against exactly this ambition and length"},
+        {"against": "classical", "note": "prog without classical's score tradition — classical ambition rebuilt with rock instruments and recording studios"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "psychedelic-rock",
+      "prefLabel": "psychedelic rock",
+      "altLabels": ["psych rock", "acid rock"],
+      "subgenres": [],
+      "descriptors": ["trippy", "swirling", "droning", "reverb-soaked", "lysergic", "far-out"],
+      "exemplars": ["The Doors", "Jefferson Airplane", "Tame Impala", "Pink Floyd"],
+      "contrasts": [
+        {"against": "garage-rock", "note": "psychedelic rock without garage rock's street rawness — same decade, one turns inward and dissolves, the other shouts"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "punk-rock",
+      "prefLabel": "punk rock",
+      "altLabels": ["punk"],
+      "subgenres": ["hardcore-punk", "pop-punk", "post-punk"],
+      "descriptors": ["fast", "short songs", "three-chord", "confrontational", "DIY", "snotty", "stripped-down"],
+      "exemplars": ["Ramones", "Sex Pistols", "The Clash", "Green Day"],
+      "contrasts": [
+        {"against": "progressive-rock", "note": "punk without prog's virtuosity and length — two minutes and no solos as ideology"},
+        {"against": "pop", "note": "punk without pop's ingratiation — hooks sharpened into weapons"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "post-punk",
+      "prefLabel": "post-punk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["angular", "bass-led", "stark", "dark but danceable", "art-damaged"],
+      "exemplars": ["Joy Division", "Talking Heads", "The Cure", "Gang of Four"],
+      "contrasts": [
+        {"against": "punk-rock", "note": "post-punk without punk's simplicity — same moment, opposite instinct: space, dub and art school let back in"},
+        {"against": "new-wave", "note": "post-punk without new wave's pop sheen — the darker sibling of the same split"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "grunge",
+      "prefLabel": "grunge",
+      "altLabels": ["Seattle sound"],
+      "subgenres": [],
+      "descriptors": ["sludgy", "loud-quiet-loud", "angst-ridden", "downtuned", "flannel"],
+      "exemplars": ["Nirvana", "Pearl Jam", "Soundgarden", "Alice in Chains"],
+      "contrasts": [
+        {"against": "glam-rock", "note": "grunge without glam's polish and party — a deliberate anti-glam: thrift-store clothes over metal-and-punk volume"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "glam-rock",
+      "prefLabel": "glam rock",
+      "altLabels": ["glam"],
+      "subgenres": [],
+      "descriptors": ["glittery", "theatrical", "stomping", "androgynous", "camp"],
+      "exemplars": ["David Bowie", "T. Rex", "Roxy Music", "Slade"],
+      "contrasts": [
+        {"against": "grunge", "note": "glam without grunge's anti-fashion — spectacle and artifice embraced, not refused"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "soft-rock",
+      "prefLabel": "soft rock",
+      "altLabels": ["yacht rock"],
+      "subgenres": [],
+      "descriptors": ["smooth", "mellow", "polished", "easy-listening", "silky"],
+      "exemplars": ["Fleetwood Mac", "Eagles", "Billy Joel", "Toto"],
+      "contrasts": [
+        {"against": "hard-rock", "note": "soft rock without hard rock's aggression — same seventies mainstream, volume and edges removed"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "garage-rock",
+      "prefLabel": "garage rock",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["raw", "primitive", "lo-fi", "snotty", "sixties", "three-chord-and-shouting"],
+      "exemplars": ["The Stooges", "The Sonics", "MC5", "The White Stripes"],
+      "contrasts": [
+        {"against": "soft-rock", "note": "garage rock without soft rock's polish — recorded fast, played faster, fidelity optional"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "folk-rock",
+      "prefLabel": "folk rock",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["jangly", "harmonising", "acoustic-meets-electric", "lyrical", "twelve-string"],
+      "exemplars": ["Bob Dylan", "The Byrds", "Simon & Garfunkel", "Crosby, Stills & Nash"],
+      "contrasts": [
+        {"against": "folk", "note": "folk rock without folk's acoustic purity — Dylan going electric is the founding controversy"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "blues-rock",
+      "prefLabel": "blues rock",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["riff-based", "twelve-bar", "guitar-hero", "boogie", "amplified"],
+      "exemplars": ["Stevie Ray Vaughan", "The Allman Brothers Band", "ZZ Top", "Cream"],
+      "contrasts": [
+        {"against": "blues", "note": "blues rock without the blues' restraint — the same twelve bars at arena volume with extended solos"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "southern-rock",
+      "prefLabel": "southern rock",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["twin-guitar", "boogie", "drawling", "bar-band"],
+      "exemplars": ["Lynyrd Skynyrd", "The Allman Brothers Band", "Creedence Clearwater Revival"],
+      "contrasts": [
+        {"against": "country", "note": "southern rock without country's Nashville centre — the same South at rock volume"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "krautrock",
+      "prefLabel": "krautrock",
+      "altLabels": ["kosmische Musik"],
+      "subgenres": [],
+      "descriptors": ["motorik", "hypnotic", "repetitive", "electronic-tinged"],
+      "exemplars": ["Can", "Kraftwerk", "Neu!", "Faust"],
+      "contrasts": [
+        {"against": "progressive-rock", "note": "krautrock without prog's symphonic ambition — repetition and the motorik beat instead of the suite"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "shoegaze",
+      "prefLabel": "shoegaze",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["wall-of-sound", "dreamy", "buried vocals", "effects-drenched"],
+      "exemplars": ["My Bloody Valentine", "Slowdive", "Cocteau Twins", "Ride"],
+      "contrasts": [
+        {"against": "dream-pop", "note": "shoegaze without dream pop's clarity — the same haze with the guitars turned up until the songs dissolve"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "emo",
+      "prefLabel": "emo",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["confessional", "cathartic", "earnest", "twinkly"],
+      "exemplars": ["My Chemical Romance", "Fall Out Boy", "Jimmy Eat World", "American Football"],
+      "contrasts": [
+        {"against": "punk-rock", "note": "emo without punk's outward rage — the anger turned inward and diarised"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "pop-punk",
+      "prefLabel": "pop punk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["bouncy", "bratty", "suburban", "hooky"],
+      "exemplars": ["Blink-182", "Green Day", "Sum 41", "Paramore"],
+      "contrasts": [
+        {"against": "punk-rock", "note": "pop punk without punk's threat — the speed and three chords kept, the danger traded for choruses"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "new-wave",
+      "prefLabel": "new wave",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["synth-touched", "quirky", "angular pop", "art-school"],
+      "exemplars": ["Talking Heads", "Blondie", "Devo", "The Cars"],
+      "contrasts": [
+        {"against": "post-punk", "note": "new wave without post-punk's darkness — post-punk's pop-facing twin"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "hardcore-punk",
+      "prefLabel": "hardcore punk",
+      "altLabels": ["hardcore"],
+      "subgenres": [],
+      "descriptors": ["blistering", "shouted", "very short songs", "DIY"],
+      "exemplars": ["Black Flag", "Minor Threat", "Bad Brains", "Fugazi"],
+      "contrasts": [
+        {"against": "punk-rock", "note": "hardcore without punk's melody — punk's speed and rage with the tunes removed"},
+        {"against": "thrash-metal", "note": "hardcore without thrash's metal virtuosity — the shared ancestor both muscled up in opposite directions"}
+      ],
+      "family": "rock"
+    },
+    {
+      "id": "heavy-metal",
+      "prefLabel": "heavy metal",
+      "altLabels": ["metal", "traditional metal", "NWOBHM"],
+      "subgenres": ["thrash-metal", "death-metal", "black-metal", "doom-metal", "power-metal", "nu-metal", "metalcore", "industrial-metal", "sludge-metal", "grindcore", "folk-metal"],
+      "descriptors": ["distorted", "galloping", "theatrical", "high-gain", "leather-and-studs", "heavy"],
+      "exemplars": ["Black Sabbath", "Iron Maiden", "Judas Priest", "Motörhead"],
+      "contrasts": [
+        {"against": "hard-rock", "note": "metal without hard rock's blues looseness — tighter, darker, faster, more theatrical"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "thrash-metal",
+      "prefLabel": "thrash metal",
+      "altLabels": ["thrash"],
+      "subgenres": [],
+      "descriptors": ["breakneck", "palm-muted", "aggressive", "precise", "mosh-pit"],
+      "exemplars": ["Metallica", "Slayer", "Megadeth", "Anthrax"],
+      "contrasts": [
+        {"against": "death-metal", "note": "thrash without death metal's guttural extremity — thrash keeps shouted vocals and one foot in punk speed"},
+        {"against": "hardcore-punk", "note": "thrash without hardcore's brevity — metal virtuosity stretched over punk velocity"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "death-metal",
+      "prefLabel": "death metal",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["guttural", "blast-beat", "brutal", "downtuned", "growled"],
+      "exemplars": ["Death", "Morbid Angel", "Cannibal Corpse", "Obituary"],
+      "contrasts": [
+        {"against": "thrash-metal", "note": "death metal without thrash's clarity — speed pushed into blur, vocals pushed into growl"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "black-metal",
+      "prefLabel": "black metal",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["lo-fi", "tremolo-picked", "shrieked", "atmospheric", "frostbitten", "cold"],
+      "exemplars": ["Mayhem", "Emperor", "Darkthrone", "Burzum"],
+      "contrasts": [
+        {"against": "death-metal", "note": "black metal without death metal's low-end muscle — thinner, colder, atmosphere over groove"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "doom-metal",
+      "prefLabel": "doom metal",
+      "altLabels": ["doom"],
+      "subgenres": [],
+      "descriptors": ["glacial", "crushing", "funereal", "downtuned", "Sabbath-worshipping"],
+      "exemplars": ["Black Sabbath", "Candlemass", "Electric Wizard", "Sleep"],
+      "contrasts": [
+        {"against": "thrash-metal", "note": "doom without thrash's speed — metal slowed until it becomes weight"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "power-metal",
+      "prefLabel": "power metal",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["soaring", "falsetto", "fantasy-themed", "galloping", "virtuosic"],
+      "exemplars": ["Helloween", "Blind Guardian", "DragonForce", "Iron Maiden"],
+      "contrasts": [
+        {"against": "thrash-metal", "note": "power metal without thrash's grit — melody, speed and fantasy uplift instead of aggression"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "nu-metal",
+      "prefLabel": "nu metal",
+      "altLabels": ["nü-metal"],
+      "subgenres": [],
+      "descriptors": ["rap-fused", "downtuned", "bouncy", "angsty", "turntablist"],
+      "exemplars": ["Korn", "Limp Bizkit", "Linkin Park", "Deftones"],
+      "contrasts": [
+        {"against": "hip-hop", "note": "nu metal without hip-hop's beat primacy — rap delivery laid over metal riffing"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "metalcore",
+      "prefLabel": "metalcore",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["breakdown-heavy", "screamed-and-sung", "chugging", "hardcore-rooted"],
+      "exemplars": ["Killswitch Engage", "Converge", "Bring Me the Horizon", "Parkway Drive"],
+      "contrasts": [
+        {"against": "hardcore-punk", "note": "metalcore without hardcore's rawness — hardcore's breakdowns rebuilt with metal production and sung choruses"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "industrial-metal",
+      "prefLabel": "industrial metal",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["mechanical", "sampled", "martial", "machine rhythms"],
+      "exemplars": ["Ministry", "Nine Inch Nails", "Rammstein", "Fear Factory"],
+      "contrasts": [
+        {"against": "heavy-metal", "note": "industrial metal without metal's band chemistry — the machine shop replaces the rehearsal room"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "sludge-metal",
+      "prefLabel": "sludge metal",
+      "altLabels": ["sludge"],
+      "subgenres": [],
+      "descriptors": ["swampy", "misanthropic", "feedback-drenched", "slow-and-fast"],
+      "exemplars": ["Eyehategod", "Crowbar", "Melvins", "Mastodon"],
+      "contrasts": [
+        {"against": "doom-metal", "note": "sludge without doom's grandeur — doom dragged through hardcore and swamp water"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "grindcore",
+      "prefLabel": "grindcore",
+      "altLabels": ["grind"],
+      "subgenres": [],
+      "descriptors": ["micro-songs", "blast-beat", "extreme", "political"],
+      "exemplars": ["Napalm Death", "Carcass", "Pig Destroyer"],
+      "contrasts": [
+        {"against": "hardcore-punk", "note": "grindcore without hardcore's song lengths — extremity measured in seconds"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "folk-metal",
+      "prefLabel": "folk metal",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["jig-driven", "folk-instrumented", "pagan", "drinking-song"],
+      "exemplars": ["Finntroll", "Korpiklaani", "Eluveitie", "Turisas"],
+      "contrasts": [
+        {"against": "folk", "note": "folk metal without folk's quiet — folk melodies and instruments at metal volume"}
+      ],
+      "family": "metal"
+    },
+    {
+      "id": "pop",
+      "prefLabel": "pop",
+      "altLabels": ["pop music", "popular music"],
+      "subgenres": ["synth-pop", "indie-pop", "dance-pop", "art-pop", "dream-pop", "bubblegum", "k-pop", "j-pop", "novelty"],
+      "descriptors": ["hook-first", "polished", "concise", "radio-ready", "earworm", "catchy"],
+      "exemplars": ["ABBA", "Michael Jackson", "Taylor Swift", "Katy Perry"],
+      "contrasts": [
+        {"against": "rock", "note": "pop without rock's guitar-centre and album ethos — the single and the hook rule"},
+        {"against": "indie-pop", "note": "pop without indie pop's small-scale intimacy — pop is the mainstream the indie version defines itself against"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "synth-pop",
+      "prefLabel": "synth-pop",
+      "altLabels": ["synthpop"],
+      "subgenres": [],
+      "descriptors": ["synthesised", "glossy", "melancholic but danceable", "eighties"],
+      "exemplars": ["Depeche Mode", "The Human League", "Pet Shop Boys", "Robyn"],
+      "contrasts": [
+        {"against": "electronic", "note": "synth-pop without electronic's club abstraction — songs and choruses built from the same machines"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "indie-pop",
+      "prefLabel": "indie pop",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["twee", "jangly", "intimate", "low-budget"],
+      "exemplars": ["Belle and Sebastian", "The Smiths", "Camera Obscura", "Alvvays"],
+      "contrasts": [
+        {"against": "pop", "note": "indie pop without pop's industrial scale — the same sweetness, handmade"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "k-pop",
+      "prefLabel": "K-pop",
+      "altLabels": ["kpop", "Korean pop"],
+      "subgenres": [],
+      "descriptors": ["maximalist", "choreographed", "polished", "genre-blending", "idol"],
+      "exemplars": ["BTS", "BLACKPINK", "Girls' Generation", "PSY"],
+      "contrasts": [
+        {"against": "pop", "note": "K-pop without Western pop's solo-star framing — the group, the training system and the fandom are part of the form"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "j-pop",
+      "prefLabel": "J-pop",
+      "altLabels": ["jpop", "Japanese pop"],
+      "subgenres": [],
+      "descriptors": ["bright", "dense", "idol", "melodically maximalist"],
+      "exemplars": ["Perfume", "Kyary Pamyu Pamyu", "Hikaru Utada", "YOASOBI"],
+      "contrasts": [
+        {"against": "k-pop", "note": "J-pop without K-pop's export polish — denser, quirkier, aimed at a domestic audience first"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "dance-pop",
+      "prefLabel": "dance-pop",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["four-on-the-floor", "euphoric", "club-ready", "diva-led"],
+      "exemplars": ["Madonna", "Lady Gaga", "Dua Lipa", "Kylie Minogue"],
+      "contrasts": [
+        {"against": "house", "note": "dance-pop without house's track logic — a pop song wearing club clothes"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "art-pop",
+      "prefLabel": "art pop",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["avant-leaning", "theatrical", "conceptual", "shape-shifting"],
+      "exemplars": ["Björk", "Kate Bush", "Lady Gaga", "St. Vincent"],
+      "contrasts": [
+        {"against": "pop", "note": "art pop without pop's commercial caution — the chart form used as an art medium"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "dream-pop",
+      "prefLabel": "dream pop",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["hazy", "ethereal", "reverb-washed", "whispery"],
+      "exemplars": ["Cocteau Twins", "Beach House", "Mazzy Star", "Lana Del Rey"],
+      "contrasts": [
+        {"against": "shoegaze", "note": "dream pop without shoegaze's noise — the same haze with the guitars turned down"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "bubblegum",
+      "prefLabel": "bubblegum pop",
+      "altLabels": ["bubblegum"],
+      "subgenres": [],
+      "descriptors": ["sugary", "teen", "novelty-tinged", "disposable by design"],
+      "exemplars": ["The Archies", "Ohio Express", "Aqua", "Spice Girls"],
+      "contrasts": [
+        {"against": "art-pop", "note": "bubblegum without art pop's ambition — sweetness as the entire point, and proud of it"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "novelty",
+      "prefLabel": "novelty",
+      "altLabels": ["comedy", "novelty songs", "parody", "comedy music"],
+      "subgenres": [],
+      "descriptors": ["humorous", "parodic", "joke-first", "spoken bits", "silly"],
+      "exemplars": ["\"Weird Al\" Yankovic", "Spike Jones", "Tom Lehrer", "Ray Stevens"],
+      "contrasts": [
+        {"against": "pop", "note": "novelty without pop's sincerity — the joke is the song"}
+      ],
+      "family": "pop"
+    },
+    {
+      "id": "hip-hop",
+      "prefLabel": "hip-hop",
+      "altLabels": ["rap", "hip hop"],
+      "subgenres": ["trap", "boom-bap", "gangsta-rap", "grime", "drill", "alternative-hip-hop", "phonk"],
+      "descriptors": ["beat-driven", "rhythmic speech", "sampled", "boastful", "storytelling", "MC-led"],
+      "exemplars": ["Kendrick Lamar", "Jay-Z", "Nas", "Public Enemy"],
+      "contrasts": [
+        {"against": "r-and-b", "note": "hip-hop without R&B's sung centre — the MC replaces the singer and the beat replaces the band"},
+        {"against": "nu-metal", "note": "hip-hop without nu metal's guitars — the source the metal version borrows its voice from"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "trap",
+      "prefLabel": "trap",
+      "altLabels": ["trap music"],
+      "subgenres": [],
+      "descriptors": ["hi-hat rolls", "808s", "sparse", "menacing", "Atlanta-born"],
+      "exemplars": ["T.I.", "Gucci Mane", "Future", "Travis Scott"],
+      "contrasts": [
+        {"against": "boom-bap", "note": "trap without boom bap's sampled warmth — synthetic, spacious, drum-machine-first"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "boom-bap",
+      "prefLabel": "boom bap",
+      "altLabels": ["boom-bap"],
+      "subgenres": [],
+      "descriptors": ["dusty samples", "hard drums", "jazz-looped", "nineties", "New York"],
+      "exemplars": ["Nas", "Gang Starr", "The Notorious B.I.G.", "Wu-Tang Clan"],
+      "contrasts": [
+        {"against": "trap", "note": "boom bap without trap's synthetic space — chopped soul and jazz loops over hard acoustic-feeling drums"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "gangsta-rap",
+      "prefLabel": "gangsta rap",
+      "altLabels": ["gangster rap"],
+      "subgenres": [],
+      "descriptors": ["street reportage", "confrontational", "west-coast", "funk-sampled"],
+      "exemplars": ["N.W.A", "Tupac Shakur", "Snoop Dogg", "Ice-T"],
+      "contrasts": [
+        {"against": "alternative-hip-hop", "note": "gangsta rap without alternative hip-hop's eclecticism — one world, reported hard"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "grime",
+      "prefLabel": "grime",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["eski", "rapid-fire", "pirate-radio", "London", "electronic-edged"],
+      "exemplars": ["Dizzee Rascal", "Wiley", "Stormzy", "Skepta"],
+      "contrasts": [
+        {"against": "drill", "note": "grime without drill's sliding 808s — faster, more electronic, more British"},
+        {"against": "hip-hop", "note": "grime without hip-hop's American centre — a London answer built from garage and pirate radio"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "drill",
+      "prefLabel": "drill",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["sliding 808s", "dark", "staccato", "Chicago-to-Brooklyn-to-London"],
+      "exemplars": ["Chief Keef", "Pop Smoke", "Central Cee"],
+      "contrasts": [
+        {"against": "grime", "note": "drill without grime's eski synths and 140bpm rush — slower, darker, drum-led"},
+        {"against": "trap", "note": "drill without trap's hi-hat chatter — the drums slide instead of rattling"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "alternative-hip-hop",
+      "prefLabel": "alternative hip-hop",
+      "altLabels": ["conscious hip-hop", "jazz rap"],
+      "subgenres": [],
+      "descriptors": ["eclectic", "jazzy", "introspective", "left-field"],
+      "exemplars": ["A Tribe Called Quest", "Outkast", "De La Soul", "Tyler, the Creator"],
+      "contrasts": [
+        {"against": "gangsta-rap", "note": "alternative hip-hop without gangsta rap's street-reportage frame — jazz, humour and interior life instead"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "phonk",
+      "prefLabel": "phonk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["Memphis-sampled", "cowbell", "lo-fi", "drift-video"],
+      "exemplars": ["Kordhell", "DVRST", "MoonDeity"],
+      "contrasts": [
+        {"against": "trap", "note": "phonk without trap's mainstream polish — nineties Memphis tapes resurrected as internet drift music"}
+      ],
+      "family": "hip-hop"
+    },
+    {
+      "id": "electronic",
+      "prefLabel": "electronic",
+      "altLabels": ["electronica", "electronic music"],
+      "subgenres": ["house", "techno", "trance", "dubstep", "drum-and-bass", "ambient", "idm", "synthwave", "trip-hop", "electro", "vaporwave", "chiptune"],
+      "descriptors": ["synthesised", "machine-made", "programmed", "texture-first", "studio-built"],
+      "exemplars": ["Kraftwerk", "Daft Punk", "Aphex Twin", "The Chemical Brothers"],
+      "contrasts": [
+        {"against": "rock", "note": "electronic without rock's band-in-a-room ontology — the studio is the instrument"},
+        {"against": "synth-pop", "note": "electronic without synth-pop's song form — tracks, textures and systems over verses and choruses"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "house",
+      "prefLabel": "house",
+      "altLabels": ["house music"],
+      "subgenres": ["deep-house"],
+      "descriptors": ["four-on-the-floor", "soulful", "uplifting", "Chicago-born", "piano-led"],
+      "exemplars": ["Frankie Knuckles", "Daft Punk", "Disclosure", "Larry Heard"],
+      "contrasts": [
+        {"against": "techno", "note": "house without techno's machine austerity — house keeps disco's warmth and the diva vocal"},
+        {"against": "disco", "note": "house without disco's live orchestra — disco's groove rebuilt with drum machines and samplers"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "deep-house",
+      "prefLabel": "deep house",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["jazzy chords", "mellow", "late-night", "soulful"],
+      "exemplars": ["Larry Heard", "Kerri Chandler", "Maya Jane Coles"],
+      "contrasts": [
+        {"against": "house", "note": "deep house without house's peak-time energy — slower, warmer, more musical"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "techno",
+      "prefLabel": "techno",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["hypnotic", "industrial", "relentless", "Detroit-to-Berlin", "machine-funk"],
+      "exemplars": ["Jeff Mills", "Carl Cox", "Richie Hawtin", "Charlotte de Witte"],
+      "contrasts": [
+        {"against": "house", "note": "techno without house's disco warmth — the machine aesthetic taken seriously"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "trance",
+      "prefLabel": "trance",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["euphoric", "melodic", "build-and-release", "supersaw", "hands-in-the-air"],
+      "exemplars": ["Armin van Buuren", "Tiësto", "Paul van Dyk", "Above & Beyond"],
+      "contrasts": [
+        {"against": "techno", "note": "trance without techno's restraint — melody and euphoria turned all the way up"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "dubstep",
+      "prefLabel": "dubstep",
+      "altLabels": ["brostep"],
+      "subgenres": [],
+      "descriptors": ["wobble bass", "half-time", "bassweight", "cavernous space"],
+      "exemplars": ["Skream", "Burial", "Skrillex", "Rusko"],
+      "contrasts": [
+        {"against": "drum-and-bass", "note": "dubstep without drum and bass's velocity — half-time space instead of breakbeat rush"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "drum-and-bass",
+      "prefLabel": "drum and bass",
+      "altLabels": ["dnb", "drum & bass"],
+      "subgenres": [],
+      "descriptors": ["breakbeat", "frenetic", "bassline-led", "junglist roots"],
+      "exemplars": ["Goldie", "Andy C", "LTJ Bukem", "Chase & Status"],
+      "contrasts": [
+        {"against": "dubstep", "note": "drum and bass without dubstep's half-time lurch — speed and breakbeats all the way down"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "ambient",
+      "prefLabel": "ambient",
+      "altLabels": ["ambient music"],
+      "subgenres": [],
+      "descriptors": ["atmospheric", "beatless", "spacious", "textural", "background by design"],
+      "exemplars": ["Brian Eno", "Aphex Twin", "Stars of the Lid", "Hiroshi Yoshimura"],
+      "contrasts": [
+        {"against": "idm", "note": "ambient without IDM's rhythmic complexity — texture as the whole point"},
+        {"against": "minimalism", "note": "ambient without minimalism's foreground process — music designed to be ignorable as well as interesting"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "idm",
+      "prefLabel": "IDM",
+      "altLabels": ["intelligent dance music", "braindance"],
+      "subgenres": [],
+      "descriptors": ["glitchy", "complex rhythms", "cerebral", "home-listening"],
+      "exemplars": ["Aphex Twin", "Autechre", "Squarepusher", "Boards of Canada"],
+      "contrasts": [
+        {"against": "ambient", "note": "IDM without ambient's stillness — dance music's tools turned to listening puzzles"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "synthwave",
+      "prefLabel": "synthwave",
+      "altLabels": ["outrun", "retrowave"],
+      "subgenres": [],
+      "descriptors": ["neon", "eighties nostalgia", "arpeggiated", "cinematic"],
+      "exemplars": ["Kavinsky", "Perturbator", "Carpenter Brut", "Gunship"],
+      "contrasts": [
+        {"against": "synth-pop", "note": "synthwave without synth-pop's chart songs — the eighties remembered as a film score"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "trip-hop",
+      "prefLabel": "trip-hop",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["downtempo", "noir", "smoky", "sampled", "Bristol"],
+      "exemplars": ["Massive Attack", "Portishead", "Tricky", "DJ Shadow"],
+      "contrasts": [
+        {"against": "hip-hop", "note": "trip-hop without hip-hop's MC — the beat and the mood, minus the rap"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "electro",
+      "prefLabel": "electro",
+      "altLabels": ["electro-funk"],
+      "subgenres": [],
+      "descriptors": ["vocoder", "robotic", "808 breakbeat", "futuristic funk"],
+      "exemplars": ["Afrika Bambaataa", "Kraftwerk", "Cybotron", "Egyptian Lover"],
+      "contrasts": [
+        {"against": "house", "note": "electro without house's four-floor — hip-hop's machine-funk root, all breakbeat and vocoder"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "vaporwave",
+      "prefLabel": "vaporwave",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["plunderphonic", "mall-soft", "internet-native", "nostalgic-ironic", "slowed-and-reverbed"],
+      "exemplars": ["Macintosh Plus", "Chuck Person", "HOME", "Blank Banshee"],
+      "contrasts": [
+        {"against": "synthwave", "note": "vaporwave without synthwave's sincerity — the eighties sampled, slowed and ironised"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "chiptune",
+      "prefLabel": "chiptune",
+      "altLabels": ["8-bit"],
+      "subgenres": [],
+      "descriptors": ["game-console", "bleeps", "lo-fi digital", "playful"],
+      "exemplars": ["Anamanaguchi", "Chipzel", "Nullsleep"],
+      "contrasts": [
+        {"against": "idm", "note": "chiptune without IDM's complexity budget — the constraint is the console hardware itself"}
+      ],
+      "family": "electronic"
+    },
+    {
+      "id": "jazz",
+      "prefLabel": "jazz",
+      "altLabels": [],
+      "subgenres": ["bebop", "swing", "free-jazz", "jazz-fusion", "smooth-jazz", "latin-jazz"],
+      "descriptors": ["improvisational", "swinging", "harmonically rich", "ensemble", "soloing"],
+      "exemplars": ["Miles Davis", "John Coltrane", "Duke Ellington", "Thelonious Monk"],
+      "contrasts": [
+        {"against": "classical", "note": "jazz without classical's score primacy — improvisation is the text"},
+        {"against": "blues", "note": "jazz without the blues' twelve-bar economy — the shared root with the harmony set loose"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "bebop",
+      "prefLabel": "bebop",
+      "altLabels": ["bop"],
+      "subgenres": [],
+      "descriptors": ["fast", "virtuosic", "angular", "small-combo"],
+      "exemplars": ["Charlie Parker", "Dizzy Gillespie", "Thelonious Monk", "Bud Powell"],
+      "contrasts": [
+        {"against": "swing", "note": "bebop without swing's dancefloor — listening music, deliberately difficult"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "swing",
+      "prefLabel": "swing",
+      "altLabels": ["big band"],
+      "subgenres": [],
+      "descriptors": ["big-band", "danceable", "brassy", "propulsive"],
+      "exemplars": ["Duke Ellington", "Count Basie", "Benny Goodman", "Glenn Miller"],
+      "contrasts": [
+        {"against": "bebop", "note": "swing without bebop's virtuoso interiority — the big band plays for dancers"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "free-jazz",
+      "prefLabel": "free jazz",
+      "altLabels": ["avant-garde jazz"],
+      "subgenres": [],
+      "descriptors": ["atonal", "collective improvisation", "intense", "boundary-pushing"],
+      "exemplars": ["Ornette Coleman", "Albert Ayler", "Cecil Taylor", "John Coltrane"],
+      "contrasts": [
+        {"against": "smooth-jazz", "note": "free jazz without smooth jazz's accessibility — the two poles of the same family"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "jazz-fusion",
+      "prefLabel": "jazz fusion",
+      "altLabels": ["fusion"],
+      "subgenres": [],
+      "descriptors": ["electric", "funk-inflected", "virtuosic", "seventies"],
+      "exemplars": ["Miles Davis", "Weather Report", "Herbie Hancock", "Mahavishnu Orchestra"],
+      "contrasts": [
+        {"against": "funk", "note": "fusion without funk's groove primacy — jazz harmony at rock volume"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "smooth-jazz",
+      "prefLabel": "smooth jazz",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["mellow", "polished", "sax-led", "background-friendly"],
+      "exemplars": ["Kenny G", "George Benson", "Grover Washington Jr.", "Dave Koz"],
+      "contrasts": [
+        {"against": "free-jazz", "note": "smooth jazz without free jazz's risk — every edge sanded for the foreground-background border"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "latin-jazz",
+      "prefLabel": "latin jazz",
+      "altLabels": ["Afro-Cuban jazz"],
+      "subgenres": [],
+      "descriptors": ["clave-driven", "percussive", "brassy", "Afro-Cuban"],
+      "exemplars": ["Tito Puente", "Dizzy Gillespie", "Machito", "Poncho Sanchez"],
+      "contrasts": [
+        {"against": "salsa", "note": "latin jazz without salsa's dancer-first brief — the same Afro-Cuban engine aimed at listeners and soloists"}
+      ],
+      "family": "jazz"
+    },
+    {
+      "id": "classical",
+      "prefLabel": "classical",
+      "altLabels": ["classical music"],
+      "subgenres": ["baroque", "romantic-era", "opera", "minimalism", "choral", "contemporary-classical"],
+      "descriptors": ["orchestral", "composed", "acoustic", "formal", "concert-hall", "scored"],
+      "exemplars": ["Johann Sebastian Bach", "Ludwig van Beethoven", "Wolfgang Amadeus Mozart", "Frédéric Chopin"],
+      "contrasts": [
+        {"against": "jazz", "note": "classical without jazz's improvisation — the score is the work"},
+        {"against": "soundtrack", "note": "classical without the soundtrack's picture to serve — concert music is autonomous, answerable to nothing outside itself"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "baroque",
+      "prefLabel": "Baroque",
+      "altLabels": ["baroque music"],
+      "subgenres": [],
+      "descriptors": ["ornamented", "contrapuntal", "harpsichord", "ordered"],
+      "exemplars": ["Johann Sebastian Bach", "George Frideric Handel", "Antonio Vivaldi", "Henry Purcell"],
+      "contrasts": [
+        {"against": "romantic-era", "note": "Baroque without the Romantic era's emotional sprawl — architecture over confession"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "romantic-era",
+      "prefLabel": "Romantic era",
+      "altLabels": ["Romantic music"],
+      "subgenres": [],
+      "descriptors": ["emotional", "expansive", "virtuoso piano", "programmatic"],
+      "exemplars": ["Frédéric Chopin", "Franz Liszt", "Johannes Brahms", "Pyotr Ilyich Tchaikovsky"],
+      "contrasts": [
+        {"against": "baroque", "note": "the Romantic era without Baroque's order — feeling over architecture"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "opera",
+      "prefLabel": "opera",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["dramatic", "vocal virtuosity", "theatrical", "through-sung"],
+      "exemplars": ["Giuseppe Verdi", "Richard Wagner", "Giacomo Puccini", "Maria Callas"],
+      "contrasts": [
+        {"against": "musical-theatre", "note": "opera without musical theatre's spoken dialogue and amplification — everything sung, nothing plugged in"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "minimalism",
+      "prefLabel": "minimalism",
+      "altLabels": ["minimalist classical"],
+      "subgenres": [],
+      "descriptors": ["repetitive", "phased", "hypnotic", "process-based"],
+      "exemplars": ["Steve Reich", "Philip Glass", "Terry Riley", "La Monte Young"],
+      "contrasts": [
+        {"against": "ambient", "note": "minimalism without ambient's background brief — repetition as a foreground event"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "choral",
+      "prefLabel": "choral",
+      "altLabels": ["choral music"],
+      "subgenres": [],
+      "descriptors": ["vocal ensemble", "sacred", "a cappella", "harmonic"],
+      "exemplars": ["Mormon Tabernacle Choir", "The Tallis Scholars", "Eric Whitacre", "Arvo Pärt"],
+      "contrasts": [
+        {"against": "gospel", "note": "choral without gospel's ecstatic improvisation — written, blended, reverent"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "contemporary-classical",
+      "prefLabel": "contemporary classical",
+      "altLabels": ["post-classical", "modern classical"],
+      "subgenres": [],
+      "descriptors": ["piano-and-strings", "ambient-adjacent", "filmic", "intimate"],
+      "exemplars": ["Max Richter", "Ólafur Arnalds", "Nils Frahm", "Ludovico Einaudi"],
+      "contrasts": [
+        {"against": "ambient", "note": "contemporary classical without ambient's beatlessness-by-default — concert instruments borrowing ambient's patience"}
+      ],
+      "family": "classical"
+    },
+    {
+      "id": "country",
+      "prefLabel": "country",
+      "altLabels": ["country music"],
+      "subgenres": ["bluegrass", "americana", "outlaw-country", "alt-country"],
+      "descriptors": ["twangy", "storytelling", "fiddle-and-steel", "heartland", "three chords and the truth"],
+      "exemplars": ["Johnny Cash", "Dolly Parton", "Hank Williams", "Willie Nelson"],
+      "contrasts": [
+        {"against": "folk", "note": "country without folk's revivalist purity — country's home is commercial radio and the honky-tonk"},
+        {"against": "southern-rock", "note": "country without southern rock's volume — the same storytelling South, unplugged from the arena"}
+      ],
+      "family": "country"
+    },
+    {
+      "id": "bluegrass",
+      "prefLabel": "bluegrass",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["virtuosic acoustic", "high lonesome", "banjo-led", "fast-picked"],
+      "exemplars": ["Bill Monroe", "Alison Krauss", "Earl Scruggs", "Nickel Creek"],
+      "contrasts": [
+        {"against": "country", "note": "bluegrass without country's electric band — acoustic virtuosity at speed"}
+      ],
+      "family": "country"
+    },
+    {
+      "id": "americana",
+      "prefLabel": "Americana",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["rootsy", "dusty", "literary", "genre-blending"],
+      "exemplars": ["Gillian Welch", "Jason Isbell", "The Band", "Lucinda Williams"],
+      "contrasts": [
+        {"against": "country", "note": "Americana without country's radio format — country's roots traditions with the commercial pressure removed"},
+        {"against": "folk", "note": "Americana without folk's purism — folk, country, blues and rock treated as one root system"}
+      ],
+      "family": "country"
+    },
+    {
+      "id": "outlaw-country",
+      "prefLabel": "outlaw country",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["rough-edged", "anti-Nashville", "honky-tonk", "rebellious"],
+      "exemplars": ["Willie Nelson", "Waylon Jennings", "Merle Haggard", "Hank Williams Jr."],
+      "contrasts": [
+        {"against": "country", "note": "outlaw country without country's polish — the seventies rebellion against Nashville gloss"}
+      ],
+      "family": "country"
+    },
+    {
+      "id": "alt-country",
+      "prefLabel": "alt-country",
+      "altLabels": ["alternative country", "insurgent country"],
+      "subgenres": [],
+      "descriptors": ["punk-inflected", "indie", "ragged", "literary"],
+      "exemplars": ["Wilco", "Uncle Tupelo", "Ryan Adams", "Neko Case"],
+      "contrasts": [
+        {"against": "indie-rock", "note": "alt-country without indie rock's city — the same DIY, a different landscape"}
+      ],
+      "family": "country"
+    },
+    {
+      "id": "folk",
+      "prefLabel": "folk",
+      "altLabels": ["folk music"],
+      "subgenres": ["singer-songwriter", "indie-folk", "celtic-folk", "folk-rock"],
+      "descriptors": ["acoustic", "storytelling", "traditional", "communal", "unadorned"],
+      "exemplars": ["Bob Dylan", "Woody Guthrie", "Joan Baez", "Pete Seeger"],
+      "contrasts": [
+        {"against": "country", "note": "folk without country's commercial radio centre — the tradition and the campfire over the chart"},
+        {"against": "folk-metal", "note": "folk without folk metal's amplification — the quiet source the metal version electrifies"}
+      ],
+      "family": "folk"
+    },
+    {
+      "id": "singer-songwriter",
+      "prefLabel": "singer-songwriter",
+      "altLabels": ["singer/songwriter"],
+      "subgenres": [],
+      "descriptors": ["confessional", "one voice and a guitar", "literary", "intimate"],
+      "exemplars": ["Joni Mitchell", "Leonard Cohen", "Nick Drake", "Carole King"],
+      "contrasts": [
+        {"against": "folk", "note": "singer-songwriter without folk's traditionalism — the self, not the tradition, is the subject"}
+      ],
+      "family": "folk"
+    },
+    {
+      "id": "indie-folk",
+      "prefLabel": "indie folk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["hushed", "harmonised", "pastoral", "rustic-modern"],
+      "exemplars": ["Bon Iver", "Fleet Foxes", "Sufjan Stevens", "Iron & Wine"],
+      "contrasts": [
+        {"against": "indie-rock", "note": "indie folk without indie rock's electric edge — the same generation, unplugged and harmonised"}
+      ],
+      "family": "folk"
+    },
+    {
+      "id": "celtic-folk",
+      "prefLabel": "Celtic folk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["fiddle-and-flute", "session", "modal", "dance tunes"],
+      "exemplars": ["The Dubliners", "Clannad", "Lúnasa", "Mary Black"],
+      "contrasts": [
+        {"against": "folk", "note": "Celtic folk without folk's singer-songwriter centre — the tune session and the dance floor"}
+      ],
+      "family": "folk"
+    },
+    {
+      "id": "blues",
+      "prefLabel": "blues",
+      "altLabels": [],
+      "subgenres": ["delta-blues", "chicago-blues", "blues-rock"],
+      "descriptors": ["twelve-bar", "soulful", "call-and-response", "blue notes", "guitar-and-voice"],
+      "exemplars": ["B.B. King", "Muddy Waters", "Robert Johnson", "Howlin' Wolf"],
+      "contrasts": [
+        {"against": "jazz", "note": "blues without jazz's harmonic wandering — the form is the feeling"},
+        {"against": "r-and-b", "note": "blues without R&B's polish — the raw source that rhythm and blues first named in its electric urban form"}
+      ],
+      "family": "blues"
+    },
+    {
+      "id": "delta-blues",
+      "prefLabel": "Delta blues",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["raw", "solo acoustic", "slide guitar", "Mississippi"],
+      "exemplars": ["Robert Johnson", "Son House", "Charley Patton", "Skip James"],
+      "contrasts": [
+        {"against": "chicago-blues", "note": "Delta blues without Chicago's electricity — one man, one guitar, one porch"}
+      ],
+      "family": "blues"
+    },
+    {
+      "id": "chicago-blues",
+      "prefLabel": "Chicago blues",
+      "altLabels": ["electric blues"],
+      "subgenres": [],
+      "descriptors": ["amplified", "band-driven", "urban", "harmonica-led"],
+      "exemplars": ["Muddy Waters", "Howlin' Wolf", "Buddy Guy", "Little Walter"],
+      "contrasts": [
+        {"against": "delta-blues", "note": "Chicago blues without the Delta's solitude — the country blues electrified by the city and the band"}
+      ],
+      "family": "blues"
+    },
+    {
+      "id": "r-and-b",
+      "prefLabel": "R&B",
+      "altLabels": ["rhythm and blues", "RnB", "contemporary R&B"],
+      "subgenres": ["new-jack-swing"],
+      "descriptors": ["smooth", "groove-led", "melismatic", "romantic", "polished"],
+      "exemplars": ["Beyoncé", "Usher", "Alicia Keys", "Frank Ocean"],
+      "contrasts": [
+        {"against": "soul", "note": "contemporary R&B without soul's gospel fire — cooler, sleeker, more electronic"},
+        {"against": "hip-hop", "note": "R&B without hip-hop's MC — the sung centre hip-hop replaced, now borrowing its beats"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "soul",
+      "prefLabel": "soul",
+      "altLabels": ["soul music"],
+      "subgenres": ["motown", "neo-soul"],
+      "descriptors": ["gospel-fired", "emotive", "horn-led", "heartfelt"],
+      "exemplars": ["Aretha Franklin", "Otis Redding", "Sam Cooke", "Marvin Gaye"],
+      "contrasts": [
+        {"against": "gospel", "note": "soul without gospel's church — the same fire aimed at love instead of God"},
+        {"against": "r-and-b", "note": "soul without contemporary R&B's electronic cool — warmer, rawer, band-played"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "funk",
+      "prefLabel": "funk",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["groove-first", "syncopated", "bass-led", "on the one", "danceable"],
+      "exemplars": ["James Brown", "Parliament", "Funkadelic", "Sly & The Family Stone"],
+      "contrasts": [
+        {"against": "disco", "note": "funk without disco's string gloss and four-floor regularity — rawer, springier"},
+        {"against": "jazz-fusion", "note": "funk without fusion's harmonic display — the groove is the whole argument"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "disco",
+      "prefLabel": "disco",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["four-on-the-floor", "string-laden", "euphoric", "mirrorball", "diva-led"],
+      "exemplars": ["Bee Gees", "Donna Summer", "Chic", "ABBA"],
+      "contrasts": [
+        {"against": "funk", "note": "disco without funk's rawness — funk's groove orchestrated and aimed at the mirrorball"},
+        {"against": "house", "note": "disco without house's machine loop — live bands, orchestras and songs, where house came from"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "motown",
+      "prefLabel": "Motown",
+      "altLabels": ["Motown sound"],
+      "subgenres": [],
+      "descriptors": ["polished pop-soul", "tambourine", "finger-snaps", "Detroit", "hit-factory"],
+      "exemplars": ["The Supremes", "Marvin Gaye", "Stevie Wonder", "The Temptations"],
+      "contrasts": [
+        {"against": "soul", "note": "Motown without soul's rawness — soul engineered for pop radio"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "neo-soul",
+      "prefLabel": "neo-soul",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["jazzy", "organic", "conscious", "warm"],
+      "exemplars": ["Erykah Badu", "D'Angelo", "Maxwell", "Jill Scott"],
+      "contrasts": [
+        {"against": "r-and-b", "note": "neo-soul without R&B's chart polish — soul's seventies values rebuilt in the nineties"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "gospel",
+      "prefLabel": "gospel",
+      "altLabels": ["church music", "church", "gospel music"],
+      "subgenres": ["contemporary-christian"],
+      "descriptors": ["ecstatic", "choir-led", "organ-and-piano", "worshipful", "call-and-response"],
+      "exemplars": ["Mahalia Jackson", "The Staple Singers", "Kirk Franklin", "Aretha Franklin"],
+      "contrasts": [
+        {"against": "soul", "note": "gospel without soul's secular turn — the fire stays in the church"},
+        {"against": "choral", "note": "gospel without choral's written blend — ecstatic, improvised, congregational"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "new-jack-swing",
+      "prefLabel": "new jack swing",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["swingbeat", "hip-hop-inflected", "late-eighties", "danceable"],
+      "exemplars": ["Bobby Brown", "Janet Jackson", "Keith Sweat", "Bell Biv DeVoe"],
+      "contrasts": [
+        {"against": "r-and-b", "note": "new jack swing without R&B's smoothness — R&B rebuilt on hip-hop's drum programming"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "contemporary-christian",
+      "prefLabel": "contemporary Christian",
+      "altLabels": ["CCM", "worship music"],
+      "subgenres": [],
+      "descriptors": ["worshipful", "arena-rock-styled", "congregational"],
+      "exemplars": ["Hillsong Worship", "Chris Tomlin", "Amy Grant", "Michael W. Smith"],
+      "contrasts": [
+        {"against": "gospel", "note": "CCM without gospel's Black-church fire — worship in a soft-rock frame"}
+      ],
+      "family": "r-and-b-and-soul"
+    },
+    {
+      "id": "reggae",
+      "prefLabel": "reggae",
+      "altLabels": [],
+      "subgenres": ["dub", "dancehall", "ska"],
+      "descriptors": ["offbeat", "one drop", "bass-heavy", "laid-back", "Rastafari"],
+      "exemplars": ["Bob Marley", "Peter Tosh", "Burning Spear", "Lee \"Scratch\" Perry"],
+      "contrasts": [
+        {"against": "hip-hop", "note": "reggae without hip-hop's MC primacy — the toasting ancestor, slower and bass-first"},
+        {"against": "dancehall", "note": "reggae without dancehall's digital drive — roots, guitars and the one drop"}
+      ],
+      "family": "jamaican-caribbean"
+    },
+    {
+      "id": "dub",
+      "prefLabel": "dub",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["echo-drenched", "spacious", "versioned", "bass-and-space", "studio-as-instrument"],
+      "exemplars": ["King Tubby", "Lee \"Scratch\" Perry", "Scientist", "Augustus Pablo"],
+      "contrasts": [
+        {"against": "reggae", "note": "dub without reggae's song — the mixing desk solos over the band's ghost"}
+      ],
+      "family": "jamaican-caribbean"
+    },
+    {
+      "id": "dancehall",
+      "prefLabel": "dancehall",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["digital riddims", "deejay-led", "bashment", "rapid-fire"],
+      "exemplars": ["Yellowman", "Shabba Ranks", "Sean Paul", "Vybz Kartel"],
+      "contrasts": [
+        {"against": "reggae", "note": "dancehall without reggae's roots calm — the digital, deejay-driven descendant"}
+      ],
+      "family": "jamaican-caribbean"
+    },
+    {
+      "id": "ska",
+      "prefLabel": "ska",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["upstroke", "horn-led", "brisk", "rude-boy"],
+      "exemplars": ["The Skatalites", "The Specials", "Madness", "Toots and the Maytals"],
+      "contrasts": [
+        {"against": "reggae", "note": "ska without reggae's calm — ska is the fast, horn-driven parent reggae slowed down from"}
+      ],
+      "family": "jamaican-caribbean"
+    },
+    {
+      "id": "latin",
+      "prefLabel": "Latin",
+      "altLabels": ["latin music", "música latina"],
+      "subgenres": ["salsa", "reggaeton", "bossa-nova", "cumbia", "bachata", "mariachi"],
+      "descriptors": ["rhythmic", "percussive", "Spanish-language", "dance-oriented", "clave-based"],
+      "exemplars": ["Celia Cruz", "Marc Anthony", "Shakira", "Bad Bunny"],
+      "contrasts": [
+        {"against": "pop", "note": "Latin without pop's Anglo centre — a hemisphere of traditions filed under one market label"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "salsa",
+      "prefLabel": "salsa",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["clave", "horn mambo", "dance-floor", "Afro-Cuban", "New York"],
+      "exemplars": ["Celia Cruz", "Héctor Lavoe", "Fania All-Stars", "Marc Anthony"],
+      "contrasts": [
+        {"against": "latin-jazz", "note": "salsa without latin jazz's improvisation-first brief — salsa is for dancers first"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "reggaeton",
+      "prefLabel": "reggaeton",
+      "altLabels": ["reguetón"],
+      "subgenres": [],
+      "descriptors": ["dembow", "perreo", "urban", "Panama-to-Puerto-Rico"],
+      "exemplars": ["Daddy Yankee", "Bad Bunny", "Wisin & Yandel", "Karol G"],
+      "contrasts": [
+        {"against": "hip-hop", "note": "reggaeton without hip-hop's lyrical primacy — the dembow rhythm is the star"},
+        {"against": "dancehall", "note": "reggaeton without dancehall's Jamaican frame — the dembow descends from dancehall's digital riddims, reborn in Spanish and aimed at pop"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "bossa-nova",
+      "prefLabel": "bossa nova",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["gentle", "nylon guitar", "whispered", "Brazilian", "jazz-harmonised"],
+      "exemplars": ["João Gilberto", "Stan Getz", "Astrud Gilberto", "Tom Jobim"],
+      "contrasts": [
+        {"against": "jazz", "note": "bossa nova without jazz's volume and virtuosity display — quiet as a technique"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "cumbia",
+      "prefLabel": "cumbia",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["güiro-scraped", "accordion", "danceable", "Colombian-to-continental"],
+      "exemplars": ["Carlos Vives", "Los Ángeles Azules", "Aniceto Molina", "Selena"],
+      "contrasts": [
+        {"against": "salsa", "note": "cumbia without salsa's horn-and-clave complexity — a simpler, older dance engine that crossed a continent"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "bachata",
+      "prefLabel": "bachata",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["guitar-arpeggiated", "romantic", "Dominican", "couple-dance"],
+      "exemplars": ["Romeo Santos", "Aventura", "Juan Luis Guerra", "Prince Royce"],
+      "contrasts": [
+        {"against": "salsa", "note": "bachata without salsa's brass and size — the guitar-led romantic of the same dance halls"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "mariachi",
+      "prefLabel": "mariachi",
+      "altLabels": ["ranchera"],
+      "subgenres": [],
+      "descriptors": ["trumpet-and-violin", "charro", "festive-mournful", "serenading"],
+      "exemplars": ["Vicente Fernández", "Mariachi Vargas de Tecalitlán", "Pedro Infante", "Linda Ronstadt"],
+      "contrasts": [
+        {"against": "country", "note": "mariachi without country's Anglo frame — Mexico's parallel tradition of song and sentiment"}
+      ],
+      "family": "latin"
+    },
+    {
+      "id": "afrobeat",
+      "prefLabel": "afrobeat",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["polyrhythmic", "horn-led", "long-form", "political", "Nigerian", "distinct from contemporary afrobeats pop"],
+      "exemplars": ["Fela Kuti", "Tony Allen", "Antibalas", "Seun Kuti"],
+      "contrasts": [
+        {"against": "funk", "note": "afrobeat without funk's song economy — funk stretched into fifteen-minute polyrhythmic sermons"}
+      ],
+      "family": "world-regional"
+    },
+    {
+      "id": "flamenco",
+      "prefLabel": "flamenco",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["palmas", "passionate", "guitar virtuosity", "Andalusian", "duende"],
+      "exemplars": ["Paco de Lucía", "Camarón de la Isla", "Tomatito", "Rosalía"],
+      "contrasts": [
+        {"against": "classical", "note": "flamenco without classical's notation — an oral, embodied virtuosity"}
+      ],
+      "family": "world-regional"
+    },
+    {
+      "id": "indian-classical",
+      "prefLabel": "Indian classical",
+      "altLabels": ["Hindustani", "Carnatic"],
+      "subgenres": [],
+      "descriptors": ["raga", "drone", "improvisational within form", "meditative"],
+      "exemplars": ["Ravi Shankar", "Zakir Hussain", "L. Subramaniam", "Anoushka Shankar"],
+      "contrasts": [
+        {"against": "classical", "note": "Indian classical without Western classical's composition primacy — the raga is a framework for improvisation"}
+      ],
+      "family": "world-regional"
+    },
+    {
+      "id": "chanson",
+      "prefLabel": "chanson",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["lyrical", "cabaret", "literary", "Parisian"],
+      "exemplars": ["Édith Piaf", "Jacques Brel", "Charles Aznavour", "Serge Gainsbourg"],
+      "contrasts": [
+        {"against": "pop", "note": "chanson without pop's youth market — the lyric poet in the cabaret, not the idol on the chart"}
+      ],
+      "family": "world-regional"
+    },
+    {
+      "id": "highlife",
+      "prefLabel": "highlife",
+      "altLabels": [],
+      "subgenres": [],
+      "descriptors": ["guitar-led", "joyous", "Ghanaian", "horn-touched"],
+      "exemplars": ["E.T. Mensah", "Osibisa", "Nana Ampadu", "Rex Lawson"],
+      "contrasts": [
+        {"against": "afrobeat", "note": "highlife without afrobeat's political marathon — the dance-band parent afrobeat radicalised"}
+      ],
+      "family": "world-regional"
+    },
+    {
+      "id": "soundtrack",
+      "prefLabel": "soundtrack",
+      "altLabels": ["film score", "score", "film music"],
+      "subgenres": [],
+      "descriptors": ["cinematic", "thematic", "underscore", "orchestral or electronic"],
+      "exemplars": ["John Williams", "Hans Zimmer", "Ennio Morricone", "Bernard Herrmann"],
+      "contrasts": [
+        {"against": "classical", "note": "soundtrack without classical's autonomy — the music serves a picture and a cut"}
+      ],
+      "family": "stage-and-screen"
+    },
+    {
+      "id": "musical-theatre",
+      "prefLabel": "musical theatre",
+      "altLabels": ["musicals", "Broadway", "show tunes"],
+      "subgenres": [],
+      "descriptors": ["narrative", "belted", "ensemble", "story-driven"],
+      "exemplars": ["Stephen Sondheim", "Andrew Lloyd Webber", "Lin-Manuel Miranda", "Rodgers and Hammerstein"],
+      "contrasts": [
+        {"against": "opera", "note": "musical theatre without opera's through-sung grandeur — songs serve a spoken story"}
+      ],
+      "family": "stage-and-screen"
+    }
+  ]
+}
