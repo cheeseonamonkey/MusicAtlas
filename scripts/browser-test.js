@@ -80,9 +80,11 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.locator('#dimension [data-dimension="2D"]').click();
     await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:20000});
     // The compute stored one result-cache entry, keyed to this
-    // snapshot; recomputing the identical query replays it with
-    // identical rendering, an entry aged past the five-day TTL is
-    // evicted and replaced by a fresh one, and Reset clears it.
+    // snapshot and client build; recomputing the identical query
+    // replays it with identical rendering, an entry aged past the
+    // five-day TTL is evicted and replaced by a fresh one, an
+    // entry stamped by an older build is a miss even inside its
+    // TTL, and Reset clears it.
     const rendered=await page.locator('#arith-result').innerHTML();
     const stored=await page.evaluate(()=>{const k=Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'));return k.length===1?JSON.parse(localStorage.getItem(k[0])):null});
     assert.ok(stored,'compute stores one result-cache entry');
@@ -93,6 +95,9 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.storedAt=Date.now()-6*24*60*60*1000;localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&Date.now()-JSON.parse(localStorage.getItem(k)).storedAt<60000},null,{timeout:20000});
+    await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.version='?v=stale-build';localStorage.setItem(k,JSON.stringify(e))});
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version!=='?v=stale-build'},null,{timeout:20000});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
     // Constituent exclusion over the real snapshot shape: The
