@@ -913,11 +913,12 @@ const ArithmeticParsers={
 };
 
 // --- example suggestions --------------------------------------------------
-// Semantic sentences, not operator demos, dealt fresh on every
-// regenerate. The dominant family is the semantic sentence -- a
-// real artist, a predicate, a genre or word target -- with
-// membership arithmetic from the verified pool below, symbolic
-// +/- forms and bracketed placement arrays as minority flavours.
+// Dealt fresh on every regenerate, in two leading families:
+// semantic sentences (a real artist, a predicate, a genre or
+// word target -- tilted toward vivid adjectives) and bracketed
+// placement arrays, the discovery surface that teaches the
+// word lookup. Membership arithmetic from the verified pool
+// below and symbolic +/- forms are minority flavours.
 
 const ARTIST_POOL=[
  ['Taylor Swift','pop'],['Katy Perry','pop'],['Metallica','metal'],['Slayer','metal'],
@@ -992,6 +993,41 @@ const DOSE_BANDS=[
  ['much','a lot','a great deal'],
  ['way','insanely','extremely']
 ];
+// Vivid affect/texture adjectives for semantic targets and
+// array bare items, curated for entertainment value and verified
+// groundable before inclusion, in two tiers. Tier one appears in
+// the lexicon's descriptor inventory, the grounding records, the
+// verb-phrase harvest or the SPLADE expansion set (bright,
+// brooding, burning, calm, dark, dramatic, dreamy, dusty,
+// earnest, ecstatic, euphoric, gentle, happy, heavy, howling,
+// joyful, mellow, nostalgic, playful, rebellious, romantic, sad,
+// silly, smoky, swampy, tender, twangy). Tier two is attested in
+// the folk word harvest with at least three artist/track anchor
+// records each (annoying 196, angry 932, bitter 64, cheerful 341,
+// cocky 4, cosmic 537, eerie 329, frantic 35, fuzzy 96, gloomy
+// 228, gritty 105, haunted 66, lonely 121, manic 54, melancholy
+// 5083, shrill 3, sleepy 242, sweaty 18, weird 1780, wild 82,
+// sweet 1799). Candidates that grounded nowhere (feral, furious,
+// wicked, soft-spoken neutrals like pleasant or nice) were
+// dropped, not padded in.
+const ADJECTIVE_POOL=[
+ 'bright','brooding','burning','calm','dark','dramatic','dreamy','dusty',
+ 'earnest','ecstatic','euphoric','gentle','happy','heavy','howling','joyful',
+ 'mellow','nostalgic','playful','rebellious','romantic','sad','silly','smoky',
+ 'swampy','tender','twangy',
+ 'angry','annoying','bitter','cheerful','cocky','cosmic','eerie','frantic',
+ 'fuzzy','gloomy','gritty','haunted','lonely','manic','melancholy','shrill',
+ 'sleepy','sweaty','sweet','weird','wild'
+];
+// Evocative attested phrases for array bare items: 'smoke weed'
+// and 'died young' clear the verb-phrase evidence rule, 'sold my
+// soul' is attested in the same harvest, and the scene phrases
+// are grounding records. ('smoked crack' grounds nowhere and is
+// not here.)
+const ARRAY_PHRASES=[
+ 'smoke weed','died young','sold my soul','a dive bar','a mosh pit','a funeral',
+ 'a honky-tonk','a roller disco','a block party','a protest march','a rave','a wedding'
+];
 function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]){
  const dirs=(directions||DEFAULT_DIRECTIONS).filter(d=>d.kind!=='axis');
  const pool=popularArtists.length?popularArtists:ARTIST_POOL.map(a=>a[0]);
@@ -1011,6 +1047,28 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   }
   return pick(DOSE_BANDS.flat());
  };
+ // Word targets tilt toward the adjective pool: a semantic
+ // clause's genre/word slot lands on a vivid adjective about
+ // 62% of the time and on the direction's own surfaces the
+ // rest, so descriptors outnumber genre names without ever
+ // excluding them. Targets never repeat within a deal --
+ // semantic and array draws share the used set, so the
+ // variety is visible in every hand.
+ const usedTargets=new Set();
+ const target=d=>{
+  for(let k=0;k<4;k++){
+   const w=rng()<.62?pick(ADJECTIVE_POOL):descriptor(d);
+   if(!usedTargets.has(w)){usedTargets.add(w);return w}
+  }
+  const w=descriptor(d);usedTargets.add(w);return w;
+ };
+ const arrayBare=()=>{
+  for(let k=0;k<5;k++){
+   const w=rng()<.72?pick(ADJECTIVE_POOL):pick(ARRAY_PHRASES);
+   if(!usedTargets.has(w)){usedTargets.add(w);return w}
+  }
+  return null;
+ };
  const outsider=g=>{const cand=POOL_PEOPLE.filter(p=>!g[1].includes(p));return cand.length?pick(cand):null};
  const makeMembership=()=>{
   const g=pick(MEMBERSHIP_POOL),m=pick(g[1]);
@@ -1025,25 +1083,26 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   // with one of their other bands.
   const p=pick(BRIDGE_PEOPLE);return {base:p,text:p+' + '+pick(MEMBER_OF.get(p))};
  };
- // The dominant family: a real artist, a semantic predicate, a
- // genre or word target -- one clause or two, dosed from the
- // lexicon ladder. (The symbolic A - B + C form that used to
- // ride along here moved to makeSymbolic.)
+ // A real artist, a semantic predicate, a genre or word
+ // target -- one clause or two, dosed from the lexicon ladder,
+ // with word targets tilted toward the adjective pool (see
+ // target()). (The symbolic A - B + C form that used to ride
+ // along here moved to makeSymbolic.)
  const makeSemantic=()=>{
   const a=artist(),b=artist(),d=pick(dirs),d2=pick(dirs);
   if(!a||a===b)return null;
   const t=pick([
-   ()=>a+' but '+dose()+' more '+descriptor(d),
-   ()=>a+' but less '+descriptor(d),
+   ()=>a+' but '+dose()+' more '+target(d),
+   ()=>a+' but less '+target(d),
    ()=>a+' but '+dose()+' less like '+b,
    ()=>a+' but more like '+b,
    ()=>a+' but less popular',
-   ()=>a+' if they were '+descriptor(d),
-   ()=>a+' but more '+descriptor(d)+', less like '+b,
-   ()=>a+' but more like '+b+' and less '+descriptor(d),
-   ()=>a+' but '+descriptor(d)+' and '+descriptor(d2),
-   ()=>a+' but '+dose()+' more '+descriptor(d)+', less '+descriptor(d2),
-   ()=>a+' except '+d.name+', and also '+descriptor(d2)
+   ()=>a+' if they were '+target(d),
+   ()=>a+' but more '+target(d)+', less like '+b,
+   ()=>a+' but more like '+b+' and less '+target(d),
+   ()=>a+' but '+target(d)+' and '+target(d2),
+   ()=>a+' but '+dose()+' more '+target(d)+', less '+target(d2),
+   ()=>a+' except '+d.name+', and also '+target(d2)
   ])();
   return t?{base:a,text:t}:null;
  };
@@ -1054,11 +1113,15 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   if(!a||a===b||!c||c===a||c===b)return null;
   return {base:a,text:a+' - '+b+' + '+c};
  };
- // Bracketed placement arrays: a set of points to place and
- // compare, in the placement grammar's item kinds -- artist:
- // names an artist, genre: names an area, and a bare item is a
- // word (a descriptor or phrase form, language only). Item text
- // may not carry a comma or a bracket: commas are the item
+ // Bracketed placement arrays: the discovery family -- small,
+ // word-led sets that teach the lookup by example ([gay],
+ // [annoying], [smoke weed]). Bare items are language, drawn
+ // from the same verified pools as the semantic targets;
+ // occasionally one prefixed item rides along (artist: names
+ // an artist, genre: names an area) so the cards also teach
+ // the prefix convention. A single-item array is a common,
+ // legitimate shape here: the pure lookup. Item text may not
+ // carry a comma or a bracket -- commas are the item
  // separator, so comma-bearing artist names in the chart pool
  // are filtered out here rather than dealt broken.
  const arraySafe=s=>!/[,\[\]]/.test(s);
@@ -1067,41 +1130,38 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
   const safe=ARTIST_POOL.map(x=>x[0]).filter(arraySafe);
   return safe.length?pick(safe):null;
  };
- const arrayWord=()=>{
-  const d=pick(dirs),ws=[...(d.descriptors||[]),...(d.phrase?[d.phrase]:[])].filter(arraySafe);
-  return ws.length?pick(ws):(arraySafe(d.name)?d.name:null);
- };
  const arrayGenre=()=>{
   const d=pick(dirs),forms=[d.name,...(d.aliases||[])].filter(arraySafe);
   return 'genre:'+pick(forms.length?forms:[d.name]);
  };
  const makeArray=()=>{
-  const form=pick(['mixed','mixed','twoArtists','words','twoGenres']);
-  const items=[];let base=null;
-  const pushArtist=()=>{const a=arrayArtist();if(a&&!items.includes('artist:'+a)){items.push('artist:'+a);if(!base)base=a}};
-  const pushWord=()=>{const w=arrayWord();if(w&&!items.includes(w))items.push(w)};
-  const pushGenre=()=>{const g=arrayGenre();if(!items.includes(g))items.push(g)};
-  if(form==='mixed'){pushArtist();pushWord();pushGenre()}
-  else if(form==='twoArtists'){pushArtist();pushArtist();pushWord()}
-  else if(form==='words'){pushWord();pushWord();pushGenre()}
-  else{pushArtist();pushGenre();pushGenre()}
-  if(items.length<2)return null;
+  const form=pick(['single','single','pair','pair','triple','wordGenre','wordArtist']);
+  const items=[];
+  const bare=()=>{const w=arrayBare();if(w)items.push(w)};
+  if(form==='single')bare();
+  else if(form==='pair'){bare();bare()}
+  else if(form==='triple'){bare();bare();bare()}
+  else if(form==='wordGenre'){bare();items.push(arrayGenre())}
+  else{bare();const a=arrayArtist();if(a)items.push('artist:'+a)}
+  if(!items.length)return null;
   const text='['+items.join(', ')+']';
-  return {base:base||text,text};
+  const lead=items.find(i=>i.startsWith('artist:'));
+  return {base:lead?lead.slice(7):text,text};
  };
  const makePercent=()=>{
   const a=artist(),d=pick(dirs);
   if(!a)return null;
   return {base:a,text:a+' + '+pick([10,15,25,50,75])+'% '+d.name};
  };
- // The deal's mix: semantic sentences dominate (68% of slots);
- // membership and symbolic +/- forms together are a minority
- // flavour (18%); bracketed placement arrays take 12%.
- // Explicit-percent cards are rationed -- drawn at 2% of slots
- // and capped at one per deal, so most deals (roughly nine in
- // ten) contain none.
- const families=[[68,makeSemantic],[12,makeMembership],[6,makeSymbolic],[12,makeArray],[2,makePercent]];
- const drawFamily=()=>{let r=rng()*100;for(const [w,f] of families){if((r-=w)<0)return f}return makeSemantic};
+ // The deal's mix (slot weights per mille): semantic sentences
+ // ~46.5% and bracketed placement arrays ~36% -- the array is
+ // the discovery surface, almost as common as the sentence --
+ // with membership and symbolic +/- forms together a minority
+ // flavour (~17%). Explicit-percent cards are a rarity: 0.5%
+ // of slots, still capped at one per deal, so a % card shows
+ // up in roughly one deal in several.
+ const families=[[465,makeSemantic],[360,makeArray],[110,makeMembership],[60,makeSymbolic],[5,makePercent]];
+ const drawFamily=()=>{let r=rng()*1000;for(const [w,f] of families){if((r-=w)<0)return f}return makeSemantic};
  const out=new Set(),used=new Set();let guard=0,pctDealt=false;
  while(out.size<count&&guard++<200&&dirs.length){
   const make=drawFamily();
@@ -1278,5 +1338,5 @@ function closeArtistNames(name,exemplars){
   .sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,4).map(([n])=>n);
 }
 
-const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,MEMBERSHIP_POOL,DOSE_BANDS,UnavailableError};
+const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,MEMBERSHIP_POOL,DOSE_BANDS,ADJECTIVE_POOL,ARRAY_PHRASES,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
