@@ -424,6 +424,46 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const weak=await ArithmeticParsers.parse('Alpha but a microscopic amount more like Beta',contextualCtx);
   assert.ok(weak.ast.ops[0].dosePrior.provisional);
   assert.ok(approx(weak.ast.ops[0].magnitude,.05));
+
+  // Distance-derived default: an unquantified move travels one local
+  // neighbourhood step -- alpha = rho_A / d(A, B), rho_A the mean
+  // cosine distance from the base to its top precomputed neighbours,
+  // d in the same metric. Alpha's stored neighbours (Gamma, Delta,
+  // Epsilon, Beta) sit at distances .1056, .8, 1, .1056, so
+  // rho = .5028: a nearer target earns a larger alpha than a farther
+  // one, a target already inside one step caps at 1, and the
+  // percentage is an output, not the parser's .3.
+  const step=(target,base=ref(0),store=graph)=>store.arithmetic({base,ops:[
+    {sign:1,kind:'artist',target,relation:'toward',magnitude:.3,doseSource:'default',dosePhrase:'unquantified move'}]});
+  const nearStep=await step(ref(3));            // Delta, d = .8
+  const farStep=await step(ref(4));             // Epsilon, d = 1
+  assert.equal(nearStep.doseAdjustments[0].method,'neighbourhood-step');
+  assert.ok(approx(nearStep.doseAdjustments[0].rho,.5028),nearStep.doseAdjustments[0]);
+  assert.ok(approx(nearStep.doseAdjustments[0].applied,.6285),nearStep.doseAdjustments[0]);
+  assert.ok(approx(farStep.doseAdjustments[0].applied,.5028),farStep.doseAdjustments[0]);
+  assert.ok(nearStep.doseAdjustments[0].applied>farStep.doseAdjustments[0].applied);
+  // Away uses the same step, sign flipped at the call site.
+  const awayStep=await graph.arithmetic({base:ref(0),ops:[
+    {sign:-1,kind:'artist',target:ref(3),relation:'away',magnitude:.3,doseSource:'default',dosePhrase:'unquantified move'}]});
+  assert.ok(approx(awayStep.doseAdjustments[0].applied,.6285),awayStep.doseAdjustments[0]);
+  // Cap: Beta is well inside one step (d = .1056 < rho), so the move
+  // arrives -- the result is Beta's vector exactly.
+  const capStep=await step(ref(1));
+  assert.equal(capStep.doseAdjustments[0].applied,1);
+  assert.equal(byName(capStep).Gamma,1);
+  // Floor: Beta's only precomputed neighbour is Gamma, parallel to
+  // it, so rho = 0 and the raw share is 0 -- the epsilon floor keeps
+  // the step visible instead of a silent no-op.
+  const floorStep=await step(ref(4),ref(1));
+  assert.equal(floorStep.doseAdjustments[0].method,'neighbourhood-step');
+  assert.equal(floorStep.doseAdjustments[0].applied,.01);
+  // Fallback: with no neighbours section rho cannot be estimated and
+  // the declared .3 stands, exactly.
+  const bareStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  delete bareStore.manifest.sections.neighbors;
+  const bareStep=await step(ref(3),ref(0),createGraph(bareStore));
+  assert.equal(bareStep.doseAdjustments[0].method,'declared-default');
+  assert.equal(bareStep.doseAdjustments[0].applied,.3);
   // A bare negation of an ungrounded phrase abstains at parse time:
   // 'not gay' has no point in the space, and negating an ungrounded
   // phrase does not ground it. A negation whose inner phrase IS a
