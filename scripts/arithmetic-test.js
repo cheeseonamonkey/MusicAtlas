@@ -476,6 +476,36 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(groundedNegation.ast.ops[0].kind,'concept');
   assert.equal(groundedNegation.ast.ops[0].target,'not metal');
 
+  // 'also' is a clause hinge: ', and also happy' opens a fresh
+  // additive clause whose content is 'happy' alone -- the hinge
+  // word appears in no clause span -- and the 'except' pivot's
+  // own bare clause reads as the exclusion it is (away from
+  // country), not a move toward it.
+  const ninCtx={...editorCtx,
+   lookupArtist:async name=>name.toLowerCase()==='nine inch nails'?{id:uuid(0),name:'Nine Inch Nails'}:editorCtx.lookupArtist(name),
+   directions:[{name:'country',seeds:['Delta']}]};
+  const ninText='Nine Inch Nails except country, and also happy';
+  const nin=await ArithmeticParsers.parse(ninText,ninCtx);
+  assert.ok(nin.ast,nin.clauses);
+  assert.equal(nin.ast.base.name,'Nine Inch Nails');
+  assert.deepEqual(nin.ast.ops.map(o=>[o.target,o.relation]),[['country','away'],['happy','toward']]);
+  for(const c of nin.clauses)assert.ok(!/also/i.test(ninText.slice(...c.span)),ninText.slice(...c.span));
+  // Mid-sentence ', also X': the also-clause keeps its own
+  // explicit frame ('less country' is away by its own sign).
+  const midText='Alpha but more metal, also less country';
+  const midAlso=await ArithmeticParsers.parse(midText,ninCtx);
+  assert.ok(midAlso.ast,midAlso.clauses);
+  assert.deepEqual(midAlso.ast.ops.map(o=>[o.target,o.relation]),[['metal','toward'],['country','away']]);
+  for(const c of midAlso.clauses)assert.ok(!/also/i.test(midText.slice(...c.span)),midText.slice(...c.span));
+  // Regression: an 'also' that is not a segment head is never a
+  // hinge -- an artist actually named Also still resolves whole.
+  const alsoNameCtx={...editorCtx,lookupArtist:async name=>name.toLowerCase()==='also'?{id:'a1500000-0000-4000-8000-000000000000',name:'Also'}:editorCtx.lookupArtist(name)};
+  const alsoName=await ArithmeticParsers.parse('Alpha but more like Also',alsoNameCtx);
+  assert.ok(alsoName.ast,alsoName.clauses);
+  assert.equal(alsoName.ast.ops[0].kind,'artist');
+  assert.equal(alsoName.ast.ops[0].target.name,'Also');
+  console.log('also-hinge fixtures passed');
+
   // Evaluator anchor disclosure: a weakly anchored concept still
   // evaluates -- loose descriptor phrases are the tab's best use
   // case -- and the anchor similarity rides along on the grounding
