@@ -235,8 +235,8 @@ async function resolveTarget(cx,segment,span,prefer){
  // survives verbatim and is independently embedded at evaluation time.
  const asAxis=()=>hit?.kind==='axis'?{kind:'axis',target:hit.name}:null;
  const asArtist=async()=>{const ref=await cx.context.lookupArtist(segment);return ref?{kind:'artist',target:ref}:null};
- let found=prefer==='direction'?(asAxis()||(hit?null:await asArtist())):(await asArtist()||asAxis());
- const ambiguous=!found&&!hit&&cx.context.ambiguousArtist?.(segment);
+ let found=prefer==='concept'?asAxis():prefer==='direction'?(asAxis()||(hit?null:await asArtist())):(await asArtist()||asAxis());
+ const ambiguous=prefer!=='concept'&&!found&&!hit&&cx.context.ambiguousArtist?.(segment);
  if(!found&&!ambiguous&&/[\p{L}\p{N}]/u.test(segment))
   found={kind:'concept',target:segment};
  cx.clauses.push({span,role:'target',ref:found?.kind==='artist'?found.target:null,ok:!!found,
@@ -390,10 +390,10 @@ async function parseNLClause(cx,text,span){
  }
  // The like-clauses (flagged in the last column) are movement toward or
  // away from the artist's point, not vector addition: they compile to a
- // 'toward' / 'away' relation (see the header). Plain clauses that
- // resolve to an artist are 'add' / 'subtract' by sign; clauses that
- // resolve to a direction (an area) or an axis are 'toward' / 'away'
- // by sign.
+ // 'toward' / 'away' relation (see the header). Plain descriptive
+ // clauses stay concepts (or an explicit named signal): a word can
+ // also happen to be an artist's name. Use 'like' for an artist and
+ // symbolic +/- for literal vector addition/subtraction.
  if(!rest||/^(?:more|less|more like|less like|like|similar to|more similar to|less similar to)$/.test(rest))
   return invalidClause(cx,span,'Expected a target concept.');
  const patterns=[
@@ -401,8 +401,8 @@ async function parseNLClause(cx,text,span){
   [/^similar to (.+)$/,1,.6,'artist',true],
   [/^(?:sounds? like|sounded like|were to sound like) (.+)$/,1,null,'artist',true],
   [/^more like (.+)$/,1,null,'artist',true],[/^less like (.+)$/,-1,null,'artist',true],
-  [/^more (.+)$/,1,null,'direction',false],[/^less (.+)$/,-1,null,'direction',false],
-  [/^(.+)$/,1,null,'direction',false]
+  [/^more (.+)$/,1,null,'concept',false],[/^less (.+)$/,-1,null,'concept',false],
+  [/^(.+)$/,1,null,'concept',false]
  ];
  for(const [re,sign,fallback,prefer,like] of patterns){
   const m=re.exec(rest);if(!m)continue;
@@ -436,6 +436,7 @@ function hinges(text){
  return [...text.matchAll(HINGE)].map(m=>({index:m.index,end:m.index+m[0].length,word:m[1].toLowerCase(),span:trimSpan(text,[m.index,m.index+m[0].length])}));
 }
 function predicateStart(text,start){
+ start+=text.slice(start).match(/^\s*/)[0].length;
  let tail=text.slice(start),m=SUBJECT.exec(tail);
  if(m){start+=m[0].length;tail=text.slice(start)}
  m=STATE.exec(tail);if(m)start+=m[0].length;

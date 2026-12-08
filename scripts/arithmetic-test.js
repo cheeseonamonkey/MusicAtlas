@@ -373,6 +373,14 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     assert.ok(result.ast,text);
     assert.equal(result.ast.ops.at(-1).target,text.split(' ').at(-1),text);
   }
+  const collisionCtx={...editorCtx,lookupArtist:async s=>s.toLowerCase()==='annoying'?{id:'band',name:'Annoying'}:editorCtx.lookupArtist(s)};
+  const descriptor=await ArithmeticParsers.parse('Alpha but less annoying',collisionCtx);
+  assert.equal(descriptor.ast.ops[0].kind,'concept');
+  assert.equal(descriptor.ast.ops[0].target,'annoying');
+  const artistReference=await ArithmeticParsers.parse('Alpha but less like Annoying',collisionCtx);
+  assert.equal(artistReference.ast.ops[0].kind,'artist');
+  assert.equal(artistReference.ast.ops[0].target.id,'band');
+  assert.equal((await ArithmeticParsers.parse('As if Alpha were on the moon',editorCtx)).ast.ops[0].target,'on the moon');
   const ambiguous=[{id:'a',name:'Example',matches:4},{id:'b',name:'Other Example'}];
   assert.equal(Arithmetic.chooseArtist('Example',ambiguous),null);
   assert.equal(Arithmetic.chooseArtist('Example',ambiguous,{Example:'a'}).id,'a');

@@ -490,7 +490,7 @@ $$
 \tag{20}
 $$
 
-where $o$ identifies the origin span, $r_j$ the relation, $\tau_j$ the target span, $\widehat\alpha_j$ an estimated dose and $\eta_j$ its provenance or abstention state. Grounding subsequently resolves the spans to points. Hinges such as “but,” “if” and “except” help establish roles, but need not introduce a vector operation themselves.
+where $o$ identifies the origin span, $r_j$ the relation, $\tau_j$ the target span, $\widehat\alpha_j$ an estimated dose and $\eta_j$ its provenance or abstention state. Grounding subsequently resolves the spans to points. Plain descriptive clauses are embedded as phrases rather than resolved as artist names; explicit likeness and symbolic artist operands permit artist resolution. Hinges such as “but,” “if” and “except” help establish roles, but need not introduce a vector operation themselves.
 
 The proposed Lucero compiler separates span tagging, relation prediction, signed magnitude and abstention. Its synthetic corpus v1 contains 150,000 train, 15,000 development and 15,000 test records, plus 846 grounding records; there are explicit artist, concept-family and template holdouts. [6] The browser currently uses a grammar-guided parser, not the experimental trained compiler. Generating plausible synthetic paraphrases does not establish that the resulting numeric labels are human-interpretable quantities.
 
