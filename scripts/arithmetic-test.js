@@ -766,6 +766,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     ['Alpha if they smoked crack','smoked crack'],
     ['Alpha if he died young','died young'],
     ['Alpha if he made','made'],
+    // Voice: after a BE-auxiliary the listed verb is a passive
+    // participle -- content, not scaffolding -- and survives.
+    ['Alpha if he were recorded underwater','recorded underwater'],
+    ['Alpha if he was made of gold','made of gold'],
   ]){
     const r=await ArithmeticParsers.parse(t,editorCtx);
     assert.ok(r.ast,t);
