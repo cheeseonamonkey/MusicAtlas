@@ -541,6 +541,36 @@ function createGraph(store){
    return dirCache.get(name);
   };
   const concepts=new Map();
+  // First-class phrase points: a published snapshot may carry a
+  // phrases section (scripts/embeddings.py) -- one sparse point per
+  // curated phrase, computed at build time from the same profile rows
+  // as every artist point and gated by a minimum-evidence rule
+  // (anchor count and resolved anchor mass). A phrase with a
+  // published point resolves to that point directly -- the same class
+  // of object as an artist point or an area centroid -- and only a
+  // phrase WITHOUT one falls through to the grounder blend below.
+  // Keys are normalised by the parser's rule (arithmetic.js
+  // normalizeName, replicated here and in embeddings.py).
+  const phraseNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
+  const phraseSection=manifest.sections.phrases;
+  async function phrasePoint(surface){
+   if(!phraseSection||phraseSection.encoding!=='sparse-topk-b64'||!Array.isArray(phraseSection.keys))return null;
+   const key=phraseNorm(surface),keys=phraseSection.keys;
+   let lo=0,hi=keys.length-1,row=-1;
+   while(lo<=hi){const mid=(lo+hi)>>1;if(keys[mid]===key){row=mid;break}if(keys[mid]<key)lo=mid+1;else hi=mid-1}
+   if(row<0)return null;
+   const size=phraseSection.block_size,pos=row%size,block=(await blocks('phrases',[Math.floor(row/size)]))[0];
+   if(!block)return null;
+   const p=sparseRow('phrases',row,block),sig=new Float32Array(sigDim);
+   if(useSignals&&block.sig_dim){
+    const ints=new Int8Array(b64bytes(block.sig_data).buffer),scale=block.sig_scales[pos]||0;
+    for(let k=0;k<Math.min(sigDim,block.sig_dim);k++)sig[k]=ints[pos*block.sig_dim+k]*scale*sigScale;
+   }
+   const point={idx:p.idx,val:p.val,sig};
+   if(!hnorm(point))return null;
+   groundings.push({surface,source:'phrase-point',similarity:1,coverage:1,anchors:block.anchors[pos]||0,areas:(block.blend[pos]||[]).map(([name,weight])=>({name,weight}))});
+   return point;
+  }
   // Anchor floor for concept blends: the grounder returns a full
   // softmax blend for ANY phrase, so without a floor an ungrounded
   // phrase evaluates to a confident mixture of unrelated areas.
@@ -551,6 +581,8 @@ function createGraph(store){
   const ANCHOR_SIMILARITY_FLOOR=.6;
   async function conceptPoint(surface){
    if(concepts.has(surface))return concepts.get(surface);
+   const published=await phrasePoint(surface);
+   if(published){concepts.set(surface,published);return published}
    if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
    const report=await groundConcept(surface,directions);
    if(Number.isFinite(report.similarity)&&report.similarity<ANCHOR_SIMILARITY_FLOOR)
