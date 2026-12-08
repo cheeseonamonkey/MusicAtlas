@@ -594,7 +594,6 @@ function createGraph(store){
   // grounding fixture in scripts/arithmetic-test.js): exact
   // direction names, aliases and descriptors score 1.0, while
   // ungrounded phrases score at most ~0.57.
-  const ANCHOR_DISCLOSURE_FLOOR=.6;
   async function conceptPoint(surface){
    operandPhrases.add(phraseNorm(surface));
    if(concepts.has(surface))return concepts.get(surface);
@@ -912,6 +911,11 @@ function createGraph(store){
   merged.sort((a,b)=>b.score-a.score);
   return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
  }
+ // Disclosure floor for grounder blends, shared by arithmetic()'s
+ // grounding records and the inspector's exploratory fallback
+ // below: a blend whose best area similarity falls under it is
+ // flagged weak and disclosed, never silently trusted.
+ const ANCHOR_DISCLOSURE_FLOOR=.6;
  // --- Cross-class inspector ---
  // For any entity -- artist, area, phrase -- the lists that separate
  // it from the others, in the vocabulary of the other classes: an
@@ -930,6 +934,24 @@ function createGraph(store){
  const inspectState={vectors:new Map(),areas:new Map(),phrases:null};
  const inspectSig=()=>{const info=manifest.embeddings||{},scale=info.signals?.nn_scale,use=!!(manifest.sections.signals&&typeof scale==='number');return {use,scale:use?scale:0,dim:use?(manifest.sections.signals.dim||(info.signals?.fields||[]).length):0}};
  const cosOf=(a,b)=>{const na=hnorm(a),nb=hnorm(b);return na&&nb?hdot(a,b)/(na*nb):0};
+ // Inspector fallback for a phrase with no published point: the
+ // grounder's exploratory blend over areas, for display only. It
+ // is a sketch of where the phrase leans, never a position -- it
+ // does not enter arithmetic() or the mixed-class results. Null
+ // when the grounder has nothing either (no blend, or a best area
+ // similarity that is absent or zero): the true no-evidence case,
+ // which keeps the plain dead-end message.
+ async function exploratoryBlend(surface,directions){
+  if(!groundConcept)return null;
+  let report;
+  try{report=await groundConcept(surface,directions)}catch{return null}
+  const similarity=report?.similarity;
+  if(!Number.isFinite(similarity)||similarity<=0)return null;
+  const areas=(report.areas||[]).filter(a=>a&&Number.isFinite(a.weight)&&a.weight>0)
+   .map(a=>({name:a.name,weight:Math.round(a.weight*10000)/10000})).sort((x,y)=>y.weight-x.weight);
+  if(!areas.length)return null;
+  return {similarity,weakAnchor:similarity<ANCHOR_DISCLOSURE_FLOOR,areas};
+ }
  async function inspectVector(id){
   if(inspectState.vectors.has(id))return hclone(inspectState.vectors.get(id));
   const {use,scale,dim}=inspectSig(),ps=manifest.sections.profile_embedding,ss=use?manifest.sections.signals.block_size:1;
@@ -1018,9 +1040,16 @@ function createGraph(store){
    return {available:true,kind:'area',name:req.name,found:true,phrasesAvailable,words,artists:await inspectArtists(c,seedIds)};
   }
   if(req.kind==='phrase'){
-   if(!phrasesAvailable)return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable};
-   const hit=phrases.find(p=>p.key===phraseNorm(req.surface));
-   if(!hit)return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable};
+   const hit=phrasesAvailable?phrases.find(p=>p.key===phraseNorm(req.surface)):null;
+   if(!hit){
+    // No published point: fall back to the grounder's exploratory
+    // blend so the popup can list the genres the phrase leans
+    // toward instead of dead-ending. Marked exploratory in the
+    // payload; the renderer keeps it visibly a sketch.
+    const blend=await exploratoryBlend(req.surface,directions);
+    if(blend)return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable,exploratory:true,similarity:round(blend.similarity),weakAnchor:blend.weakAnchor,areas:blend.areas};
+    return {available:true,kind:'phrase',name:req.surface,found:false,phrasesAvailable};
+   }
    const areas=await allAreas(),areaList=[...areas].map(([name,c])=>({name,score:round(cosOf(hit.point,c))})).sort((a,b)=>b.score-a.score).slice(0,10);
    return {available:true,kind:'phrase',name:req.surface,found:true,phrasesAvailable,anchors:hit.anchors,areas:areaList,artists:await inspectArtists(hit.point)};
   }
