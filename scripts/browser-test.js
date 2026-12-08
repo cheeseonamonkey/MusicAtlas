@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {server}=require('./test-server')(process.argv[2]);
+const {server,metrics}=require('./test-server')(process.argv[2]);
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
@@ -559,5 +559,64 @@ const {server}=require('./test-server')(process.argv[2]);
    console.log('Browser passed',viewport.width,'px in',((Date.now()-started)/1000).toFixed(1),'s');
    await page.close()
   }
+
+  // --- Persistent snapshot cache + update invalidation ---
+  // The snapshot cache (Cache Storage) makes repeat visits and
+  // repeat queries answer from disk; the version check retires
+  // stored state when the snapshot or the build markers move.
+  const cpage=await browser.newPage({viewport:{width:1280,height:800},colorScheme:'dark'}),cerrors=[];
+  cpage.on('pageerror',e=>cerrors.push(e.message));
+  cpage.setDefaultTimeout(WAIT);
+  const corigin='http://127.0.0.1:'+server.address().port;
+  const driveExplore=async()=>{
+   await cpage.locator('[data-mode=explore]').click();
+   await cpage.locator('#from').fill('Tom Morello');
+   await cpage.locator('#from-options button').first().click({timeout:WAIT});
+   await cpage.locator('#submit').click();
+   await cpage.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
+  };
+  await cpage.goto(corigin+'/');
+  const snapID=await cpage.evaluate(async()=>(await (await fetch('api/v1/manifest.json')).json()).snapshot);
+  const snapCache='musicatlas-ranges-range-v1-'+snapID;
+  const cacheKeys=()=>cpage.evaluate(async name=>{const c=await caches.open(name);return (await c.keys()).map(k=>k.url)},snapCache);
+  // Warm-up starts on open, before any query: the snapshot cache
+  // appears and gains the section indexes on its own.
+  await cpage.waitForFunction(async name=>{if(!(await caches.keys()).includes(name))return false;const c=await caches.open(name);return (await c.keys()).some(k=>k.url.includes('.index.json.gz'))},snapCache,{timeout:WAIT,polling:200});
+  // Let warm-up settle (key count stable across polls) so the
+  // reload fixtures start from a fully warmed cache.
+  await cpage.waitForFunction(async name=>{const c=await caches.open(name);const n=(await c.keys()).length;const w=window.__warmSettle||(window.__warmSettle={n:-1,c:0});if(w.n===n)w.c++;else{w.n=n;w.c=0}return w.c>=2},snapCache,{timeout:WAIT,polling:400});
+  await driveExplore();
+  // (ii) Same-version reload: nothing is purged -- the snapshot
+  // cache keeps its entries and a stored result survives.
+  await cpage.evaluate(()=>localStorage.setItem('musicatlas-arith:v1:fixture',JSON.stringify({storedAt:Date.now(),snapshot:'x',version:'2',payload:{}})));
+  await cpage.reload();
+  await cpage.waitForFunction(async name=>(await caches.keys()).includes(name),snapCache,{timeout:WAIT,polling:200});
+  for(let i=0;i<8;i++){assert.ok(await cpage.evaluate(()=>!!localStorage.getItem('musicatlas-arith:v1:fixture')),'a same-version reload keeps stored results');await cpage.waitForTimeout(250)}
+  assert.ok((await cacheKeys()).some(u=>u.includes('.index.json.gz')),'a same-version reload keeps the snapshot cache');
+  // (iii) Build-marker change alone: the result cache is
+  // cleared, the snapshot data caches are retained.
+  await cpage.evaluate(()=>{const k='musicatlas-version:v1',seen=JSON.parse(localStorage.getItem(k));seen.build='range-v1@0';localStorage.setItem(k,JSON.stringify(seen))});
+  await cpage.reload();
+  await cpage.waitForFunction(()=>!localStorage.getItem('musicatlas-arith:v1:fixture'),null,{timeout:WAIT,polling:200});
+  assert.ok((await cacheKeys()).some(u=>u.includes('.index.json.gz')),'a build change retains the snapshot data caches');
+  // (i) Snapshot change: a foreign snapshot's cache is deleted,
+  // the result cache is cleared, and the page stays functional.
+  await cpage.evaluate(async()=>{const c=await caches.open('musicatlas-ranges-range-v1-aaaaaaaaaaaaaaaaaaaa');await c.put('https://example.invalid/block',new Response('x'));localStorage.setItem('musicatlas-arith:v1:fixture',JSON.stringify({storedAt:Date.now(),snapshot:'x',version:'2',payload:{}}));const k='musicatlas-version:v1',seen=JSON.parse(localStorage.getItem(k));seen.snapshot='aaaaaaaaaaaaaaaaaaaa';localStorage.setItem(k,JSON.stringify(seen))});
+  await cpage.reload();
+  await cpage.waitForFunction(async()=>!(await caches.keys()).includes('musicatlas-ranges-range-v1-aaaaaaaaaaaaaaaaaaaa')&&!localStorage.getItem('musicatlas-arith:v1:fixture'),null,{timeout:WAIT,polling:200});
+  await driveExplore();
+  // (a) With every snapshot-data request aborted at the network
+  // layer, the same query after a reload still completes, and
+  // the server sees no range requests at all: it was served
+  // entirely from the snapshot cache.
+  let dataRequests=0;
+  await cpage.route('**/api/v1/data/**',route=>{dataRequests++;route.abort()});
+  const rangesBefore=metrics().rangeRequests;
+  await cpage.goto(corigin+'/');
+  await driveExplore();
+  assert.equal(dataRequests,0,'a repeated query after reload issues no snapshot-data requests');
+  assert.equal(metrics().rangeRequests,rangesBefore,'a repeated query after reload fetches no ranges from the server');
+  assert.deepEqual(cerrors,[]);
+  await cpage.close();
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
