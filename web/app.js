@@ -554,10 +554,16 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
  // Scores read as percents; the exact cosine stays on the tooltip.
  const pct=a=>Math.round(a.score*100)+'%';
+ // One list, three classes: artists, genre areas and words are
+ // the same class of object in the space, so they share the one
+ // ranking. The small label says which class a row is; non-artist
+ // rows have no artist page, so their name opens the inspector,
+ // as does every row's inspect button.
  const row=a=>{
   const r=el('div',undefined,'artist'),s=el('span',' '+pct(a),'arith-score');
   s.title='cosine '+a.score.toFixed(3);
-  r.append(button(a.name,()=>searchArtist(a)),s,button('inspect',()=>openInspector({kind:'artist',id:a.id,name:a.name}),'inspect-btn'));
+  const req=a.kind==='genre'?{kind:'area',name:a.name}:a.kind==='word'?{kind:'phrase',surface:a.name}:{kind:'artist',id:a.id,name:a.name};
+  r.append(button(a.name,a.kind==='artist'?()=>searchArtist(a):()=>openInspector(req)),el('small',a.kind||'artist','arith-option-kind'),s,button('inspect',()=>openInspector(req),'inspect-btn'));
   return r;
  };
  // Constituent exclusion: the expression's own artists are
