@@ -409,6 +409,26 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const weak=await ArithmeticParsers.parse('Alpha but a microscopic amount more like Beta',contextualCtx);
   assert.ok(weak.ast.ops[0].dosePrior.provisional);
   assert.ok(approx(weak.ast.ops[0].magnitude,.05));
+  // A bare negation of an ungrounded phrase abstains at parse time:
+  // 'not gay' has no point in the space, and negating an ungrounded
+  // phrase does not ground it. A negation whose inner phrase IS a
+  // grounded area still mints a concept.
+  const negated=await ArithmeticParsers.parse('Alpha except not gay',editorCtx);
+  assert.equal(negated.ast,null);
+  assert.ok(negated.clauses.some(c=>!c.ok&&/negated phrase/.test(c.message||'')));
+  const groundedNegation=await ArithmeticParsers.parse('Alpha but more not metal',editorCtx);
+  assert.ok(groundedNegation.ast);
+  assert.equal(groundedNegation.ast.ops[0].kind,'concept');
+  assert.equal(groundedNegation.ast.ops[0].target,'not metal');
+
+  // Evaluator anchor gate: a concept whose best area anchor is weak
+  // abstains at evaluation instead of blending unrelated areas.
+  const weakStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  weakStore.groundConcept=async surface=>({surface,similarity:.3,areas:[{name:'metal',weight:1}]});
+  const weakGraph=createGraph(weakStore);
+  const blorp=await ArithmeticParsers.parse('Alpha but a bit more blorp',ctx);
+  assert.ok(blorp.ast);
+  await assert.rejects(weakGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}}),/insufficient musical anchor evidence/);
   console.log('contextual dose',closeOut.doseAdjustments[0],distantOut.doseAdjustments[0]);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
