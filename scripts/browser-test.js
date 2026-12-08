@@ -94,6 +94,13 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#arith-mirror .arith-target').getByText('recorded underwater',{exact:true}).waitFor({timeout:WAIT});
    assert.equal(await page.locator('#arith-mirror .bad').count(),0);
    assert.doesNotMatch(await page.locator('#arith-chips').textContent(),/30%/);
+   await editor.fill('Tom Morello but extremely more metal');
+   await page.locator('#arith-mirror .arith-target').getByText('metal',{exact:true}).waitFor({timeout:WAIT});
+   // A lexical dose carries its interpreted value in the chip:
+   // 'extremely' is the lexicon's pinned .90, not the word echoed
+   // back bare -- the user should never have to guess what a
+   // quantity word is worth.
+   await page.waitForFunction(()=>document.querySelector('#arith-chips').textContent.includes('extremely (90%)'),null,{timeout:WAIT});
    const manifest=await page.evaluate(()=>fetch('api/v1/manifest.json').then(r=>r.json()));
    const profileEncoding=manifest.sections.profile_embedding?.encoding;
    console.log('profile_embedding gate:',profileEncoding||'absent');
