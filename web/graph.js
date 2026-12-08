@@ -604,7 +604,7 @@ function createGraph(store){
    const [lo,hi]=prior.interval;
    if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<0||hi>1||lo>hi||alpha<lo||alpha>hi)return alpha;
    const applied=Math.max(lo,Math.min(hi,alpha/Math.sqrt(Math.max(d,1e-6))));
-   doseAdjustments.push({phrase:op.dosePhrase,target:op.target.name||op.target,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
+   doseAdjustments.push({phrase:op.dosePhrase,source:op.doseSource,target:op.target.name||op.target,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
    return applied;
   }
   async function applyOps(v,ops){
