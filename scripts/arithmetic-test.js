@@ -340,11 +340,13 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(suggestions.size>450);
   assert.ok(dictionary.popularArtists.filter(a=>[...suggestions].some(s=>s.startsWith(a+' '))).length>200);
 
-  // Suggestion mix: membership and compound forms are the
-  // plurality of a deal, explicit percents are rationed to at
-  // most one card in a small minority of deals, quantity words
-  // come from the lexicon only, and one deal never repeats a
-  // dosage rung.
+  // Suggestion mix: semantic sentences (artist + predicate +
+  // genre or word) dominate the deal; membership and symbolic
+  // +/- forms together are a minority flavour; bracketed
+  // placement arrays are dealt at a modest share; explicit
+  // percents are rationed to at most one card in a small
+  // minority of deals, quantity words come from the lexicon
+  // only, and one deal never repeats a dosage rung.
   const lexiconMap=new Map(Arithmetic.INTENSIFIERS);
   for(const band of Arithmetic.DOSE_BANDS)for(const w of band)
    assert.ok(lexiconMap.has(w),'dose word priced by the lexicon: '+w);
@@ -358,15 +360,48 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
    for(const n of [g,...ms])assert.ok(!/[,/]/.test(n),'grammar-safe pool name: '+n);
   }
   const poolNames=new Set(Arithmetic.MEMBERSHIP_POOL.flatMap(([g,ms])=>[g,...ms]));
+  const membersOf=new Map(),groupsOf=new Map();
+  for(const [g,ms] of Arithmetic.MEMBERSHIP_POOL){
+   membersOf.set(g,new Set(ms));
+   for(const m of ms){if(!groupsOf.has(m))groupsOf.set(m,new Set());groupsOf.get(m).add(g)}
+  }
+  const poolGroups=new Set(Arithmetic.MEMBERSHIP_POOL.map(([g])=>g));
   let seed2=23;const rng2=()=>((seed2=Math.imul(seed2,1664525)+1013904223>>>0)/4294967296);
   const deals=Array.from({length:400},()=>Arithmetic.suggestExpressions(dictionary.directions,5,rng2,dictionary.popularArtists));
   const dealt=deals.flat();
+  // A membership card names a real pool relationship: a group
+  // minus/without/except one of its own members, a person minus
+  // one of their groups, or a pool group/person joined to a
+  // pool person or one of the person's own groups.
   const isMembership=s=>{
-   const base=s.split(/ but | except | - | \+ /)[0];
-   return poolNames.has(base)&&(/ - | but without | except | \+ /.test(s));
+   let m;
+   if(m=/^(.+?) - (.+?)(?: \+ .+)?$/.exec(s))
+    return !!(membersOf.get(m[1])?.has(m[2])||groupsOf.get(m[1])?.has(m[2]));
+   if(m=/^(.+?) (?:but without|except) (.+)$/.exec(s))return !!membersOf.get(m[1])?.has(m[2]);
+   if(m=/^(.+?) \+ (.+)$/.exec(s))
+    return !!(groupsOf.get(m[1])?.has(m[2])||(poolGroups.has(m[1])&&poolNames.has(m[2])));
+   return false;
   };
+  const isArrayCard=s=>s.startsWith('[');
+  const isSymbolic=s=>!isArrayCard(s)&&!/\d+%/.test(s)&&(/ - | \+ /.test(s))&&!isMembership(s);
+  const isSemantic=s=>!isArrayCard(s)&&!/\d+%/.test(s)&&!isMembership(s)&&!isSymbolic(s);
   const membershipShare=dealt.filter(isMembership).length/dealt.length;
-  assert.ok(membershipShare>=.35,'membership plurality of the deal, got '+membershipShare);
+  const symbolicShare=dealt.filter(isSymbolic).length/dealt.length;
+  const arrayShare=dealt.filter(isArrayCard).length/dealt.length;
+  const semanticShare=dealt.filter(isSemantic).length/dealt.length;
+  assert.ok(semanticShare>=.55,'semantic sentences dominate the deal, got '+semanticShare);
+  assert.ok(membershipShare>=.03&&membershipShare<=.25,'membership is a minority flavour, got '+membershipShare);
+  assert.ok(membershipShare+symbolicShare>=.08&&membershipShare+symbolicShare<=.30,'membership + symbolic +/- stay a minority, got '+(membershipShare+symbolicShare));
+  assert.ok(arrayShare>=.04&&arrayShare<=.20,'placement arrays dealt at a modest share, got '+arrayShare);
+  for(const s of dealt.filter(isArrayCard)){
+   assert.ok(/^\[[^\[\]]+\]$/.test(s),'array card is one bracketed list: '+s);
+   const items=s.slice(1,-1).split(', ');
+   assert.ok(items.length>=2&&items.length<=3,'array card holds a small set: '+s);
+   for(const it of items)assert.ok(it.length>0,'no empty array item: '+s);
+  }
+  assert.ok(dealt.some(s=>isArrayCard(s)&&s.includes('artist:')),'some array cards name artists');
+  assert.ok(dealt.some(s=>isArrayCard(s)&&s.includes('genre:')),'some array cards name areas');
+  assert.ok(dealt.some(s=>isArrayCard(s)&&s.slice(1,-1).split(', ').some(it=>!it.includes(':'))),'some array cards carry bare words');
   const pctCards=dealt.filter(s=>/\d+%/.test(s));
   assert.ok(pctCards.length/dealt.length<=.03,'explicit % stays rare, got '+pctCards.length+'/'+dealt.length);
   for(const deal of deals)
