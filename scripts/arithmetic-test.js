@@ -1066,7 +1066,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   // compared -- artist first, then area, then phrase point --
   // with failures named, pairwise differentials over the
   // affiliation lists, and links that leave no point alone.
-  const placed=await phraseGraph.placement(['Alpha','metal','zap','No Such Thing'],dirs);
+  // (The fixture store resolves artists by MBID, as the
+  // evaluator's own refs do; name resolution is the search
+  // layer's, exercised in the browser fixtures.)
+  const placed=await phraseGraph.placement([uuid(0),'metal','zap','No Such Thing'],dirs);
   assert.equal(placed.available,true);
   assert.deepEqual(placed.items.map(i=>i.kind),['artist','genre','word']);
   assert.deepEqual(placed.items.map(i=>i.name),['Alpha','metal','zap']);
@@ -1087,9 +1090,9 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(placed.centroid.areas.length>=1&&placed.spread!==null);
   assert.ok(placed.projection.every(p=>p.position.length===3&&p.position.every(Number.isFinite)));
   // A repeated item is placed once and reported as a duplicate.
-  const dup=await phraseGraph.placement(['Alpha','alpha'],dirs);
+  const dup=await phraseGraph.placement([uuid(0),uuid(0)],dirs);
   assert.equal(dup.items.length,1);
-  assert.deepEqual(dup.duplicates,['alpha']);
+  assert.deepEqual(dup.duplicates,[uuid(0)]);
   console.log('placement fixtures passed');
   // Item 5 instrumentation: the payload carries the phase split
   // (finite rounded milliseconds; the in-memory fixture store
