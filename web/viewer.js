@@ -1,7 +1,10 @@
 /* Both renderers consume the same map model. 2D is the default; 3D is optional. */
 const palette={Person:'#55c5b5',Group:'#e6b76e',Orchestra:'#e6b76e',Choir:'#e6b76e',Unknown:'#a8b2bf'};
 const nodeColor=n=>n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
-const edgeColor=e=>e.kind==='displacement'?'#e6b76e':category(e.kind)?.color||'#637588';
+// The displacement arrow gets its own colour: the category golds
+// (#e7b966 memberships, #e6b76e groups) made it indistinguishable
+// from the member spokes it crosses.
+const edgeColor=e=>e.kind==='displacement'?'#ff6b4a':category(e.kind)?.color||'#637588';
 const size=(n,s)=>s.nodeSize*Math.min(14,4+Math.sqrt(n.degree||0)*s.degreeSize);
 function layoutData(model,settings){
  const nodes=[...model.nodes.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(n=>({...n,degree:0,group:0}));
@@ -103,9 +106,9 @@ class MapViewer {
     this.three=new ForceGraph3D(this.el,{controlType:'orbit',rendererConfig:{antialias:true}})
      .backgroundColor('#181818').showNavInfo(false).nodeId('id').nodeLabel(n=>safeLabel(hoverText(this.model,n)))
      .nodeColor(n=>n.id===this.selected?'#d9c4ff':nodeColor(n)).nodeVal(n=>Math.pow(size(n,this.settings)/4,3)).nodeThreeObjectExtend(true).nodeThreeObject(n=>labelSprite(n,this.settings))
-     .nodeResolution(8).nodeOpacity(1).linkColor(edgeColor).linkOpacity(.92).linkWidth(e=>this.hoveredEdge===e.id?1.2:.35)
+     .nodeResolution(8).nodeOpacity(1).linkColor(edgeColor).linkOpacity(.92).linkWidth(e=>this.hoveredEdge===e.id?1.6:e.kind==='displacement'?1.1:.35)
      .linkLabel(e=>safeLabel(hoverText(this.model,e,true)))
-     .onLinkHover(e=>{this.hoveredEdge=e?.id;this.three?.linkWidth(l=>l.id===this.hoveredEdge?1.2:.35)})
+     .onLinkHover(e=>{this.hoveredEdge=e?.id;this.three?.linkWidth(l=>l.id===this.hoveredEdge?1.6:l.kind==='displacement'?1.1:.35)})
      .onNodeClick(n=>this.onNode(n.id)).onLinkClick(e=>this.onLink(e.id)).enableNodeDrag(true)
      .cooldownTicks(100).onEngineStop(()=>{if(this.fitPending){this.fitPending=false;this.fit()}});
     this.measure();
@@ -129,7 +132,7 @@ class MapViewer {
     {selector:'node[root]',style:{'border-width':2,'border-color':'#b8a0eb','font-weight':600}},
     {selector:'node:selected',style:{label:n=>this.settings.labels?n.data('name'):'','underlay-color':'#b8a0eb','underlay-opacity':.24,'underlay-padding':5,'border-width':2,'border-color':'#b8a0eb','z-index':10}},
     {selector:'edge',style:{'line-color':e=>edgeColor(e.data()),width:1.2,opacity:.9,'curve-style':'bezier','z-index-compare':'manual','z-index':0}},
-    {selector:'edge[kind = "displacement"]',style:{'line-style':'dashed','target-arrow-shape':'triangle','target-arrow-color':'#e6b76e',width:2}},
+    {selector:'edge[kind = "displacement"]',style:{'line-style':'dashed','target-arrow-shape':'triangle','target-arrow-color':'#ff6b4a',width:2}},
     {selector:'edge.hover-link',style:{width:3,'z-index':1,opacity:1}},
     {selector:'node.hover-node',style:{'border-width':2,'border-color':'#b8a0eb','z-index':9,label:n=>n.data('name')}},
     {selector:'edge[kind = "cover"],edge[kind = "cover-reference"],edge[kind = "tribute"]',style:{'line-style':'dashed'}}
@@ -183,7 +186,7 @@ class MapViewer {
   const cluster=layout==='cluster',radial=layout==='radial',interesting=layout==='interesting';
   if(model.projection){
    if(this.three){
-    this.three.enableNodeDrag(false).linkDirectionalArrowLength(e=>e.kind==='displacement'?5:0);
+    this.three.enableNodeDrag(false).linkDirectionalArrowLength(e=>e.kind==='displacement'?7:0);
     this.three.graphData({nodes:nodes.map(n=>({...n,...n.initial,fx:n.initial.x,fy:n.initial.y,fz:n.initial.z})),links});
     this.fitPending=reset;
     if(reset)this.fit();
