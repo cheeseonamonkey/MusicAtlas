@@ -393,6 +393,7 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(membershipShare>=.03&&membershipShare<=.25,'membership is a minority flavour, got '+membershipShare);
   assert.ok(membershipShare+symbolicShare>=.08&&membershipShare+symbolicShare<=.30,'membership + symbolic +/- stay a minority, got '+(membershipShare+symbolicShare));
   assert.ok(arrayShare>=.04&&arrayShare<=.20,'placement arrays dealt at a modest share, got '+arrayShare);
+  console.log('suggestion mix shares: semantic '+semanticShare.toFixed(3)+' membership '+membershipShare.toFixed(3)+' symbolic '+symbolicShare.toFixed(3)+' array '+arrayShare.toFixed(3));
   for(const s of dealt.filter(isArrayCard)){
    assert.ok(/^\[[^\[\]]+\]$/.test(s),'array card is one bracketed list: '+s);
    const items=s.slice(1,-1).split(', ');
