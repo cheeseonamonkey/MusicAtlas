@@ -58,5 +58,7 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 #arith-result{margin-top:10px}
 #arith-result:empty{display:none}
 .arith-score{color:var(--muted);font-size:.85rem}
+.arith-note{color:var(--muted);font-size:.85rem}
+.arith-rest{color:var(--muted);font-size:.85rem;font-weight:normal;margin:10px 0 4px}
 
 #credits-open{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline}#credits{color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:4px;padding:16px;max-width:calc(100% - 32px)}#credits p{margin:6px 0}#credits form{margin-top:12px;text-align:right}#credits::backdrop{background:#0007}
