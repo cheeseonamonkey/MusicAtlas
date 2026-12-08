@@ -761,9 +761,64 @@ function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]
  return [...out];
 }
 
+// Suggestion selection against measured context. The context (built
+// by the client from the evaluator's arithContext, never per
+// keystroke) carries the base artist's neighbourhood scale rho, the
+// step alpha toward the current clause's resolved direction, and a
+// per-direction alpha table. Magnitude suggestions are capped at 3:
+// the lexical rungs nearest {alpha/2, alpha, min(2*alpha, 1)} -- a
+// finer, the standard and a bolder step for THIS base->target
+// distance, so a far target and a near one offer visibly different
+// trios. With no resolved target the rungs gather around fractions
+// of rho instead; with no context at all, around a fixed spread of
+// the ladder. Target suggestions are capped at 2, one per direction:
+// with alphas known, directions in the interesting band win -- a
+// step in [0.15, 0.65] changes the base meaningfully without
+// arriving at (alpha ~ 1) or barely moving toward (alpha ~ 0) the
+// target -- and nearer the band centre first; without, the first
+// two in catalog order, as before. Variety is deterministic: a hash
+// of the context key breaks near-ties between rungs and rotates the
+// trio's presentation order, stable for a given base+target+slot --
+// never a per-keystroke reshuffle, never Math.random.
+const ctxHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296};
+function selectMagnitudes(pool,context,slot){
+ const item=c=>({value:c.value,role:'magnitude',start:c.start,end:c.end});
+ if(pool.length<=3&&!context)return pool.map(item);
+ const points=context?.alpha!=null?[context.alpha/2,context.alpha,Math.min(2*context.alpha,1)]
+  :context?.rho!=null?[context.rho/2,context.rho,Math.min(2*context.rho,1)].map(x=>Math.min(1,Math.max(.02,x)))
+  :[.25,.5,.85];
+ const key=(context?.key||'static')+'|'+slot,chosen=[],used=new Set();
+ for(const t of points){
+  let best=null,bestScore=Infinity;
+  for(const c of pool){
+   if(c.mag==null||used.has(c))continue;
+   const score=Math.abs(c.mag-t)+ctxHash(key+'|'+c.value)*.001;
+   if(score<bestScore){bestScore=score;best=c}
+  }
+  if(best){used.add(best);chosen.push(best)}
+ }
+ const rot=Math.floor(ctxHash(key+'|order')*3);
+ if(rot===1)chosen.reverse();
+ else if(rot===2&&chosen.length===3)chosen.push(chosen.shift());
+ for(const c of pool){if(chosen.length>=3)break;if(!used.has(c)){used.add(c);chosen.push(c)}}
+ return chosen.slice(0,3).map(item);
+}
+function selectTargets(pool,context){
+ const byDir=new Map();
+ for(const c of pool){if(!byDir.has(c.dir))byDir.set(c.dir,[]);byDir.get(c.dir).push(c)}
+ let groups=[...byDir.entries()].map(([dir,cs],i)=>({rep:cs.find(c=>c.value===dir)||cs[0],alpha:context?.dirAlpha?.[dir]??null,i}));
+ if(context?.dirAlpha){
+  const band=a=>a==null?Infinity:a<.15?.15-a:a>.65?a-.65:0;
+  const centre=a=>a==null?Infinity:Math.abs(a-.4);
+  const cmp=(x,y)=>x<y?-1:x>y?1:0;
+  groups.sort((x,y)=>cmp(band(x.alpha),band(y.alpha))||cmp(centre(x.alpha),centre(y.alpha))||x.i-y.i);
+ }
+ return groups.slice(0,2).map(g=>({value:g.rep.value,role:'target',start:g.rep.start,end:g.rep.end}));
+}
+
 // Caret-local completion. Ranges are in original UTF-16 offsets; only
 // the selected fragment is replaced. Names may contain spaces/hyphens.
-function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[],priors={}){
+function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[],priors={},context=null){
  caret=Math.max(0,Math.min(text.length,caret));
  const before=text.slice(0,caret);
  let start=0;
@@ -792,30 +847,54 @@ function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[],priors={
  // Extend only through the current unfinished word (not the following clause).
  let end=caret;
  while(end<text.length&&/[\p{L}\p{N}'’%.-]/u.test(text[end]))end++;
- const items=[],seen=new Set();
- const add=(value,role,from=at)=>{
+ const seen=new Set(),relItems=[],magPool=[],tgtPool=[];
+ const matches=(value,from)=>{
   const k=normalizeName(value),key=normalizeName(text.slice(from,caret));
-  if(k===key||seen.has(k)||!k.startsWith(key))return;
-  seen.add(k);items.push({value,role,start:from,end});
+  return k!==key&&!seen.has(k)&&k.startsWith(key)?k:null;
+ };
+ const add=(value,role,from=at)=>{
+  const k=matches(value,from);if(!k)return;
+  seen.add(k);relItems.push({value,role,start:from,end});
+ };
+ // Magnitude and target candidates are collected rather than
+ // appended: each group is capped and chosen against the measured
+ // context (selectMagnitudes / selectTargets above), then the
+ // groups assemble in the order the dropdown has always shown --
+ // relations, magnitudes, targets.
+ const magValue=value=>{
+  const numeric=/^([\d.]+)%$/.exec(value);
+  if(numeric)return Number(numeric[1])/100;
+  if(INTENSIFIER_MAP.has(value))return INTENSIFIER_MAP.get(value);
+  const prior=priors[value];
+  return prior&&Array.isArray(prior.interval)?(prior.interval[0]+prior.interval[1])/2:null;
+ };
+ const addMag=(value,from=at)=>{
+  const k=matches(value,from);if(!k)return;
+  seen.add(k);magPool.push({value,start:from,end,mag:magValue(value)});
+ };
+ const addTgt=(value,dir)=>{
+  const k=matches(value,at);if(!k)return;
+  seen.add(k);tgtPool.push({value,dir,start:at,end});
  };
  const common=['slightly','a bit more','somewhat','a lot more','very','extremely'];
  const lexical=[...new Set([...common,...quantities.map(([w])=>w),...Object.keys(priors)])].filter(w=>!aliases.includes(w));
  const relations=['more like','less like','toward','away from','more similar to','less similar to'];
  if(slot==='clause'||slot==='magnitude'){
   if(slot==='clause')for(const value of relations)add(value,'relation');
-  for(const value of [...(slot==='magnitude'?['10%','25%','50%','100%','150%']:[]),...lexical,...DOSE_REFERENCE.keys()])add(value,'magnitude');
+  for(const value of [...(slot==='magnitude'?['10%','25%','50%','100%','150%']:[]),...lexical,...DOSE_REFERENCE.keys()])addMag(value);
  }
  // A shorter recognised quantity may be the prefix of a longer one.
  // Offer the longer phrase without eating the already typed prefix.
  if(slot==='target'&&start>0){
-  for(const value of [...relations,...lexical])add(value,relations.includes(value)?'relation':'magnitude',start);
+  for(const value of [...relations,...lexical]){if(relations.includes(value))add(value,'relation',start);else addMag(value,start)}
   if(!/\b(?:more|less|like|towards?|away from|similar to)\s*$/i.test(text.slice(start,at)))for(const value of relations)add(value,'relation',at);
  }
  if(slot!=='origin'&&slot!=='magnitude'){
   for(const d of directions){
-   for(const value of [d.name,d.phrase,...(d.aliases||[])].filter(Boolean))add(value,'target');
+   for(const value of [d.name,d.phrase,...(d.aliases||[])].filter(Boolean))addTgt(value,d.name);
   }
  }
+ const items=[...relItems,...selectMagnitudes(magPool,context,slot),...selectTargets(tgtPool,context)];
  return {start:at,end,fragment,slot,items:items.slice(0,8),artist:slot!=='magnitude'&&fragment.trim().length>=2};
 }
 
