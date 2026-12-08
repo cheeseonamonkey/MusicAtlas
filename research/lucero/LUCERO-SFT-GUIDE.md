@@ -910,3 +910,56 @@ locked natural-language benchmark. Separate candidate span supervision
 from actual span extraction and evaluate both. The prior 550K deployment
 budget remains the target; these standalone pilot sizes are not additive
 production parameter commitments.
+
+## Compact compiler: span extraction and profile bridge
+
+Research measurements: [compact-compiler-results.json](compact-compiler-results.json).
+The existing 107,818-parameter compiler (3D factorized lexical table
+included, tokenizer/map excluded) is now preceded by a 4,418-parameter
+relative-attention BIO tagger. It predicts origin, target, magnitude and
+modifier spans directly, using fixed lexical sketches, external predicted
+POS, position, and overlapping exact lexicon hints. It is not a literal
+S/P/O parser. The POS tagger and dictionary have separate runtime costs.
+
+- IDIOTO 1.3.0: five 48-update screens, then 360 updates on selected tagger.
+  Exact spans: .99125 dev, .77875 origin-middle diagnostic; span F1
+  .99684/.93584. Same 6,500/800/800 group-disjoint, masked-string-deduped
+  compiler dataset; familiar templates are still synthetic. The diagnostic
+  has already been inspected and is not a locked final test.
+- All 15 nonempty combinations of derived/fusion, operand, magnitude and
+  modifier parameter groups screened (24 updates), plus all+trunk.
+  Output heads together selected by dev joint score, 120 recovery updates.
+  End-to-end joint score at .1 alpha tolerance .5025 dev, .12625 diagnostic.
+  No gold candidate spans in inference; incomplete candidate sets count
+  as failures. Generalization remains inadequate.
+- Slot-local explicit magnitude/direction evidence reduces exact-dose MAE
+  from .15861/.52125 to .0000125/.00611 among completely extracted graphs.
+  Two derived projections and learned gate (233 parameters) are worse:
+  .000885/.00940. Prefer deterministic evidence for supported syntax;
+  those synthetic targets inherit the same lexical anchor values. This
+  does not establish human-calibrated subjective magnitude. Unknown,
+  contextual, negated and constraint cases need distinct semantics.
+- SimHash 64-bit character 2/3-grams (Hamming <=12, runner-up margin >=4)
+  covers .408 of 3,619 synthetic typos, precision .991. The guarded
+  single-edit index covers .950 with no synthetic errors; 4/244
+  challenging held-out real words falsely corrected. Keep spelling
+  suggestions slot-local, never silently rewrite artist identity.
+- The atlas `profile` range section contains metadata, not W² coordinates.
+  Reconstructed normalized W² artist rows from the union of the previous
+  doctrine-weighted topology halves. Of 800 diagnostic queries, 138
+  qualified for exact-name-resolved explicit artist movement without
+  predicted modifiers or areas. 80 randomly sampled qualified queries
+  were projected; all 80 had matching origin/target MBIDs and signed
+  alphas, and none omitted gold modifier bindings. Sequential affine
+  arithmetic, no nearest-neighbor search or fitted word/area geometry.
+  This is restricted-subset feasibility, not whole-query accuracy.
+
+The combined learned parameter budget is 112,236 including lexical
+factors and front end (no learned magnitude gate). Source scripts,
+weights, generated data and complete outputs are preserved in the VPS
+research cache, `lucero/potion-400k`; hashes in the results file. The
+bridge is not integrated into the web parser. Before deployment: recover
+the raw word harvest; implement a portable feature/resolver path;
+evaluate a new natural-query holdout, modifier transforms, reference
+resolution and out-of-vocabulary entities; measure real resource cost;
+do not silently execute incomplete or unresolved graphs.
