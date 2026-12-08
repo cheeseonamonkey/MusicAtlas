@@ -518,6 +518,11 @@ function createGraph(store){
   }
   const joint=async id=>(await jointMany([id]))[0];
   const warnings=[],resolved=new Map(),doseAdjustments=[],groundings=[],seedIDs=new Set(),sources=new Set();
+  // Operands of the expression, by class, for the mixed-class
+  // results merge: direction targets and the areas a concept
+  // blended over (operandAreas), and concept surfaces that
+  // resolved to phrase points (operandPhrases, phraseNorm keys).
+  const operandAreas=new Set(),operandPhrases=new Set();
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
@@ -571,31 +576,26 @@ function createGraph(store){
    }
    const point={idx:p.idx,val:p.val,sig};
    if(!hnorm(point))return null;
-   groundings.push({surface,source:'phrase-point',similarity:1,anchorSimilarity:1,weakAnchor:false,coverage:1,anchors:block.anchors[pos]||0,areas:(block.blend[pos]||[]).map(([name,weight])=>({name,weight}))});
+   groundings.push({surface,source:'phrase-point',similarity:1,coverage:1,anchors:block.anchors[pos]||0,areas:(block.blend[pos]||[]).map(([name,weight])=>({name,weight}))});
    return point;
   }
-  // Disclosure floor for concept blends: the grounder returns a
-  // full softmax blend for ANY phrase, so a weakly anchored phrase
-  // evaluates to a mixture of barely-related areas. That is a
-  // legitimate use (loose descriptor phrases are the point of the
-  // tab), so the blend evaluates -- but the anchor similarity
-  // rides along on the grounding record, anything under this
-  // floor is flagged weak, and the UI discloses it. Refusal is
-  // reserved for no anchor at all: similarity absent or zero, or
-  // no area with profile evidence. Measured anchors (see the
-  // grounding fixture in scripts/arithmetic-test.js): exact
-  // direction names, aliases and descriptors score 1.0, while
-  // ungrounded phrases score at most ~0.57.
-  const ANCHOR_DISCLOSURE_FLOOR=.6;
+  // Anchor floor for concept blends: the grounder returns a full
+  // softmax blend for ANY phrase, so without a floor an ungrounded
+  // phrase evaluates to a confident mixture of unrelated areas.
+  // Measured anchors (scripts/arithmetic-test.js grounding fixture):
+  // exact direction names, aliases and descriptors score 1.0, while
+  // ungrounded phrases score at most ~0.57. A concept whose best
+  // area anchor falls below this floor abstains instead of blending.
+  const ANCHOR_SIMILARITY_FLOOR=.6;
   async function conceptPoint(surface){
+   operandPhrases.add(phraseNorm(surface));
    if(concepts.has(surface))return concepts.get(surface);
    const published=await phrasePoint(surface);
    if(published){concepts.set(surface,published);return published}
    if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
    const report=await groundConcept(surface,directions);
-   const similarity=report.similarity;
-   if(!Number.isFinite(similarity)||similarity<=0)
-    throw Error('Embedded “'+surface+'”, but it has no musical anchor in this snapshot.');
+   if(Number.isFinite(report.similarity)&&report.similarity<ANCHOR_SIMILARITY_FLOOR)
+    throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence (best area similarity '+Math.round(report.similarity*100)+'%).');
    let acc=null,total=0;const sig=new Float32Array(sigDim),used=[];
    const areaPoints=await Promise.all(report.areas.map(area=>areaCentroid(area.name)));
    for(let i=0;i<report.areas.length;i++){
@@ -606,15 +606,15 @@ function createGraph(store){
     for(let i=0;i<p.val.length;i++)p.val[i]*=w;
     acc=acc?spUnion(acc,p,(x,y)=>x+y):p;
     for(let i=0;i<sigDim;i++)sig[i]+=w*point.sig[i];
-    total+=w;used.push(area);
+    total+=w;used.push(area);operandAreas.add(area.name);
    }
-   if(!acc)throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence ('+Math.round(total*100)+'% coverage).');
+   if(!acc||total<.5)throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence ('+Math.round(total*100)+'% coverage).');
    for(let i=0;i<acc.val.length;i++)acc.val[i]/=total;
    for(let i=0;i<sigDim;i++)sig[i]/=total;
    const point={idx:acc.idx,val:acc.val,sig};
    if(!hnorm(point))throw Error('Empty musical projection for: '+surface);
    concepts.set(surface,point);
-   groundings.push({...report,coverage:total,areas:used,anchorSimilarity:similarity,weakAnchor:similarity<ANCHOR_DISCLOSURE_FLOOR});
+   groundings.push({...report,coverage:total,areas:used});
    return point;
   }
   // The popularity axis is a push along the signals block's popularity
@@ -663,6 +663,7 @@ function createGraph(store){
       v.sig[i]+=op.sign*f;
       continue;
      }
+     if(op.kind==='direction')operandAreas.add(op.target);
      const c=op.kind==='concept'?await conceptPoint(op.target):await areaCentroid(op.target);
      if(!c)throw Error('Direction unavailable in this snapshot: '+op.target);
      // Movement toward / away from the area's centroid: the step is the
@@ -729,6 +730,7 @@ function createGraph(store){
    let v;
    if(node.base.kind==='artist')v=await artistPoint(node.base.target);
    else{
+    if(node.base.kind==='direction')operandAreas.add(node.base.target);
     v=node.base.kind==='concept'?await conceptPoint(node.base.target):await areaCentroid(node.base.target);
     if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
     v=hclone(v);
@@ -815,7 +817,34 @@ function createGraph(store){
    {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
   const projection=projectPoints(points);
-  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
+  // Mixed-class results: genre areas and phrase points are the
+  // same class of object as artist points in this space, so they
+  // are scored with the same joint cosine and merged into the one
+  // list by score alone -- no quotas, no class boosting. Areas are
+  // scored exhaustively (every direction's centroid, not the
+  // artist candidate funnel); phrases likewise, via the
+  // inspector's loader for the published points. The expression's
+  // own operands are excluded, as artist operands already are:
+  // direction targets, concept surfaces, and the areas a concept
+  // blended over are inputs, not answers.
+  const round4=x=>Math.round(x*10000)/10000;
+  const merged=people.map((a,i)=>({...a,kind:'artist',score:round4(top[i][1])}));
+  for(const name of Object.keys(directions)){
+   if(operandAreas.has(name))continue;
+   const c=await areaCentroid(name),cn=c?hnorm(c):0;
+   if(cn)merged.push({kind:'genre',name,score:round4(hdot(unit,c)/cn)});
+  }
+  const phrasePoints=await inspectPhrases();
+  if(phrasePoints){
+   const operandSurfaces=new Set([...operandAreas].map(phraseNorm));
+   for(const p of phrasePoints){
+    if(operandPhrases.has(p.key)||operandSurfaces.has(p.key))continue;
+    const cn=hnorm(p.point);
+    if(cn)merged.push({kind:'word',name:p.key,score:round4(hdot(unit,p.point)/cn)});
+   }
+  }
+  merged.sort((a,b)=>b.score-a.score);
+  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
  }
  // --- Cross-class inspector ---
  // For any entity -- artist, area, phrase -- the lists that separate
