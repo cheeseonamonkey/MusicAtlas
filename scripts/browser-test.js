@@ -188,6 +188,58 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:WAIT});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
+    // Refresh discipline: nothing persists until a calculation
+    // has FINISHED, a restore honours only a complete,
+    // well-formed record, and a restored view renders its text
+    // -- the list, the mirror and the graph labels -- exactly
+    // as the freshly computed view did.
+    await page.locator('[data-mode=arithmetic]').click();
+    await editor.fill('Tom Morello but more like David Bowie');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:WAIT});
+    const freshHTML=await page.locator('#arith-result').innerHTML();
+    await settle(page);
+    const labelSet=()=>page.evaluate(()=>viewer.cy.nodes().map(n=>[n.id(),n.style('label')]).sort((a,b)=>a[0]<b[0]?-1:1));
+    const freshLabels=await labelSet();
+    assert.ok(freshLabels.some(([,l])=>l),'the freshly computed view shows graph labels');
+    // A reload restores the finished view with identical text:
+    // same list markup, same visible mirror text, same set of
+    // graph labels at the fitted zoom.
+    await page.reload();
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,freshHTML,{timeout:WAIT});
+    assert.equal(await page.locator('#arith-mirror').textContent(),'Tom Morello but more like David Bowie','a reload restores the query text visibly in the mirror');
+    await settle(page);
+    assert.deepEqual(await labelSet(),freshLabels,'a reload shows the same graph labels as the fresh compute');
+    // A corrupted cache record is discarded, never rendered:
+    // the entry is evicted and the query recomputes to the same
+    // view, instead of the restore throwing over a partial
+    // payload and leaving the page on a filled form with no
+    // result -- on every refresh, identically.
+    await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.payload={out:{available:true,results:'not-an-array'},memberIds:null,edges:null};localStorage.setItem(k,JSON.stringify(e))});
+    const errorsBefore=errors.length;
+    await page.reload();
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,freshHTML,{timeout:WAIT});
+    assert.equal(errors.length,errorsBefore,'a corrupted cache record restores by recomputing, without a page error');
+    // A refresh DURING a compute persists nothing for the
+    // interrupted query: no fragment state, no cache entry, no
+    // phantom result and no stuck spinner -- the page comes up
+    // on the last finished view, and the interrupted query
+    // still computes cleanly afterwards, persisting only once
+    // it has finished. The reload is issued in the same task as
+    // the click, before any compute continuation can run, so
+    // the interruption is genuinely mid-flight.
+    const interrupted='David Bowie but more like Tom Morello';
+    await editor.fill(interrupted);
+    await page.evaluate(()=>{document.querySelector('#arith-run').click();location.reload()});
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,freshHTML,{timeout:WAIT});
+    assert.equal(errors.length,errorsBefore,'a mid-compute refresh produces no page error');
+    assert.notEqual(new URLSearchParams(new URL(page.url()).hash.replace(/^#/,'')).get('q'),interrupted,'a mid-compute refresh writes no fragment state for the interrupted query');
+    assert.equal(await page.evaluate(t=>Object.keys(localStorage).some(k=>k.includes(t)),interrupted),false,'a mid-compute refresh writes no cache entry for the interrupted query');
+    assert.equal(await page.locator('#status .spinner').count(),0,'a mid-compute refresh leaves no stuck spinner');
+    await editor.fill(interrupted);
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(t=>new URLSearchParams(location.hash.replace(/^#/,'')).get('q')===t,interrupted,{timeout:WAIT});
+    assert.equal(await page.evaluate(t=>Object.keys(localStorage).some(k=>k.includes(t)),interrupted),true,'the interrupted query persists only after it finishes');
     // Constituent exclusion over a multi-edge member shape:
     // members who carry edges of their own rank in the unfiltered
     // results, so exclusion and the disclosure line have something
