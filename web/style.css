@@ -7,6 +7,9 @@
 #proj-legend .proj-chip{padding:1px 4px;border-radius:3px;border:1px solid var(--line)}
 #proj-legend .area-chip{background:color-mix(in srgb,CanvasText 7%,Canvas)}
 #proj-legend .member-chip{border:1px dashed #4f7a70}
+#proj-density{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+.proj-density-item{display:inline-flex;gap:5px;align-items:center;font-size:.72rem;color:var(--muted)}
+.proj-density-item input[type=range]{width:64px;padding:0;margin:0}
 
 .loading{display:flex;align-items:center;gap:9px;color:var(--muted)}.spinner{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex:none}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}.options p{padding:8px;margin:0}.evidence-record{padding:7px 0;border-top:1px solid var(--line)}.evidence-record p{font-size:.9rem;margin:2px 0;color:var(--muted)}
 
