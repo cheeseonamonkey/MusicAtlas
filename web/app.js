@@ -407,6 +407,11 @@ for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSetti
 
 // --- Artist arithmetic ---
 let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithExemplars={},arithPopularArtists=[],arithQuantityPriors={},arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false,arithDirty=false;
+// Background-resilience state (Item 6): when the tab was last
+// seen making compute progress, the flight that was in progress
+// when the document was hidden, and the query text the one
+// automatic restart has already been spent on.
+let arithProgressAt=0,arithHiddenFlight=null,arithRetriedFor=null;
 // The query box is the user's text, not the tab's: once they have
 // typed anything into it, no code path may ever write to it again --
 // no completion acceptance, no correction chip, no example card
@@ -523,7 +528,7 @@ function closeArithSuggestions(){
  $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
 }
 function invalidateArith(){
- arithLastRender=null;
+ arithLastRender=null;arithHiddenFlight=null;arithRetriedFor=null;
  if(model.projection)clearMap();
  if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
  arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
@@ -848,6 +853,12 @@ async function runArith(){
  if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);return}
  const opt=begin('Computing arithmetic…'),run=operation;
  arithRun=run;
+ // Liveness for the background-resilience check below: every
+ // progress callback from this compute (and the neighbour /
+ // map-link calls that share its options) stamps arithProgressAt.
+ const rawProgress=opt.progress;
+ arithProgressAt=Date.now();
+ opt.progress=p=>{arithProgressAt=Date.now();rawProgress?.(p)};
  try{
   const out=await api('/api/arithmetic',{ast:result.ast},opt);
   if(opt.signal.aborted)return;
@@ -906,6 +917,32 @@ $('arith-input').addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','Home
 document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))closeArithSuggestions()});
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
+// Background resilience (Item 6): a discarded tab resurrects
+// through the URL -- applyURL refills the query and auto-runs, and
+// runArith answers from the result cache before computing, so a
+// reload lands back on the result. A tab that was only frozen
+// (hidden, not discarded) can leave its worker stalled with the
+// spinner up and no error: if a compute was in flight when the
+// document hid and, a few seconds after it becomes visible again,
+// it still has made no progress since hiding, restart it ONCE
+// from the current query text. The restart reads the input; it
+// never writes it. A second stall is left alone -- the UI keeps
+// its honest state (status line, Cancel, query intact).
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  if(arithRun)arithHiddenFlight={text:$('arith-input').value,at:Date.now()};
+  return;
+ }
+ const flight=arithHiddenFlight;arithHiddenFlight=null;
+ if(!flight)return;
+ setTimeout(()=>{
+  if(!arithRun||$('arith-input').value!==flight.text)return;
+  if(arithProgressAt>flight.at||arithRetriedFor===flight.text)return;
+  arithRetriedFor=flight.text;
+  arithRun.abort();
+  runArith();
+ },3000);
+});
 dealSuggestions();
 const arithDataReady=fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
  if(!d)return;
