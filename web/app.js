@@ -545,6 +545,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   g.areas.forEach((a,i)=>{if(i)p.append(' · ');p.append(link(a.name,{kind:'area',name:a.name}),' ≈'+Math.round(a.weight*100)+'%')});
   if(g.coverage<.999)p.append(' · incomplete anchor coverage');
   panel.append(p);
+  if(g.weakAnchor)panel.append(el('p','Weak anchor: “'+g.surface+'” sits only loosely in the space (best area similarity '+Math.round(g.anchorSimilarity*100)+'%) — treat the result as a sketch.','arith-note'));
  }
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(out.dispersion)panel.append(el('p','Neighbour spread: the '+out.dispersion.neighbours+' closest neighbours sit about ±'+out.dispersion.halfAngle+'° from the result, on average. A wide spread means sparse territory.','arith-note'));
