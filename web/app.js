@@ -62,6 +62,7 @@ function syncDimension(){for(const b of $('dimension').querySelectorAll('button'
 function draw(fit=false,relayout=true){
  $('network').hidden=false;$('map-tools').hidden=false;$('export').disabled=false;
  $('proj-legend').hidden=!model.projection;
+ $('proj-density').hidden=!model.projection;
  viewer.mode(dimension);viewer.update(model,fit,relayout);
  $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
  $('grow').hidden=!staticMode||model.projection;$('shuffle').hidden=!staticMode||!rootID;
@@ -762,7 +763,9 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  for(const [kind,label] of [['artist','Artists'],['genre','Genres'],['word','Words']]){
   const b=button(label,()=>{
    arithClassFilter[kind]=!arithClassFilter[kind];
-   if(arithLastRender)renderArithComputed(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName,arithLastRender.edges);
+   // The list's toggles re-render the list only: the graph
+   // carries its own density sliders and does not mirror them.
+   if(arithLastRender)renderArithResult(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName);
   });
   b.setAttribute('aria-pressed',String(arithClassFilter[kind]));
   filterRow.append(b);
@@ -775,7 +778,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  // so the toggle is disabled rather than pretend to filter.
  const memberBtn=button('Members',()=>{
   arithMemberFilter=!arithMemberFilter;
-  if(arithLastRender)renderArithComputed(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName,arithLastRender.edges);
+  if(arithLastRender)renderArithResult(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName);
  });
  memberBtn.setAttribute('aria-pressed',String(arithMemberFilter));
  if(!memberIds.size)memberBtn.disabled=true;
@@ -951,20 +954,63 @@ const arithClassFilter={artist:true,genre:false,word:false};
 // cache key does not change.
 let arithMemberFilter=false;
 let arithLastRender=null,arithProjMemberCount=0;
-// The projection obeys the same filters as the results list --
-// one predicate, applied to points here exactly as
-// renderArithResult applies it to rows: the origin and the
-// result are the expression itself and always stay; concept
-// points are words; artist points need the Artists class, and
-// members of the base additionally need the Members toggle.
+// The projection does NOT mirror the results list's filters.
+// The list is a ranking to read; the graph is a space to look
+// at, and it carries its own per-class density instead: four
+// sliders in the map-tools row (Artists / Genres / Words /
+// Members) each keep the top-K points of their class by score,
+// K set by the slider. The surfaces are deliberately decoupled
+// -- list toggles re-render the list only, slider moves
+// re-render the projection only, and neither recomputes. Caps
+// are counts, Infinity meaning "all of this class"; a fresh
+// compute resets them to the defaults (artists, genres and
+// words all shown; members none -- the constituent exclusion
+// is the graph's default too). The origin and the result are
+// the expression itself, not class members, and always stay;
+// concept points are the Words class; members are artist
+// points in the base's member set, classed apart from Artists
+// so the two caps are independent. Genre areas are not points:
+// the Genres cap limits how many of the areas the kept points
+// form are shaded, strongest affiliation first.
+const PROJ_CLASS_MAX=40;
+const arithProjCaps={artist:Infinity,genre:Infinity,word:Infinity,member:0};
+function resetProjCaps(){arithProjCaps.artist=arithProjCaps.genre=arithProjCaps.word=Infinity;arithProjCaps.member=0}
+// Operand points (targets) carry no score: they are part of
+// the expression, so they rank ahead of scored neighbours
+// within their class.
+const projScore=p=>p.score===undefined?Infinity:p.score;
 function projectionKeep(out,memberIds){
- const keep=new Set();
+ const keep=new Set(),byClass={artist:[],word:[],member:[]};
  for(const p of out.projection||[]){
   if(p.role==='origin'||p.role==='result'){keep.add(p.id);continue}
-  if(p.role==='concept'){if(arithClassFilter.word)keep.add(p.id);continue}
+  if(p.role==='concept'){byClass.word.push(p);continue}
   if(p.virtual)continue;
-  if(!arithClassFilter.artist)continue;
-  if(memberIds.has(p.id)&&!arithMemberFilter)continue;
+  byClass[memberIds.has(p.id)?'member':'artist'].push(p);
+ }
+ for(const cls of ['artist','word','member']){
+  const ranked=byClass[cls].sort((a,b)=>projScore(b)>projScore(a)?1:projScore(b)<projScore(a)?-1:0);
+  for(const p of ranked.slice(0,Math.min(arithProjCaps[cls],PROJ_CLASS_MAX)))keep.add(p.id);
+ }
+ return keep;
+}
+// The areas the Genres cap lets through: the distinct areas
+// over the kept points, ranked by strongest affiliation.
+function projectionAreas(out,keep){
+ const best=new Map();
+ for(const p of out.projection||[]){
+  if(!keep.has(p.id)||!p.area)continue;
+  if(!best.has(p.area)||(p.areaScore||0)>best.get(p.area))best.set(p.area,p.areaScore||0);
+ }
+ const ranked=[...best.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));
+ return new Set(ranked.slice(0,Math.min(arithProjCaps.genre,PROJ_CLASS_MAX)).map(([name])=>name));
+}
+// The fetch-time keep for map links: every point the sliders
+// could ever show, so a slider move never needs a refetch --
+// the stored edges are filtered by the live keep at draw time.
+function projectionFetchKeep(out){
+ const keep=new Set();
+ for(const p of out.projection||[]){
+  if(p.virtual&&p.role!=='concept'&&p.role!=='result')continue;
   keep.add(p.id);
  }
  return keep;
@@ -975,23 +1021,72 @@ function pruneDanglingLinks(){
 }
 function updateProjLegend(){
  const memberChip=$('proj-member-chip'),areaChip=$('proj-area-chip');
- if(memberChip)memberChip.hidden=!(arithProjMemberCount&&arithMemberFilter);
- if(areaChip)areaChip.hidden=!arithClassFilter.genre;
+ if(memberChip)memberChip.hidden=!(arithProjMemberCount&&arithProjCaps.member>0);
+ if(areaChip)areaChip.hidden=!model.genreAreas;
+}
+// --- Projection density sliders ---
+// One slider per class in the map-tools row, built once and
+// re-synced on every projection draw: the max is the class's
+// count in the current render (capped at PROJ_CLASS_MAX), the
+// value the live cap clamped to it. A move updates the cap and
+// re-renders the current view -- home or embedded -- from its
+// stored arguments.
+const projSliderEls={};
+function projSlider(cls,label){
+ const wrap=el('label',undefined,'proj-density-item'),text=el('span',label+' 0'),input=document.createElement('input');
+ input.type='range';input.min='0';input.step='1';input.max='0';input.value='0';input.dataset.class=cls;
+ input.setAttribute('aria-label',label+' shown on the graph');
+ input.addEventListener('input',()=>{
+  arithProjCaps[cls]=Number(input.value);
+  text.textContent=label+' '+input.value;
+  const v=arithCurrentView||arithLastRender;
+  if(v)drawProjection(v.out,v.memberIds,v.edges);
+ });
+ wrap.append(text,input);
+ $('proj-density').append(wrap);
+ return {input,text,label};
+}
+function syncProjSliders(out,memberIds){
+ const counts={artist:0,genre:0,word:0,member:0},areas=new Set();
+ for(const p of out?.projection||[]){
+  if(p.area)areas.add(p.area);
+  if(p.role==='origin'||p.role==='result')continue;
+  if(p.role==='concept'){counts.word++;continue}
+  if(p.virtual)continue;
+  counts[memberIds.has(p.id)?'member':'artist']++;
+ }
+ counts.genre=areas.size;
+ for(const [cls,label] of [['artist','Artists'],['genre','Genres'],['word','Words'],['member','Members']]){
+  const s=projSliderEls[cls]||(projSliderEls[cls]=projSlider(cls,label));
+  const max=Math.min(counts[cls],PROJ_CLASS_MAX),value=Math.min(arithProjCaps[cls],max);
+  s.input.max=String(max);s.input.value=String(value);
+  s.text.textContent=label+' '+value;
+ }
 }
 // The current map view: the expression's own compute (the home
 // view), or a neighbourhood embedded from it -- Embed
 // neighbourhood pushes the previous view and Back pops it.
-// Filter toggles always act on the home view: they re-render
-// via renderArithComputed, which resets the stack.
+// Slider moves act on the current view, whichever it is; the
+// list's toggles never touch the map at all.
 let arithCurrentView=null,arithViewStack=[];
 function drawProjection(out,memberIds,edges){
  clearMap();
- model.genreAreas=arithClassFilter.genre;
  arithProjMemberCount=memberIds.size;
+ syncProjSliders(out,memberIds);
+ const keep=out.projection?.length?projectionKeep(out,memberIds):new Set();
+ const areas=out.projection?.length?projectionAreas(out,keep):new Set();
+ model.genreAreas=areas.size>0;
  if(out.projection?.length){
   model.projection=true;
-  const keep=projectionKeep(out,memberIds);
-  for(const p of out.projection)if(keep.has(p.id))model.addNode(memberIds.has(p.id)&&!p.virtual?{...p,member:true}:p);
+  for(const p of out.projection){
+   if(!keep.has(p.id))continue;
+   let node=memberIds.has(p.id)&&!p.virtual?{...p,member:true}:p;
+   // An area past the Genres cap loses its shading here: the
+   // renderers form areas from the points' area fields, so a
+   // point outside the shown areas carries none.
+   if(node.area&&!areas.has(node.area))node={...node,area:undefined};
+   model.addNode(node);
+  }
   const origin=out.projection.find(p=>p.role==='origin');
   if(origin&&keep.has('expression:result'))model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
   draw(true);
@@ -1000,6 +1095,7 @@ function drawProjection(out,memberIds,edges){
  updateProjLegend();
 }
 function renderArithComputed(out,memberIds,baseName,edges){
+ resetProjCaps();
  arithLastRender={out,memberIds,baseName,edges};
  arithViewStack=[];arithCurrentView={out,memberIds,baseName,edges};
  renderArithResult(out,memberIds,baseName);
@@ -1043,7 +1139,7 @@ async function embedNeighbourhood(n){
   }
   let edges=null;
   if(out.projection?.length){
-   const keep=projectionKeep(out,memberIds);
+   const keep=projectionFetchKeep(out);
    const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
    edges=await api('/api/map-links',{artists,mask:31},opt);
    if(opt.signal.aborted)return;
@@ -1098,7 +1194,7 @@ async function runArith(){
   let edges=null;
   renderArithComputed(out,memberIds,baseName,null);
   if(out.projection?.length){
-   const keep=projectionKeep(out,memberIds);
+   const keep=projectionFetchKeep(out);
    const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
    edges=await api('/api/map-links',{artists,mask:31},opt);
    if(opt.signal.aborted)return;
