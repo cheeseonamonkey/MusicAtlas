@@ -42,9 +42,20 @@ def build():
             assert key not in names or names[key] == name, (surface, name, names.get(key))
             names[key] = name
         areas.append(entry)
+    # Use the curated identity decisions for *all* exemplars, not one artist.
+    identities = {}
+    for records in resolved.values():
+        for r in records:
+            if r.get('in_snapshot') and r.get('mbid'):
+                identities.setdefault(r['name_as_in_lexicon'], set()).add(r['mbid'])
+    exemplars = {name: next(iter(ids)) for name, ids in sorted(identities.items()) if len(ids) == 1}
     quantity = json.loads((LEX / 'quantity-lexicon.json').read_text())
     modifiers = sorted({(form, entry['scope']) for entry in quantity['modifiers']['entries'] for form in entry['forms']})
-    return {'axes': AXES, 'directions': areas, 'quantityAliases': sorted(e['phrase'] for e in quantity['entries'] if e.get('alias_of')), 'modifiers': [{'form': form, 'scope': scope} for form, scope in modifiers]}
+    priors = {e['phrase']: {'interval': quantity['bands'][e['band']], 'provisional': False}
+              for e in quantity['entries'] if e['band'] in quantity['bands']}
+    for e in quantity['quantity_candidates']:
+        priors.setdefault(e['phrase'], {'interval': e['interval'], 'provisional': True})
+    return {'axes': AXES, 'directions': areas, 'exemplars': exemplars, 'quantityPriors': priors, 'quantityAliases': sorted(e['phrase'] for e in quantity['entries'] if e.get('alias_of')), 'modifiers': [{'form': form, 'scope': scope} for form, scope in modifiers]}
 
 
 def main():

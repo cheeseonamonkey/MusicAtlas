@@ -321,5 +321,44 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   input='Alpha but toward Beta by sli';
   assert.deepEqual(complete(input).items.map(x=>x.value),['slightly']);
   assert.equal(complete(input).artist,false);
+  for(const hinge of ['but','if','as if','except','with']){
+    const text='Alpha '+hinge+' more like Beta';
+    const result=await ArithmeticParsers.parse(text,editorCtx);
+    assert.ok(result.ast,text);
+    assert.equal(result.ast.ops[0].magnitude,.3,text);
+    assert.equal(result.ast.ops[0].relation,'toward',text);
+    assert.ok(result.annotations.some(a=>a.role==='hinge'&&text.slice(...a.span)===hinge));
+  }
+  for(const predicate of ['he were white','she pooped her pants','they were on the moon']){
+    const text='Alpha if '+predicate,result=await ArithmeticParsers.parse(text,editorCtx);
+    assert.equal(result.ast,null);
+    assert.equal(result.base.name,'Alpha');
+    assert.equal(result.concepts.length,1);
+    assert.ok(result.annotations.some(a=>a.role==='hinge'));
+    assert.ok(result.annotations.some(a=>a.role==='target'));
+  }
+  const ambiguous=[{id:'a',name:'Example',matches:4},{id:'b',name:'Other Example'}];
+  assert.equal(Arithmetic.chooseArtist('Example',ambiguous),null);
+  assert.equal(Arithmetic.chooseArtist('Example',ambiguous,{Example:'a'}).id,'a');
+  assert.equal(Arithmetic.chooseArtist('Example',[{...ambiguous[0],chartRank:10}]).id,'a');
+  assert.ok(Arithmetic.closeArtistNames('Katie Perry',dictionary.exemplars).includes('Katy Perry'));
+  const contextualCtx={...editorCtx,quantityPriors:dictionary.quantityPriors};
+  const close=await ArithmeticParsers.parse('Alpha but a bit more like Beta',contextualCtx);
+  const distant=await ArithmeticParsers.parse('Alpha but a bit more like Epsilon',contextualCtx);
+  assert.equal(close.ast.ops[0].magnitude,.18);
+  const closeOut=await graph.arithmetic(close.ast,{});
+  const distantOut=await graph.arithmetic(distant.ast,{});
+  assert.equal(closeOut.doseAdjustments.length,1);
+  assert.equal(distantOut.doseAdjustments.length,1);
+  assert.ok(closeOut.doseAdjustments[0].applied>distantOut.doseAdjustments[0].applied);
+  assert.ok(closeOut.doseAdjustments[0].applied<=.29);
+  assert.equal(distantOut.doseAdjustments[0].applied,.18);
+  const exactDose=await ArithmeticParsers.parse('Alpha if 25% more like Beta',contextualCtx);
+  assert.equal(exactDose.ast.ops[0].magnitude,.25);
+  assert.equal((await graph.arithmetic(exactDose.ast,{})).doseAdjustments.length,0);
+  const weak=await ArithmeticParsers.parse('Alpha but a microscopic amount more like Beta',contextualCtx);
+  assert.ok(weak.ast.ops[0].dosePrior.provisional);
+  assert.ok(approx(weak.ast.ops[0].magnitude,.05));
+  console.log('contextual dose',closeOut.doseAdjustments[0],distantOut.doseAdjustments[0]);
   console.log('arithmetic sparse evaluator fixtures passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

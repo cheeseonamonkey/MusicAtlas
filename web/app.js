@@ -333,15 +333,17 @@ for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSetti
 const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
 
 // --- Artist arithmetic ---
-let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false;
+let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithExemplars={},arithQuantityPriors={},arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false;
 const arithNorm=Arithmetic.normalizeName;
-const arithCache=new Map();
+const arithCache=new Map(),arithChoices=new Map(),arithOverrides=new Map();
 async function arithLookup(segment){
  const key=arithNorm(segment);
  if(arithCache.has(key))return arithCache.get(key);
  const found=await api('/api/artists',{q:segment});
- const hits=found.filter(a=>arithNorm(a.name)===key);
- const hit=hits.length===1&&(hits[0].matches??1)===1?hits[0]:null;
+ const hit=arithOverrides.get(key)||Arithmetic.chooseArtist(segment,found,arithExemplars);
+ const exact=found.filter(a=>arithNorm(a.name)===key||a.exactMatch===true);
+ const ambiguous=exact.length>1||exact.some(a=>(a.matches??1)>1);
+ if(ambiguous)arithChoices.set(key,{segment,hit,exact});
  const ref=hit?{id:hit.id,name:hit.name}:null;
  if(ref){if(arithCache.size>=128)arithCache.delete(arithCache.keys().next().value);arithCache.set(key,ref)}return ref;
 }
@@ -367,7 +369,7 @@ function renderMirror(text,result){
  mirror.replaceChildren();
  for(let i=1;i<cuts.length;i++){
   const [a,b]=[cuts[i-1],cuts[i]],cover=valid.filter(s=>s.span[0]<=a&&s.span[1]>=b);
-  const role=cover.find(s=>s.role==='modifier')||cover.find(s=>['origin','target','magnitude'].includes(s.role));
+  const role=cover.find(s=>s.role==='modifier')||cover.find(s=>['origin','target','magnitude','hinge'].includes(s.role));
   const bad=cover.some(s=>s.role==='bad');
   const cls=[role&&'arith-'+role.role,role?.tentative&&'tentative',bad&&'bad'].filter(Boolean).join(' ');
   mirror.append(cls?el('span',text.slice(a,b),cls):document.createTextNode(text.slice(a,b)));
@@ -377,9 +379,38 @@ function renderMirror(text,result){
 }
 function renderChips(result){
  const box=$('arith-chips');box.replaceChildren();
- if(result?.ast){
-  box.append(el('span',result.ast.base.name,'chip base'));
-  for(const op of result.ast.ops)box.append(el('span',opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op),'chip'));
+ const base=result?.ast?.base||result?.base;
+ if(base?.name)box.append(el('span',base.name,'chip base'));
+ if(result?.ast)for(const op of result.ast.ops)box.append(el('span',opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op),'chip'));
+ const input=$('arith-input'),text=input.value;
+ for(const clause of result?.clauses||[]){
+  if(!['origin','target'].includes(clause.role))continue;
+  const segment=text.slice(...clause.span),key=arithNorm(segment),choice=arithChoices.get(key);
+  if(choice){
+   const pick=el('select');pick.setAttribute('aria-label','Choose identity for '+segment);
+   pick.append(new Option(choice.hit?'Change '+choice.hit.name:'Choose '+segment,''));
+   for(const a of choice.exact)pick.append(new Option(a.name+(a.disambiguation?' · '+a.disambiguation:''),a.id));
+   box.append(pick);
+   // Full identity expansion is only requested when the user opens the chooser.
+   let loaded=false;
+   pick.addEventListener('focus',async()=>{
+    if(loaded)return;loaded=true;
+    try{
+     const lists=await Promise.all([...new Set(choice.exact.map(a=>a.name))].map(q=>api('/api/artists',{q,expand:true})));
+     if(input.value!==text||!pick.isConnected)return;
+     const alternatives=[...new Map([...choice.exact,...lists.flat()].map(a=>[a.id,a])).values()];
+     pick.replaceChildren(new Option(choice.hit?'Change '+choice.hit.name:'Choose '+segment,''));
+     for(const a of alternatives)pick.append(new Option(a.name+(a.disambiguation?' · '+a.disambiguation:' · '+a.id.slice(0,8)),a.id));
+     pick.onchange=()=>{const a=alternatives.find(a=>a.id===pick.value);if(!a||input.value!==text)return;arithOverrides.set(key,a);arithCache.delete(key);invalidateArith();parseArith()};
+    }catch{loaded=false}
+   });
+   pick.onchange=()=>{const a=choice.exact.find(a=>a.id===pick.value);if(!a||input.value!==text)return;arithOverrides.set(key,a);arithCache.delete(key);invalidateArith();parseArith()};
+  }else if(!clause.ok&&clause.role==='origin'){
+   for(const name of Arithmetic.closeArtistNames(segment,arithExemplars))box.append(button('Did you mean '+name+'?',()=>{
+    if(input.value!==text)return;
+    input.setRangeText(name,...clause.span,'end');input.focus();changedArith();
+   },'chip'));
+  }
  }
  const errors=(result?.clauses||[]).filter(c=>!c.ok&&c.message);
  if(errors.length)box.append(el('span',[...new Set(errors.map(c=>c.message))].join(' '),'arith-errors'));
@@ -398,7 +429,7 @@ async function parseArith(){
  const text=$('arith-input').value,seq=++arithSeq;
  if(!text.trim()){arithParsed=null;renderMirror(text,null);renderChips(null);return null}
  let result;
- try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList(),modifiers:arithModifiers})}
+ try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList(),modifiers:arithModifiers,quantityPriors:arithQuantityPriors})}
  catch(e){result={ast:null,clauses:[{span:[0,text.length],ok:false,message:e.message||'Unable to parse expression'}]}}
  if(seq!==arithSeq||text!==$('arith-input').value)return null;
  arithParsed={text,result};renderMirror(text,result);renderChips(result);
@@ -429,7 +460,7 @@ async function arithSuggest(){
  if(arithComposing||document.activeElement!==input||mode!=='arithmetic')return;
  const text=input.value,caret=input.selectionStart??text.length;
  if(input.selectionEnd!==caret)return;
- const seq=arithSuggestSeq,slot=Arithmetic.completion(text,caret,arithDirectionList(),arithQuantityAliases);
+ const seq=arithSuggestSeq,slot=Arithmetic.completion(text,caret,arithDirectionList(),arithQuantityAliases,arithQuantityPriors);
  const seen=new Set();
  const current=()=>seq===arithSuggestSeq&&input.value===text&&input.selectionStart===caret&&input.selectionEnd===caret&&document.activeElement===input;
  const append=(item,label)=>{
@@ -450,10 +481,10 @@ async function arithSuggest(){
    const found=await api('/api/artists',{q:slot.fragment},{signal:controller.signal});
    if(!current())return;
    for(const a of found.slice(0,6)){
-    if((a.matches??1)>1)continue;
+
     if(arithNorm(a.name)===arithNorm(slot.fragment))continue;
     if(!arithNorm(a.name).startsWith(arithNorm(slot.fragment)))continue;
-    append({value:a.name,start:slot.start,end:slot.end},'artist');
+    append({value:a.name,start:slot.start,end:slot.end},(a.matches??1)>1?'artist · '+a.matches+' matches':'artist');
    }
   }catch(e){if(e.name!=='AbortError'&&current()&&!box.children.length)closeArithSuggestions()}
  }
@@ -467,6 +498,7 @@ function renderArithResult(out){
  panel.append(el('h2','Nearest to the result'));
  if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; candidates come from profile supports and direct relationships, not a global search.'));
  panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
+ for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': '+Math.round(d.applied*100)+'% (lexical prior '+Math.round(d.prior*100)+'%; contextual estimate)'));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
  for(const a of out.results){
@@ -516,7 +548,7 @@ dealSuggestions();
 fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
  if(!d)return;
  arithDirections=[...(d.directions||[]),...(d.axes||[]).map(a=>({...a,kind:'axis'}))];
- arithModifiers=d.modifiers||[];arithQuantityAliases=d.quantityAliases||[];dealSuggestions();
+ arithModifiers=d.modifiers||[];arithQuantityAliases=d.quantityAliases||[];arithExemplars=d.exemplars||{};arithQuantityPriors=d.quantityPriors||{};arithCache.clear();dealSuggestions();
  if(mode==='arithmetic')changedArith();
 }).catch(()=>{});
 

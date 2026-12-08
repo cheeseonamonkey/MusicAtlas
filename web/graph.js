@@ -53,7 +53,7 @@ function createGraph(store){
   for(const r of ordered){const k=rawNorm(r.name);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
   if(expand){const group=groups.get(display)||[];return artists(group.slice(0,100).map(r=>r.id))}
   const selected=[...groups.values()].slice(0,20),result=await artists(selected.map(g=>g[0].id));
-  return result.map((a,i)=>({...a,matches:selected[i].length,connections:rank?.degree[selected[i][0].id]}));
+  return result.map((a,i)=>({...a,matches:selected[i].length,exactMatch:selected[i].some(r=>r.exact),chartRank:selected[i][0].rank<1000000?selected[i][0].rank:null,connections:rank?.degree[selected[i][0].id]}));
  }
  async function resolve(value,progress){
   const id=value.trim(),uuid=id.toLowerCase();
@@ -468,7 +468,7 @@ function createGraph(store){
    if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)sig[k]=s[k]*sigScale}
    return {idx:p.idx,val:p.val,sig};
   };
-  const warnings=[],resolved=new Map();
+  const warnings=[],resolved=new Map(),doseAdjustments=[];
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
@@ -501,6 +501,22 @@ function createGraph(store){
    const u=spUnion(v,t,(a,b)=>a+f*(b-a));v.idx=u.idx;v.val=u.val;
    for(let k=0;k<sigDim;k++)v.sig[k]+=f*(t.sig[k]-v.sig[k]);
   };
+  // Verbal similarity degrees are uncertain priors. Balance relative
+  // interpolation with absolute displacement using the actual distance
+  // relative to orthogonal vectors. Keep the correction inside its
+  // lexical band; exact numeric and explicit reference doses never adapt.
+  function contextualDose(v,p,op){
+   const prior=op.dosePrior,alpha=op.magnitude??1;
+   if(op.doseSource!=='lexical'||!prior||alpha<=0||alpha>=1)return alpha;
+   const a=hnorm(v),b=hnorm(p),norm2=a*a+b*b;
+   if(!a||!b||!norm2)return alpha;
+   const d=Math.sqrt(Math.max(0,(norm2-2*hdot(v,p))/norm2));
+   const [lo,hi]=prior.interval;
+   if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<0||hi>1||lo>hi||alpha<lo||alpha>hi)return alpha;
+   const applied=Math.max(lo,Math.min(hi,alpha/Math.sqrt(Math.max(d,1e-6))));
+   doseAdjustments.push({phrase:op.dosePhrase,target:op.target.name,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
+   return applied;
+  }
   async function applyOps(v,ops){
    const scale=hnorm(v);
    for(const op of ops){
@@ -566,7 +582,7 @@ function createGraph(store){
      // Movement toward / away from the artist, not addition: the step is
      // the differential against the running vector, so toward with
      // magnitude 1 lands exactly on the artist's vector.
-     const f=(op.magnitude??1)*(op.relation==='toward'?1:-1);
+     const f=contextualDose(v,p,op)*(op.relation==='toward'?1:-1);
      moveToward(v,p,f);
     }
     else{
@@ -634,7 +650,7 @@ function createGraph(store){
   }
   scored.sort((a,b)=>b[1]-a[1]);
   const top=scored.slice(0,20),people=await artists(top.map(([id])=>id));
-  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings};
+  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments};
  }
  return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,stats:()=>manifest.stats};
 }

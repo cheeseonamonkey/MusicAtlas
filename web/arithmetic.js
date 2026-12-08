@@ -225,7 +225,8 @@ function splitSegments(text,start){
 
 async function resolveArtist(cx,segment,span){
  const ref=segment?await cx.context.lookupArtist(segment):null;
- cx.clauses.push({span,role:'origin',ok:!!ref,confidence:ref?.9:0,...(ref?{}:{message:'Artist not found: '+segment})});
+ if(ref)cx.base=ref;
+ cx.clauses.push({span,role:'origin',ref,ok:!!ref,confidence:ref?.9:0,...(ref?{}:{message:'Artist not found: '+segment})});
  return ref;
 }
 async function resolveTarget(cx,segment,span,prefer){
@@ -235,7 +236,7 @@ async function resolveTarget(cx,segment,span,prefer){
  const order=prefer==='direction'?[asDirection,asArtist]:[asArtist,asDirection];
  let found=null;
  for(const step of order){found=await step();if(found)break}
- cx.clauses.push({span,role:'target',ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
+ cx.clauses.push({span,role:'target',ref:found?.kind==='artist'?found.target:null,ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
  return found;
 }
 
@@ -334,10 +335,24 @@ async function parseExplicitSequence(cx,text,baseSpan,start){
 
 async function parseNLClause(cx,text,span){
  const [s,e]=span,raw=text.slice(s,e),lower=raw.toLowerCase();
- let mag=null,rest=lower;
+ let mag=null,rest=lower,dosePhrase=null,doseExact=false;
  const byLength=(a,b)=>b[0].length-a[0].length;
- for(const [phrase,value] of [...INTENSIFIERS].sort(byLength)){
-  if(rest===phrase||rest.startsWith(phrase+' ')){mag=value;annotateMagnitude(cx,text,[s,s+phrase.length]);rest=rest.slice(phrase.length).trim();break}
+ const priors=cx.context.quantityPriors||{};
+ const numeric=/^(\d+(?:\.\d+)?|\.\d+)%\s+(?=(?:more|less|like|similar to)\b)/i.exec(rest);
+ if(numeric){
+  mag=Number(numeric[1])/100;doseExact=true;
+  if(!Number.isFinite(mag))return invalidClause(cx,span,'Invalid magnitude');
+  annotateMagnitude(cx,text,[s,s+numeric[1].length+1]);rest=rest.slice(numeric[0].length);
+ }else{
+  const entries=[...INTENSIFIERS,...Object.entries(priors).filter(([,p])=>p.provisional).map(([w,p])=>[w,(p.interval[0]+p.interval[1])/2])];
+  for(const [phrase,value] of entries.sort(byLength)){
+   if(rest!==phrase&&!rest.startsWith(phrase+' '))continue;
+   // Weak ordinal candidates only count as doses in an explicit
+   // comparative frame, not inside an ordinary artist or concept name.
+   const tail=rest.slice(phrase.length).trim();
+   if(priors[phrase]?.provisional&&!/^(?:more|less|like|similar to)\b/.test(tail))continue;
+   mag=value;dosePhrase=phrase;annotateMagnitude(cx,text,[s,s+phrase.length]);rest=tail;break
+  }
  }
  if(mag===null){
   // Elongated spellings ('wayyyyy', 'sooo', 'veeery') are not table
@@ -346,7 +361,7 @@ async function parseNLClause(cx,text,span){
   const cut=rest.indexOf(' '),word=cut<0?rest:rest.slice(0,cut);
   const el=elongateWord(word);
   if(el&&ELONGATABLE.has(el.base)&&INTENSIFIER_MAP.has(el.base)){
-   mag=Math.min(ELONGATION_CAP,INTENSIFIER_MAP.get(el.base)+ELONGATION_STEP*el.extra);
+   mag=Math.min(ELONGATION_CAP,INTENSIFIER_MAP.get(el.base)+ELONGATION_STEP*el.extra);dosePhrase=el.base;
    annotateMagnitude(cx,text,[s,s+word.length]);
    rest=rest.slice(word.length).trim();
   }
@@ -363,7 +378,7 @@ async function parseNLClause(cx,text,span){
  let suffixLen=0;
  for(const [phrase,value] of [...POSTPOSED].sort(byLength)){
   if(rest.endsWith(' '+phrase)){
-   mag=mag===null?value:Math.max(mag,value);
+   if(mag===null||(!doseExact&&value>mag)){mag=value;dosePhrase=phrase}
    suffixLen=phrase.length+1;annotateMagnitude(cx,text,[e-phrase.length,e]);
    rest=rest.slice(0,rest.length-suffixLen).trim();
    break;
@@ -378,6 +393,7 @@ async function parseNLClause(cx,text,span){
  const patterns=[
   [/^more similar to (.+)$/,1,.6,'artist',true],[/^less similar to (.+)$/,-1,.6,'artist',true],
   [/^similar to (.+)$/,1,.6,'artist',true],
+  [/^(?:sounds? like|sounded like|were to sound like) (.+)$/,1,null,'artist',true],
   [/^more like (.+)$/,1,null,'artist',true],[/^less like (.+)$/,-1,null,'artist',true],
   [/^more (.+)$/,1,null,'direction',false],[/^less (.+)$/,-1,null,'direction',false],
   [/^(.+)$/,1,null,'direction',false]
@@ -385,9 +401,20 @@ async function parseNLClause(cx,text,span){
  for(const [re,sign,fallback,prefer,like] of patterns){
   const m=re.exec(rest);if(!m)continue;
   const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
-  const found=await resolveTarget(cx,targetText,targetSpan,prefer);
-  if(!found){cx.invalid++;return null}
+  const found=await resolveTarget(cx,text.slice(...targetSpan),targetSpan,prefer);
+  if(!found){
+   const clause=cx.clauses.at(-1);
+   clause.message='Concept not grounded: '+text.slice(...targetSpan);
+   (cx.concepts??=[]).push({surface:text.slice(...targetSpan),span:targetSpan});
+   cx.invalid++;return null;
+  }
   const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
+  if(doseExact)op.doseSource='numeric';
+  else if(dosePhrase){
+   op.doseSource='lexical';op.dosePhrase=dosePhrase;
+   const prior=priors[dosePhrase];
+   if(prior)op.dosePrior=prior;
+  }
   if(found.kind==='artist')op.relation=like?(sign>0?'toward':'away'):(sign>0?'add':'subtract');
   else op.relation=sign>0?'toward':'away';
   return op;
@@ -397,13 +424,28 @@ async function parseNLClause(cx,text,span){
  return null;
 }
 
-async function parseNL(cx,text){
- const pivot=/\s+but(?:\s+|$)/i.exec(text);
+// Shared hinge recognition for parsing and completion. The predicate
+// remains meaningful even when its destination is not yet grounded.
+const HINGE=/\s+(as if|if(?:\s+only)?|but|except(?:\s+that)?|with)(?:\s+|$)/gi;
+const SUBJECT=/^(?:he|she|they|it|we)\s+/i;
+const STATE=/^(?:had been|would be|could be|were|was|is|are)\s+/i;
+function hinges(text){
+ return [...text.matchAll(HINGE)].map(m=>({index:m.index,end:m.index+m[0].length,word:m[1].toLowerCase(),span:trimSpan(text,[m.index,m.index+m[0].length])}));
+}
+function predicateStart(text,start){
+ let tail=text.slice(start),m=SUBJECT.exec(tail);
+ if(m){start+=m[0].length;tail=text.slice(start)}
+ m=STATE.exec(tail);if(m)start+=m[0].length;
+ return start;
+}
+async function parseNL(cx,text,pivot){
  const baseSpan=trimSpan(text,[0,pivot.index]);
  const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
  if(!base)cx.invalid++;
  const ops=[];
- const segments=splitSegments(text,pivot.index+pivot[0].length);
+ annotate(cx,'hinge',pivot.span);
+ const start=predicateStart(text,pivot.end);
+ const segments=splitSegments(text,start);
  if(/(?:,\s*|\s+and\s+)$/i.test(text))invalidClause(cx,[text.length,text.length],'Expected another movement.');
  if(!segments.length)invalidClause(cx,[text.length,text.length],'Expected a movement after but.');
  for(const span of segments){
@@ -554,15 +596,29 @@ const RuleParser={
   const clauses=[];
   if(!text.trim())return {ast:null,clauses};
   const cx={context,clauses,annotations:[],directions:directionIndex(context.directions||DEFAULT_DIRECTIONS),invalid:0};
-  const pivot=/\s+but(?:\s+|$)/i.exec(text);
-  const start=pivot?pivot.index+pivot[0].length:0;
+  const candidates=hinges(text);
+  let pivot=candidates[0];
+  // Full exact names win over hinge-like words embedded in artist names.
+  // Then try the longest viable prefix (e.g. an artist named X with Y).
+  if(pivot){
+   const full=text.length<=200?await context.lookupArtist(text.trim()):null;
+   if(full){
+    const span=trimSpan(text,[0,text.length]);
+    return {ast:{base:full,ops:[]},base:full,clauses:[{span,role:'origin',ok:true,ref:full}],annotations:[{span,role:'origin'}]};
+   }
+   for(const candidate of [...candidates].reverse()){
+    if(await context.lookupArtist(text.slice(0,candidate.index).trim())){pivot=candidate;break}
+   }
+  }
+  const start=pivot?pivot.end:0;
   const explicit=explicitStart(text.slice(start).trimStart())&&(pivot||/\bstarting from\s+/i.test(text));
+  if(explicit&&pivot)annotate(cx,'hinge',pivot.span);
   const ast=explicit?await parseExplicitSequence(cx,text,pivot?trimSpan(text,[0,pivot.index]):null,start)
-   :pivot?await parseNL(cx,text):await parseSymbolic(cx,text);
+   :pivot?await parseNL(cx,text,pivot):await parseSymbolic(cx,text);
   clauses.sort((a,b)=>a.span[0]-b.span[0]);
   if(!pivot&&!explicit){
    const first=clauses.find(c=>c.role==='target');
-   if(first)first.role='origin';
+   if(first){first.role='origin';if(first.ref)cx.base=first.ref;}
   }
   // An incomplete clause can contain an apparent modifier, but don't
   // label parts of successfully resolved artist names as modifiers.
@@ -574,7 +630,7 @@ const RuleParser={
     if(m)annotate(cx,'modifier',[c.span[0],c.span[0]+m.form.length],{tentative:true});
    }
   }
-  return {ast:cx.invalid?null:ast,clauses,annotations:cx.annotations};
+  return {ast:cx.invalid?null:ast,base:cx.base||ast?.base||null,concepts:cx.concepts||[],clauses,annotations:cx.annotations};
  }
 };
 
@@ -630,16 +686,18 @@ function suggestExpressions(directions,count=6,rng=Math.random){
 
 // Caret-local completion. Ranges are in original UTF-16 offsets; only
 // the selected fragment is replaced. Names may contain spaces/hyphens.
-function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[]){
+function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[],priors={}){
  caret=Math.max(0,Math.min(text.length,caret));
  const before=text.slice(0,caret);
  let start=0;
- const cuts=/(?:\bbut\s+|\bthen\s+|[,;+*/(]|\s[-−–]\s)/gi;
+ const cuts=/(?:\bthen\s+|[,;+*/(]|\s[-−–]\s)/gi;
  for(const m of before.matchAll(cuts))start=m.index+m[0].length;
+ const pivot=hinges(before).at(-1);
+ if(pivot&&pivot.end>=start)start=predicateStart(before,pivot.end);
  while(start<caret&&/\s/.test(text[start]))start++;
  const clause=before.slice(start);
  const cue=/^(?:(?:from the result\s+)?move\s+)?(?:(?:[\d.]+%|half that amount|the same amount)\s+)?(?:starting from|towards?|away from|more similar to|less similar to|similar to|more like|less like|more|less)\s+/i;
- const quantities=[...INTENSIFIERS].sort((a,b)=>b[0].length-a[0].length);
+ const quantities=[...INTENSIFIERS,...Object.entries(priors).filter(([,p])=>p.provisional).map(([w,p])=>[w,(p.interval[0]+p.interval[1])/2])].sort((a,b)=>b[0].length-a[0].length);
  let body=clause,at=start,slot=start===0?'origin':'clause';
  const by=/\s+by\s+/gi;let lastBy;
  for(const m of body.matchAll(by))lastBy=m;
@@ -664,7 +722,7 @@ function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[]){
   seen.add(k);items.push({value,role,start:from,end});
  };
  const common=['slightly','a bit more','somewhat','a lot more','very','extremely'];
- const lexical=[...new Set([...common,...quantities.map(([w])=>w)])].filter(w=>!aliases.includes(w));
+ const lexical=[...new Set([...common,...quantities.map(([w])=>w),...Object.keys(priors)])].filter(w=>!aliases.includes(w));
  const relations=['more like','less like','toward','away from','more similar to','less similar to'];
  if(slot==='clause'||slot==='magnitude'){
   if(slot==='clause')for(const value of relations)add(value,'relation');
@@ -684,5 +742,32 @@ function completion(text,caret,directions=DEFAULT_DIRECTIONS,aliases=[]){
  return {start:at,end,fragment,slot,items:items.slice(0,8),artist:slot!=='magnitude'&&fragment.trim().length>=2};
 }
 
-const Arithmetic={completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
+function chooseArtist(name,hits,exemplars={}){
+ const key=normalizeName(name);
+ const exact=hits.filter(a=>normalizeName(a.name)===key||a.exactMatch===true);
+ const curated=Object.entries(exemplars).find(([n])=>normalizeName(n)===key)?.[1];
+ const chosen=curated&&exact.find(a=>a.id===curated);
+ if(chosen)return chosen;
+ if(exact.length===1&&(exact[0].matches??1)===1)return exact[0];
+ // A charted top result is only a preferred proposal; the UI exposes
+ // alternatives whenever the name is shared.
+ if(exact.length&&Number.isFinite(exact[0].chartRank))return exact[0];
+ return null;
+}
+function closeArtistNames(name,exemplars){
+ const key=normalizeName(name);
+ if(key.length<5)return [];
+ const distance=(a,b)=>{
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){
+   const row=[i+1];for(let j=0;j<b.length;j++)row.push(Math.min(row[j]+1,prev[j+1]+1,prev[j]+Number(a[i]!==b[j])));
+   prev=row;
+  }return prev[b.length];
+ };
+ return Object.keys(exemplars).filter(n=>Math.abs(normalizeName(n).length-key.length)<=2)
+  .map(n=>[n,distance(key,normalizeName(n))]).filter(([,d])=>d>0&&d<=2)
+  .sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,4).map(([n])=>n);
+}
+
+const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
