@@ -404,10 +404,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   // cap entirely, while the no-context order stays catalog order.
   assert.deepEqual(byRole(completeCtx('Alpha but more met',{rho:.5,alpha:null,dirAlpha:{'heavy metal':.97,'metalcore':.4},key:'Alpha'}),'target'),['metalcore','metal']);
   assert.deepEqual(byRole(complete('Alpha but more met'),'target'),['metal','metalcore']);
-  const fakeDirs=[{name:'nearland'},{name:'midland'},{name:'farland'}];
-  const fakeCtx={rho:.5,alpha:null,dirAlpha:{nearland:.97,midland:.4,farland:.03},key:'Alpha'};
-  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs,[],{},fakeCtx),'target'),['midland','farland']);
-  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs),'target'),['nearland','midland']);
+  const fakeDirs=[{name:'lanear'},{name:'lamid'},{name:'lafar'}];
+  const fakeCtx={rho:.5,alpha:null,dirAlpha:{lanear:.97,lamid:.4,lafar:.03},key:'Alpha'};
+  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs,[],{},fakeCtx),'target'),['lamid','lafar']);
+  assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs),'target'),['lanear','lamid']);
   console.log('contextual suggestion fixtures passed');
   for(const hinge of ['but','if','as if','except','with','as']){
     const text='Alpha '+hinge+' more like Beta';
