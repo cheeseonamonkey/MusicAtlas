@@ -1,7 +1,7 @@
 /* Both renderers consume the same map model. 2D is the default; 3D is optional. */
 const palette={Person:'#55c5b5',Group:'#e6b76e',Orchestra:'#e6b76e',Choir:'#e6b76e',Unknown:'#a8b2bf'};
-const nodeColor=n=>palette[n.type]||'#b8a0eb';
-const edgeColor=e=>category(e.kind)?.color||'#637588';
+const nodeColor=n=>n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
+const edgeColor=e=>e.kind==='displacement'?'#e6b76e':category(e.kind)?.color||'#637588';
 const size=(n,s)=>s.nodeSize*Math.min(14,4+Math.sqrt(n.degree||0)*s.degreeSize);
 function layoutData(model,settings){
  const nodes=[...model.nodes.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(n=>({...n,degree:0,group:0}));
@@ -56,6 +56,10 @@ function layoutData(model,settings){
   const hub=Math.min(2,Math.log1p(Math.max(a?.degree||0,b?.degree||0))*.28);
   e.distance=settings.spacing*(settings.layout==='interesting'?1+hub+(bit===2?-.16:bit===8?.16:0):1);
   e.strength=settings.layout==='interesting'?Math.max(.12,.8/Math.sqrt(Math.max(1,Math.min(a?.degree||1,b?.degree||1)))):undefined;
+ }
+ if(model.projection){
+  const extent=Math.max(.01,...nodes.map(n=>Math.hypot(...n.position)));
+  for(const n of nodes){const [x,y,z]=n.position.map(v=>v*settings.spacing*4/extent);n.initial={x,y,z};}
  }
  return {nodes,links};
 }
@@ -125,6 +129,7 @@ class MapViewer {
     {selector:'node[root]',style:{'border-width':2,'border-color':'#b8a0eb','font-weight':600}},
     {selector:'node:selected',style:{label:n=>this.settings.labels?n.data('name'):'','underlay-color':'#b8a0eb','underlay-opacity':.24,'underlay-padding':5,'border-width':2,'border-color':'#b8a0eb','z-index':10}},
     {selector:'edge',style:{'line-color':e=>edgeColor(e.data()),width:1.2,opacity:.9,'curve-style':'bezier','z-index-compare':'manual','z-index':0}},
+    {selector:'edge[kind = "displacement"]',style:{'line-style':'dashed','target-arrow-shape':'triangle','target-arrow-color':'#e6b76e',width:2}},
     {selector:'edge.hover-link',style:{width:3,'z-index':1,opacity:1}},
     {selector:'node.hover-node',style:{'border-width':2,'border-color':'#b8a0eb','z-index':9,label:n=>n.data('name')}},
     {selector:'edge[kind = "cover"],edge[kind = "cover-reference"],edge[kind = "tribute"]',style:{'line-style':'dashed'}}
@@ -176,7 +181,21 @@ class MapViewer {
   this.clearHover();this.model=model;
   const {nodes,links}=layoutData(model,this.settings),{layout,spacing}=this.settings;
   const cluster=layout==='cluster',radial=layout==='radial',interesting=layout==='interesting';
+  if(model.projection){
+   if(this.three){
+    this.three.enableNodeDrag(false).linkDirectionalArrowLength(e=>e.kind==='displacement'?5:0);
+    this.three.graphData({nodes:nodes.map(n=>({...n,...n.initial,fx:n.initial.x,fy:n.initial.y,fz:n.initial.z})),links});
+    this.fitPending=reset;
+    if(reset)this.fit();
+   }else if(this.cy){
+    this.layout?.stop();this.layoutWorker?.terminate();this.layoutWorker=null;
+    this.cy.json({elements:nodes.map(n=>({data:n,position:n.initial,locked:true})).concat(links.map(e=>({data:e})))});
+    this.cy.style().update();if(reset)this.fit();
+   }
+   return;
+  }
   if(this.three){
+   this.three.enableNodeDrag(true).linkDirectionalArrowLength(0);
    if(!relayout){this.three.nodeThreeObject(n=>labelSprite(n,this.settings));this.three.nodeVal(n=>Math.pow(size(n,this.settings)/4,3));return}
    const previous=reset?new Map():new Map(this.three.graphData().nodes.map(n=>[n.id,n]));
    const data=nodes.map(n=>Object.assign(previous.get(n.id)||{...n.initial},n));
@@ -245,7 +264,7 @@ class MapViewer {
 }
 class AtlasMap {
  nodes=new Map();links=new Map();
- clear(){this.nodes.clear();this.links.clear()}
+ clear(){this.nodes.clear();this.links.clear();this.projection=false}
  addNode(n){this.nodes.set(n.id,{...this.nodes.get(n.id),...n})}
  addLink(e){this.links.set(e.id,{...e})}
  addConnection(from,s){this.addNode(s.to);this.addLink({id:'link:'+JSON.stringify([...([from,s.to.id].sort()),s.kind]),source:from,target:s.to.id,kind:s.kind,title:s.title,url:s.source,performer:s.performer,producer:s.producer,original:s.original,description:s.description})}

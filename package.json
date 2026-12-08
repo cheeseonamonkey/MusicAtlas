@@ -4,12 +4,14 @@
   "private": true,
   "scripts": {
     "mcp": "node mcp.mjs",
-    "build:layout": "esbuild scripts/layout-entry.js --bundle --minify --format=iife --outfile=web/layout-worker.min.js"
+    "build:layout": "esbuild scripts/layout-entry.js --bundle --minify --format=iife --outfile=web/layout-worker.min.js",
+    "build:grounding": "esbuild scripts/grounding-entry.js --bundle --minify --format=iife --global-name=Grounding --footer:js=\"if(typeof module!=='undefined')module.exports=Grounding;\" --outfile=web/grounding.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "3d-force-graph": "1.80.3",
     "d3-force-3d": "3.0.6",

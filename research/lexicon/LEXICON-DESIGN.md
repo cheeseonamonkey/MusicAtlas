@@ -239,8 +239,9 @@ dictionary's example sentences — not a bulk import of anyone's assignment tabl
   quantity lexicon's values — the two lexicons compose: quantity supplies the
   coefficient, this lexicon supplies the target area.
 - Suggestions and chips render concepts by prefLabel and show altLabels on
-  hover/expansion; unresolved phrases are underlined, never silently mapped to
-  the nearest area.
+  hover/expansion. Free-typed phrases are not rejected for being absent from
+  the lexicon: each is embedded independently and projected softly onto musical
+  anchors. Missing evidence is reported at computation, not as misspelling.
 - Result points are reported by their nearest areas and nearest sample members
   ("lands between doom-metal and choral, nearest exemplar Candlemass"), which is
   how an area-based system explains itself without direction language.

@@ -27,7 +27,7 @@ else
  python3 scripts/install-index.py "$tmp/index" "$api"
 fi
 mkdir -p "$api/ontology"
-cp web/{index.html,style.css,app.js,graph.js,graph-client.js,graph-worker.js,cytoscape.min.js,cytoscape.LICENSE,force-graph-3d.min.js,force-graph-3d.min.js.LEGAL.txt,force-graph-3d.LICENSE,viewer.js,relationships.js,arithmetic.js,directions.json,layout-worker.min.js,layout-worker.LICENSE} "$output/"
+cp web/{index.html,style.css,app.js,graph.js,graph-client.js,graph-worker.js,cytoscape.min.js,cytoscape.LICENSE,force-graph-3d.min.js,force-graph-3d.min.js.LEGAL.txt,force-graph-3d.LICENSE,viewer.js,relationships.js,arithmetic.js,directions.json,grounding.js,grounding-model.json,grounding-model.bin,grounding-tokenizers.LICENSE,grounding-model.LICENSE,layout-worker.min.js,layout-worker.LICENSE} "$output/"
 sed -i 's/<head>/<head><meta name="static-graph" content="true">/' "$output/index.html"
 cp ontology/{relations,categories}.json "$api/"
 cp ontology/*.ttl "$api/ontology/"

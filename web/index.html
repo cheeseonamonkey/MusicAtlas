@@ -70,7 +70,7 @@
 <div class="actions"><button id="arith-run" type="button">Compute</button></div>
 <div id="arith-examples"><span>Try one:</span> <button id="arith-regen" type="button" title="Refresh placeholder and examples">♻️</button><div id="arith-cards"></div></div>
 <section id="arith-result" aria-live="polite"></section>
-<div id="arith-map"><p>The 2D projection of the embedding space will live here: artists as points, and an expression's result as a located point with its neighbourhood. Specced, not built yet.</p></div>
+
 </section>
 <section id="result" aria-live="polite"></section>
 <div id="status" role="status" aria-live="polite"></div>
@@ -81,11 +81,12 @@
 <section id="detail" aria-live="polite"></section>
 <div id="network" hidden aria-label="Interactive graph"></div>
 <section id="records" aria-live="polite"></section>
-<footer><a href="https://github.com/cheeseonamonkey/MusicAtlas">Source</a> · <a href="https://github.com/cheeseonamonkey">@cheeseonamonkey</a> · <button id="credits-open" type="button">Credits</button> · <a href="https://github.com/cheeseonamonkey/MusicAtlas/releases/tag/owl-mb-20261125-002239">OWL</a><span id="api-footer" hidden> · <a href="api/v1/manifest.json" id="api-link" hidden>API</a></span></footer>
+<footer><a href="https://github.com/cheeseonamonkey/MusicAtlas">Source</a> · <a href="https://github.com/cheeseonamonkey">@cheeseonamonkey</a> · <a href="https://github.com/cheeseonamonkey/MusicAtlas/blob/main/research/paper/CHAINS.md">Chains paper</a> · <a href="https://github.com/cheeseonamonkey/MusicAtlas/blob/main/research/paper/ARITHMETIC.md">Arithmetic paper</a> · <button id="credits-open" type="button">Credits</button> · <a href="https://github.com/cheeseonamonkey/MusicAtlas/releases/tag/owl-mb-20261125-002239">OWL</a><span id="api-footer" hidden> · <a href="api/v1/manifest.json" id="api-link" hidden>API</a></span></footer>
 <dialog id="credits" aria-labelledby="credits-title">
 <h2 id="credits-title">Credits</h2>
 <p>Development: <a href="https://github.com/cheeseonamonkey">@cheeseonamonkey</a></p>
 <p>QA: Stormy (meow)</p>
+<p><small>Text embeddings: <a href="https://huggingface.co/minishlab/potion-base-2M">MinishLab Potion</a> (MIT) · Hugging Face Tokenizers (Apache-2.0)</small></p>
 <p><small>Data: <a href="https://musicbrainz.org/">MusicBrainz</a> · <a href="https://www.wikidata.org/">Wikidata</a> · <a href="https://listenbrainz.org/">ListenBrainz</a></small></p>
 <form method="dialog"><button>Close</button></form>
 </dialog>

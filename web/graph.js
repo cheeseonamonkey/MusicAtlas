@@ -1,6 +1,6 @@
 // Graph algorithms operate on a storage adapter. No transport or eager graph load.
 function createGraph(store){
- const {manifest,rows,blocks,directory,resource}=store;
+ const {manifest,rows,blocks,directory,resource,groundConcept}=store;
  const rawNorm=s=>s.normalize('NFKC').toLowerCase().trim();
  const norm=s=>{const raw=rawNorm(s);return manifest.search_normalization==='dash-v1'?(raw.replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim()||raw):raw};
  const excluded=new Set(manifest.excluded_artists||[]),excludedOrdinals=new Set(manifest.excluded_ordinals||[]);
@@ -450,6 +450,32 @@ function createGraph(store){
  const hdot=(a,b)=>{let s=spDot(a,b);for(let k=0;k<a.sig.length;k++)s+=a.sig[k]*b.sig[k];return s};
  const hclone=h=>({idx:h.idx.slice(),val:h.val.slice(),sig:h.sig.slice()});
  const hrenorm=(h,to)=>{const n=hnorm(h);if(n){const f=to/n;for(let k=0;k<h.val.length;k++)h.val[k]*=f;for(let k=0;k<h.sig.length;k++)h.sig[k]*=f}};
+ // A local, centered PCA of the displayed points. No force-layout or
+ // independent per-axis scaling: 2D is the first two coordinates of 3D.
+ function projectPoints(points){
+  const n=points.length,g=points.map(a=>points.map(b=>hdot(a.vector,b.vector)));
+  const mean=g.map(row=>row.reduce((a,b)=>a+b,0)/n),grand=mean.reduce((a,b)=>a+b,0)/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)g[i][j]+=grand-mean[i]-mean[j];
+  const basis=[],coordinates=points.map(()=>[0,0,0]);
+  const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
+  for(let k=0;k<3;k++){
+   let v=Array.from({length:n},(_,i)=>Math.sin((i+1)*(k+1)*1.618));
+   for(let t=0;t<80;t++){
+    let next=g.map(row=>dot(row,v));
+    for(const b of basis){const d=dot(next,b);next=next.map((x,i)=>x-d*b[i])}
+    const norm=Math.hypot(...next);
+    if(norm<1e-10){v=null;break}
+    v=next.map(x=>x/norm);
+   }
+   if(!v)break;
+   const lambda=Math.max(0,dot(v,g.map(row=>dot(row,v))));
+   if(lambda<1e-10)break;
+   basis.push(v);
+   const sign=v.find(x=>Math.abs(x)>1e-8)<0?-1:1;
+   v.forEach((x,i)=>coordinates[i][k]=x*Math.sqrt(lambda)*sign);
+  }
+  return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
+ }
  async function arithmetic(ast,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
   // The encoding gate: a snapshot carrying the old dense profile
@@ -468,12 +494,12 @@ function createGraph(store){
    if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)sig[k]=s[k]*sigScale}
    return {idx:p.idx,val:p.val,sig};
   };
-  const warnings=[],resolved=new Map(),doseAdjustments=[];
+  const warnings=[],resolved=new Map(),doseAdjustments=[],groundings=[],seedIDs=new Set(),sources=new Set();
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
    let acc=null;const sig=new Float32Array(sigDim);let used=0;
-   for(const seed of seeds){try{const v=await joint(await resolveRef({name:seed}));acc=acc?spUnion(acc,v,(x,y)=>x+y):v;for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++}catch{}}
+   for(const seed of seeds){progress({message:'Grounding musical target',visited:seedIDs.size});try{const id=await resolveRef({name:seed}),v=await joint(id);if(!hnorm(v))continue;seedIDs.add(id);acc=acc?spUnion(acc,v,(x,y)=>x+y):v;for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++}catch(e){if(!/^(?:Artist not found\.|Ambiguous artist;|Special-purpose credit)/.test(e.message))throw e}}
    if(!used)return null;
    for(let k=0;k<acc.val.length;k++)acc.val[k]/=used;
    for(let k=0;k<sigDim;k++)sig[k]/=used;
@@ -486,6 +512,31 @@ function createGraph(store){
    if(!dirCache.has(name))dirCache.set(name,await seedCentroid(name));
    return dirCache.get(name);
   };
+  const concepts=new Map();
+  async function conceptPoint(surface){
+   if(concepts.has(surface))return concepts.get(surface);
+   if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
+   const report=await groundConcept(surface,directions);
+   let acc=null,total=0;const sig=new Float32Array(sigDim),used=[];
+   for(const area of report.areas){
+    const point=await areaCentroid(area.name);
+    if(!point){warnings.push('Area has no profile evidence: '+area.name);continue}
+    if(!(area.weight>0&&Number.isFinite(area.weight)))continue;
+    const w=area.weight,p=hclone(point);
+    for(let i=0;i<p.val.length;i++)p.val[i]*=w;
+    acc=acc?spUnion(acc,p,(x,y)=>x+y):p;
+    for(let i=0;i<sigDim;i++)sig[i]+=w*point.sig[i];
+    total+=w;used.push(area);
+   }
+   if(!acc||total<.5)throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence ('+Math.round(total*100)+'% coverage).');
+   for(let i=0;i<acc.val.length;i++)acc.val[i]/=total;
+   for(let i=0;i<sigDim;i++)sig[i]/=total;
+   const point={idx:acc.idx,val:acc.val,sig};
+   if(!hnorm(point))throw Error('Empty musical projection for: '+surface);
+   concepts.set(surface,point);
+   groundings.push({...report,coverage:total,areas:used});
+   return point;
+  }
   // The popularity axis is a push along the signals block's popularity
   // coordinate (see the section header): in hybrid terms that is an
   // index into the sig part, or -1 when the axis is unavailable.
@@ -507,41 +558,41 @@ function createGraph(store){
   // lexical band; exact numeric and explicit reference doses never adapt.
   function contextualDose(v,p,op){
    const prior=op.dosePrior,alpha=op.magnitude??1;
-   if(op.doseSource!=='lexical'||!prior||alpha<=0||alpha>=1)return alpha;
+   if(!['lexical','default'].includes(op.doseSource)||!prior||alpha<=0||alpha>=1)return alpha;
    const a=hnorm(v),b=hnorm(p),norm2=a*a+b*b;
    if(!a||!b||!norm2)return alpha;
    const d=Math.sqrt(Math.max(0,(norm2-2*hdot(v,p))/norm2));
    const [lo,hi]=prior.interval;
    if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<0||hi>1||lo>hi||alpha<lo||alpha>hi)return alpha;
    const applied=Math.max(lo,Math.min(hi,alpha/Math.sqrt(Math.max(d,1e-6))));
-   doseAdjustments.push({phrase:op.dosePhrase,target:op.target.name,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
+   doseAdjustments.push({phrase:op.dosePhrase,target:op.target.name||op.target,prior:alpha,applied,distance:d,provisional:!!prior.provisional,method:'bounded-distance-heuristic'});
    return applied;
   }
   async function applyOps(v,ops){
    const scale=hnorm(v);
    for(const op of ops){
     if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<v.val.length;k++)v.val[k]*=f;for(let k=0;k<sigDim;k++)v.sig[k]*=f;continue}
-    if(op.kind==='direction'||op.kind==='axis'){
-     if(op.combine&&op.combine!=='add'){warnings.push('Directions combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));continue}
+    if(op.kind==='direction'||op.kind==='concept'||op.kind==='axis'){
+     if(op.combine&&op.combine!=='add')throw Error('Semantic targets combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));
      if(op.kind==='axis'){
       // The documented exception (see the section header): a push along
       // the popularity coordinate, not movement toward an area.
       const i=axisIndex(op.target);
-      if(i<0){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+      if(i<0)throw Error('Direction unavailable in this snapshot: '+op.target);
       const f=(op.magnitude??1)*scale;
       v.sig[i]+=op.sign*f;
       continue;
      }
-     const c=await areaCentroid(op.target);
-     if(!c){warnings.push('Direction unavailable in this snapshot: '+op.target);continue}
+     const c=op.kind==='concept'?await conceptPoint(op.target):await areaCentroid(op.target);
+     if(!c)throw Error('Direction unavailable in this snapshot: '+op.target);
      // Movement toward / away from the area's centroid: the step is the
      // differential against the running vector, so toward with
      // magnitude 1 lands exactly on the centroid.
-     const f=(op.magnitude??1)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
+     const f=contextualDose(v,c,op)*(op.relation==='away'||(op.relation===undefined&&op.sign<0)?-1:1);
      moveToward(v,c,f);
      continue;
     }
-    const p=op.kind==='expr'?await evalAST(op.target):await joint(await resolveRef(op.target));
+    const p=op.kind==='expr'?await evalAST(op.target):await artistPoint(op.target);
     if(op.combine==='hadamard'){
      // Support intersection: an index absent from either side is a
      // zero coordinate, whose product is zero -- dropping it IS the
@@ -593,11 +644,12 @@ function createGraph(store){
    }
    return v;
   }
+  async function artistPoint(ref){const id=await resolveRef(ref);sources.add(id);return joint(id)}
   async function evalAST(node){
    let v;
-   if(node.base.kind==='artist')v=await joint(await resolveRef(node.base.target));
+   if(node.base.kind==='artist')v=await artistPoint(node.base.target);
    else{
-    v=await areaCentroid(node.base.target);
+    v=node.base.kind==='concept'?await conceptPoint(node.base.target):await areaCentroid(node.base.target);
     if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
     v=hclone(v);
    }
@@ -605,16 +657,13 @@ function createGraph(store){
   }
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
   if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
-  const v=await applyOps(baseVec,ast.ops||[]);
+  const origin=hclone(baseVec),v=await applyOps(baseVec,ast.ops||[]);
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
   // that is the geometry, not a bug. (The full matrix stays an optional
   // load, per the design.)
-  const sources=new Set([baseID]),seedIDs=new Set(),pool=new Set([baseID]);
-  for(const op of ast.ops||[]){
-   if(op.kind==='artist'){try{sources.add(await resolveRef(op.target))}catch{}}
-   if(op.kind==='direction')for(const seed of directions[op.target]?.seeds||[]){try{const id=await resolveRef({name:seed});seedIDs.add(id);pool.add(id)}catch{}}
-  }
+  sources.add(baseID);
+  const pool=new Set([baseID,...seedIDs]);
   if(!manifest.sections.neighbors){
    // Profile-only snapshots can still score genuine candidates. Limit
    // fan-out before any remote reads, and keep all result scores in the
@@ -649,8 +698,15 @@ function createGraph(store){
    scored.push([cand[i],hdot(unit,cv)/cn]);
   }
   scored.sort((a,b)=>b[1]-a[1]);
-  const top=scored.slice(0,20),people=await artists(top.map(([id])=>id));
-  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments};
+  const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await Promise.all(top.map(([id])=>joint(id)));
+  const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
+  const points=[{...originArtist,root:true,role:'origin',vector:origin},
+   ...await Promise.all(otherArtists.map(async(a,i)=>({...a,role:'target',vector:await joint(otherIDs[i])}))),
+   ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
+   {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
+   ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
+  const projection=projectPoints(points);
+  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection};
  }
  return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,stats:()=>manifest.stats};
 }

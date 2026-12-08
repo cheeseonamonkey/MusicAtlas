@@ -26,6 +26,7 @@ jobs:
       - run: python3 scripts/generate-directions.py --check
       - run: node scripts/arithmetic-test.js
       - run: npm ci --ignore-scripts
+      - run: npm run build:grounding && git diff --exit-code -- web/grounding.js
       - run: npx playwright install --with-deps chromium
       - run: node scripts/browser-test.js .cache/pages
       - run: go build -o degrees .

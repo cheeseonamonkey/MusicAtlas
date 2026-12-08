@@ -40,6 +40,11 @@ const {server,metrics}=require('./test-server')(process.argv[2],{failFirstRange:
    assert.ok(out.available&&out.results.length>0,'published profile arithmetic must return candidates');
    assert.ok(out.results.every(a=>Number.isFinite(a.score)));
    console.log('Published arithmetic smoke passed:',out.pool,'candidates');
+   const targets=await Promise.all(['metal','heavy metal'].map(target=>query('/api/arithmetic',{ast:{base:found[0],ops:[{kind:'concept',target,relation:'toward',sign:1,magnitude:.3}]}})));
+   assert.ok(targets.every(o=>o.groundings.length===1&&o.projection.some(p=>p.role==='concept')));
+   assert.notDeepEqual(targets[0].groundings[0].embedding,targets[1].groundings[0].embedding);
+   assert.notDeepEqual(targets[0].results,targets[1].results);
+   console.log('Open semantic target and projection smoke passed');
   }
   const original=await query('/api/path',{from:'Tom Morello',to:'David Bowie'});
   assert.ok(original.found&&original.degrees<=3);

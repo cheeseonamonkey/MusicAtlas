@@ -122,6 +122,7 @@ function makeStore(profileSection) {
   };
   return {
     manifest,
+    groundConcept: async (surface,directions) => ({surface,similarity:1,areas:Object.keys(directions).map(name=>({name,weight:1/Object.keys(directions).length}))}),
     rows: async (section, ids) => {
       if(section==='topology')return ids.map(i=>i===0?[1,1,2,1,3,1]:[]);
       assert.equal(section, 'artist');
@@ -143,6 +144,8 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   // Base scoring: the joint cosine, signals included in Delta's norm.
   let out = await graph.arithmetic({ base: ref(0), ops: [] });
   assert.equal(out.available, true);
+  assert.ok(out.projection.every(p=>p.position.length===3&&p.position.every(Number.isFinite)));
+  assert.deepEqual(out.projection.find(p=>p.role==='origin').position,out.projection.find(p=>p.role==='result').position);
   let s = byName(out);
   assert.ok(approx(s.Beta, 0.8944) && approx(s.Gamma, 0.8944), s);
   assert.equal(s.Delta, 0.2);           // 0.25 / (sqrt(1.25) * sqrt(1.25))
@@ -229,7 +232,7 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   // toward the area centroid at that magnitude.
   parsed = await ArithmeticParsers.parse('Alpha but a bit more metal', ctx);
   assert.ok(parsed.ast, parsed.clauses);
-  assert.equal(parsed.ast.ops[0].kind, 'direction');
+  assert.equal(parsed.ast.ops[0].kind, 'concept');
   assert.equal(parsed.ast.ops[0].magnitude, 0.18);
   out = await graph.arithmetic(parsed.ast, { metal: { seeds: [uuid(1)] } });
   assert.ok(approx(byName(out).Gamma, 0.9252), byName(out));
@@ -255,13 +258,12 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.deepEqual(parsed.ast.ops.map(o => [o.target.name,o.relation,o.magnitude]),
     [['Beta','toward',1.5],['Beta','away',.75]]);
   parsed = await ArithmeticParsers.parse('Alpha but toward metal by slightly', ctx);
-  assert.equal(parsed.ast.ops[0].kind,'direction');
+  assert.equal(parsed.ast.ops[0].kind,'concept');
   assert.equal(parsed.ast.ops[0].magnitude,.1);
   for(const text of [
     'Alpha but toward Beta by half that amount',
     'Alpha but toward the same target by 50%',
     'Alpha but toward Beta by 50%, then away from Gamma by almost',
-    'Alpha but toward Beta by 50%, then toward unknown by 10%',
     'toward Beta by 20%, starting from Alpha, starting from Gamma',
     'Alpha but toward Beta by 50%, then',
     'Alpha but toward Beta by -50%',
@@ -292,6 +294,27 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(directions.length, require('../research/lexicon/genres.json').genres.length);
   for(const d of directions) assert.ok(d.seeds.length && d.seeds.every(x=>/^[0-9a-f-]{36}$/i.test(x)),d.name);
   const dictionary=require('../web/directions.json');
+  const fs=require('node:fs');
+  const {createGrounder}=require('../web/grounding.js');
+  const model=fs.readFileSync(require.resolve('../web/grounding-model.json').replace(/json$/,'bin'));
+  let loads=0;
+  const realGrounder=createGrounder(async()=>({metadata:require('../web/grounding-model.json'),weights:(loads++,model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength))}));
+  const anchors=Object.fromEntries(dictionary.directions.map(d=>[d.name,d]));
+  const targets=['gospel','church music','metal','heavy metal','pooped her pants','recorded underwater','existentially exhausted'];
+  const projections=await Promise.all(targets.map(t=>realGrounder(t,anchors)));
+  assert.equal(loads,1);
+  for(const p of projections){
+    assert.ok(p.areas.length===5 && Number.isFinite(p.similarity));
+    assert.ok(Math.abs(p.areas.reduce((s,a)=>s+a.weight,0)-1)<1e-6);
+    assert.equal(p.surface,targets[projections.indexOf(p)]);
+  }
+  assert.equal(new Set(projections.map(p=>JSON.stringify(p.embedding))).size,targets.length);
+  assert.equal(new Set(projections.map(p=>JSON.stringify(p.areas))).size,targets.length);
+  assert.notDeepEqual(projections[0].areas,projections[1].areas);
+  assert.notDeepEqual(projections[2].areas,projections[3].areas);
+  await assert.rejects(realGrounder('   ',anchors),/No semantic evidence/);
+  console.log('open semantic grounding:',projections.map(p=>[p.surface,p.areas[0].name,Number(p.similarity.toFixed(3))]));
+
   const editorCtx={...ctx,modifiers:dictionary.modifiers};
   const annotated='Alpha but just slightly more like Beta, less like Gamma';
   parsed=await ArithmeticParsers.parse(annotated,editorCtx);
@@ -302,8 +325,8 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.deepEqual(spans('magnitude'),['just slightly']);
   assert.deepEqual(spans('modifier'),['just']);
   parsed=await ArithmeticParsers.parse('Alpha but more live Beta',editorCtx);
-  assert.equal(parsed.ast,null);
-  assert.ok(parsed.annotations.some(a=>a.role==='modifier'&&a.tentative));
+  assert.equal(parsed.ast.ops[0].target,'live Beta');
+  assert.equal(parsed.ast.ops[0].kind,'concept');
   for(const input of ['Alpha but','Alpha but more like Beta,','Alpha / 0','Alpha + 1.2.3 Beta']){
     assert.equal((await ArithmeticParsers.parse(input,editorCtx)).ast,null,input);
   }
@@ -331,9 +354,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   }
   for(const predicate of ['he were white','she pooped her pants','they were on the moon']){
     const text='Alpha if '+predicate,result=await ArithmeticParsers.parse(text,editorCtx);
-    assert.equal(result.ast,null);
+    assert.ok(result.ast);
     assert.equal(result.base.name,'Alpha');
-    assert.equal(result.concepts.length,1);
+    assert.equal(result.ast.ops[0].kind,'concept');
+    assert.equal(result.ast.ops[0].target,predicate.replace(/^(?:he|she|they) (?:were )?/,''));
     assert.ok(result.annotations.some(a=>a.role==='hinge'));
     assert.ok(result.annotations.some(a=>a.role==='target'));
   }

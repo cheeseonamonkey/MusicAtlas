@@ -61,8 +61,8 @@ function syncDimension(){for(const b of $('dimension').querySelectorAll('button'
 function draw(fit=false,relayout=true){
  $('network').hidden=false;$('map-tools').hidden=false;$('export').disabled=false;
  viewer.mode(dimension);viewer.update(model,fit,relayout);
- $('map-count').textContent=model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
- $('grow').hidden=!staticMode;$('shuffle').hidden=!staticMode||!rootID;
+ $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
+ $('grow').hidden=!staticMode||model.projection;$('shuffle').hidden=!staticMode||!rootID;
  $('settings-summary').textContent=rootID?'· '+model.links.size+' links':'';
  generationSummary();
 }
@@ -166,6 +166,8 @@ function selectNode(id){
  const n=model.nodes.get(id);if(!n)return;selectedID=id;viewer.select(id);inspect();
  const panel=$('detail');panel.replaceChildren(el('strong',n.name));
  if(n.type||n.disambiguation)panel.append(el('small',[n.type,n.disambiguation].filter(x=>x&&x!=='Unknown').join(' · ')));
+ if(n.virtual){panel.append(el('p',n.role==='result'?'Computed expression point, not an artist.':'Embedded semantic target, not an artist.'));return}
+ if(model.projection){panel.append(listen(n.name),button('Explore artist',()=>searchArtist(n)));return}
  const expand=button('Expand',()=>expandNode(id));expand.disabled=pages.get(id)===null;
  panel.append(document.createTextNode(' '),expand,listen(n.name));
  if(staticMode)panel.append(button('Evidence',()=>showEvidence(id)),button('Memberships',()=>showTimeline(id)));
@@ -211,6 +213,7 @@ $('grow').onclick=async()=>{
 function selectLink(id){
  const e=model.links.get(id);if(!e)return;selectedID=null;viewer.select(null);inspect();const a=model.nodes.get(e.source),b=model.nodes.get(e.target);
  $('detail').replaceChildren(el('p',e.description||connectionText(a,b,e)));
+ if(e.kind==='displacement')return;
  if(e.url)$('detail').append(listen(...listeningTerms(a,b,e)));
  if(staticMode)$('detail').append(button('Evidence',()=>showEvidence(a.id,b.id)))
 }
@@ -348,7 +351,6 @@ async function arithLookup(segment){
  if(ref){if(arithCache.size>=128)arithCache.delete(arithCache.keys().next().value);arithCache.set(key,ref)}return ref;
 }
 const arithDirectionList=()=>arithDirections||Arithmetic.DEFAULT_DIRECTIONS;
-function directionPayload(){const out={};for(const d of arithDirectionList())if(d.seeds)out[d.name]={seeds:d.seeds};return out}
 function opSymbol(op){return op.combine==='hadamard'?'×':op.combine==='divide'?'÷':op.combine==='scale'?'×':op.sign<0?'−':'+'}
 function targetLabel(op){
  if(op.kind==='artist')return op.target.name;
@@ -356,10 +358,17 @@ function targetLabel(op){
  if(op.kind==='scalar')return String(op.magnitude);
  return op.target;
 }
+function operationLabel(op){
+ const target=targetLabel(op);
+ if(op.kind==='scalar')return opSymbol(op)+' '+target;
+ const dose=op.doseSource==='numeric'?String(Number((op.magnitude*100).toPrecision(12)))+'% ':
+  op.doseSource==='lexical'?(op.dosePhrase||'estimated degree')+' ':
+  op.doseSource==='reference'?(op.dosePhrase||'referenced degree')+' ':'';
+ const relation=op.relation==='toward'?'toward':op.relation==='away'?'away from':opSymbol(op);
+ return relation+' '+(op.doseSource==='numeric'?dose:'')+(op.kind==='concept'?'“'+target+'”':target)+(dose&&op.doseSource!=='numeric'?' · '+dose.trim():'');
+}
 function astLabel(ast){
- let s=ast.base.name||(ast.base.kind==='artist'?ast.base.target.name:ast.base.target);
- for(const op of ast.ops)s+=' '+opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op);
- return s;
+ return [ast.base.name||(ast.base.kind==='artist'?ast.base.target.name:ast.base.target),...ast.ops.map(operationLabel)].join(' ');
 }
 function renderMirror(text,result){
  const mirror=$('arith-mirror'),spans=[...(result?.annotations||[]),
@@ -381,7 +390,7 @@ function renderChips(result){
  const box=$('arith-chips');box.replaceChildren();
  const base=result?.ast?.base||result?.base;
  if(base?.name)box.append(el('span',base.name,'chip base'));
- if(result?.ast)for(const op of result.ast.ops)box.append(el('span',opSymbol(op)+' '+(op.magnitude!==undefined&&op.magnitude!==1&&op.kind!=='scalar'?Math.round(op.magnitude*100)+'% ':'')+targetLabel(op),'chip'));
+ if(result?.ast)for(const op of result.ast.ops)box.append(el('span',operationLabel(op),'chip'));
  const input=$('arith-input'),text=input.value;
  for(const clause of result?.clauses||[]){
   if(!['origin','target'].includes(clause.role))continue;
@@ -420,6 +429,7 @@ function closeArithSuggestions(){
  $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
 }
 function invalidateArith(){
+ if(model.projection)clearMap();
  if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
  arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
  renderMirror($('arith-input').value,null);renderChips(null);
@@ -429,7 +439,7 @@ async function parseArith(){
  const text=$('arith-input').value,seq=++arithSeq;
  if(!text.trim()){arithParsed=null;renderMirror(text,null);renderChips(null);return null}
  let result;
- try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,directions:arithDirectionList(),modifiers:arithModifiers,quantityPriors:arithQuantityPriors})}
+ try{result=await ArithmeticParsers.parse(text,{lookupArtist:arithLookup,ambiguousArtist:s=>{const c=arithChoices.get(arithNorm(s));return !!(c&&!c.hit&&!arithOverrides.has(arithNorm(s)))},directions:arithDirectionList(),modifiers:arithModifiers,quantityPriors:arithQuantityPriors})}
  catch(e){result={ast:null,clauses:[{span:[0,text.length],ok:false,message:e.message||'Unable to parse expression'}]}}
  if(seq!==arithSeq||text!==$('arith-input').value)return null;
  arithParsed={text,result};renderMirror(text,result);renderChips(result);
@@ -474,7 +484,7 @@ async function arithSuggest(){
   b.addEventListener('pointerdown',e=>e.preventDefault());
   box.append(b);input.setAttribute('aria-expanded','true');
  };
- for(const item of slot.items)append(item,item.role==='target'?'area':item.role);
+ for(const item of slot.items)append(item,item.role==='target'?'concept':item.role);
  if(slot.artist){
   const controller=new AbortController();arithSuggestAbort=controller;
   try{
@@ -498,7 +508,8 @@ function renderArithResult(out){
  panel.append(el('h2','Nearest to the result'));
  if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; candidates come from profile supports and direct relationships, not a global search.'));
  panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
- for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': '+Math.round(d.applied*100)+'% (lexical prior '+Math.round(d.prior*100)+'%; contextual estimate)'));
+ for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'% (contextual estimate)'));
+ for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · exploratory blend: '+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
  for(const a of out.results){
@@ -518,10 +529,22 @@ async function runArith(){
  const opt=begin('Computing arithmetic…'),run=operation;
  arithRun=run;
  try{
-  const out=await api('/api/arithmetic',{ast:result.ast,directions:directionPayload()},opt);
+  const out=await api('/api/arithmetic',{ast:result.ast},opt);
   if(opt.signal.aborted)return;
   if(text!==$('arith-input').value){finish(opt);return}
-  renderArithResult(out);finish(opt);
+  clearMap();renderArithResult(out);
+  if(out.projection?.length){
+   model.projection=true;
+   for(const p of out.projection)model.addNode(p);
+   const origin=out.projection.find(p=>p.role==='origin');
+   model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
+   const artists=out.projection.filter(p=>!p.virtual).map(p=>p.id);
+   draw(true);
+   const edges=await api('/api/map-links',{artists,mask:31},opt);
+   if(opt.signal.aborted)return;
+   appendLinks(edges);draw(true);
+  }
+  finish(opt);
  }catch(e){finish(opt,e.message)}
  finally{if(arithRun===run)arithRun=null}
 }

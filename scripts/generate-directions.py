@@ -32,7 +32,7 @@ def build():
         seeds = list(dict.fromkeys(r['mbid'] for r in records
                                   if r.get('in_snapshot') and r.get('mbid')))
         assert seeds, name
-        entry = {'name': name, 'seeds': seeds}
+        entry = {'name': name, 'seeds': seeds, 'descriptors': g['descriptors']}
         if g['altLabels']:
             entry['aliases'] = g['altLabels']
         if name in PHRASES:

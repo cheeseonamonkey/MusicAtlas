@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
   start=Number(m[1]);end=Number(m[2]);rangeRequests++;
   res.writeHead(206,{'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1});
  }else{
-  if(file.endsWith('.bin'))fullPacks++;
+  if(file.endsWith('.bin')&&!file.endsWith('grounding-model.bin'))fullPacks++;
   res.writeHead(200,{'Content-Length':size});
  }
  transferred+=end-start+1;

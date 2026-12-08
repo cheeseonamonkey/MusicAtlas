@@ -94,7 +94,14 @@ async function graphClient(manifestURL){
   const keys=ids.map(i=>Math.floor(i/n)),data=await blocks(section,keys);
   return ids.map((i,j)=>data[j][i%n]);
  }
- const graph=createGraph({manifest,blocks,rows,directory,resource});
+ let catalog;
+ const conceptCatalog=()=>catalog??=(read(url('../../directions.json')).then(r=>r.json()).then(d=>Object.fromEntries(d.directions.map(a=>[a.name,{...a,aliases:[...(a.aliases||[]),...(a.phrase?[a.phrase]:[])]}]))).catch(e=>{catalog=null;throw e}));
+ const hasConcept=node=>node?.base?.kind==='concept'||(node?.ops||[]).some(o=>o.kind==='concept'||(o.kind==='expr'&&hasConcept(o.target)));
+ const groundConcept=Grounding.createGrounder(async()=>{
+  const [metadata,weights]=await Promise.all([read(url('../../grounding-model.json')).then(r=>r.json()),read(url('../../grounding-model.bin')).then(r=>r.arrayBuffer())]);
+  return {metadata,weights};
+ });
+ const graph=createGraph({manifest,blocks,rows,directory,resource,groundConcept});
  return async(path,params={},progress)=>{
   switch(path){
    case '/api/stats':return graph.stats();
@@ -104,11 +111,11 @@ async function graphClient(manifestURL){
    case '/api/path':return graph.path(params.from,params.to,relationshipMask(params),progress,params.limit??1);
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
-   case '/api/arithmetic':return graph.arithmetic(params.ast,params.directions,progress);
+   case '/api/arithmetic':return graph.arithmetic(params.ast,hasConcept(params.ast)?await conceptCatalog():params.directions,progress);
    case '/api/map-links':return graph.mapLinks(params.artists,relationshipMask(params),progress,params);
    case '/api/evidence':return graph.evidence(params.artist,params.other,params.offset,progress);
    default:throw Error('Unknown graph operation');
   }
  };
 }
-if(typeof module!=='undefined'){globalThis.createGraph=require('./graph.js').createGraph;Object.assign(globalThis,require('./relationships.js'));module.exports={graphClient}}
+if(typeof module!=='undefined'){globalThis.createGraph=require('./graph.js').createGraph;globalThis.Grounding=require('./grounding.js');Object.assign(globalThis,require('./relationships.js'));module.exports={graphClient}}

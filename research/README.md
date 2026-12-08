@@ -52,6 +52,8 @@ as people × genre? Start with that folder's README for the current verdict.
 - [DATASETS-KAGGLE-HF.md](datasets/DATASETS-KAGGLE-HF.md) — Kaggle/Hugging Face sweep: nothing beats the chosen stack; platform license labels were accurate in only 3 substantive cases.
 
 ### paper/
+- [No Path Found Is Not One Thing](paper/CHAINS.md) — chains and network science manuscript.
+- [The Geometry of Musical Resemblance](paper/ARITHMETIC.md) — unified arithmetic manuscript: geometry, resemblance, grounding, language and visualisation.
 - [MERGED-BRIEF.md](paper/MERGED-BRIEF.md) — the merged paper brief: defensible claims, six modes of disconnection, venue sequence.
 - [PAPER-TRAINING-ADVICE.md](paper/PAPER-TRAINING-ADVICE.md) — how the paper's measured facts shape model training (two-graphs doctrine, geometry weights, holdout structure); §3 partly superseded by Tests 1–6 and layer separation.
 - [research-agent1-graph.md](paper/research-agent1-graph.md) — paper research: the graph-science literature and where this corpus sits in it.

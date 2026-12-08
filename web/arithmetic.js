@@ -4,13 +4,13 @@
 //
 // Points and areas: the embedding space has no absolute directions, only
 // points and areas, and all motion is relative. An operand names a target
-// point — an artist is a point (their own vector); a direction such as a
-// genre is an area, used through the centroid of its seed artists.
+// point — an artist is a point (their own vector); a concept is a phrase projected onto a mixture of musical areas.
+// Each area is represented by the centroid of its seed artists.
 //
 //   parse(text, context) -> {ast, clauses}
 //   ast     = {base: {id, name}, ops: [{sign, kind, target, magnitude, combine?}]}
-//             kind is 'artist' (target {id, name}), 'direction' / 'axis'
-//             (target is a dictionary name) or 'expr' (target is a nested
+//             kind is 'artist' (target {id, name}), 'concept' (the original
+//             semantic phrase), 'axis' (a named signal), or 'expr' (a nested
 //             AST whose base is {kind, target}); combine is 'add' (default),
 //             'hadamard', 'divide' or 'scale'. PEMDAS groupings that cannot
 //             flatten into base + ops become 'expr' ops.
@@ -31,11 +31,11 @@
 // the project plans to drop in later): ModelParser first — it delegates to
 // whatever model gets registered via ArithmeticParsers.registerModel(fn) and
 // reports UnavailableError until then — then RuleParser, the hand-written
-// dictionary-guided parser that does the work today. A model only has to
+// grammar-guided parser that does the work today. A model only has to
 // honour the same contract (it may return a value or a promise) and the UI
 // never changes.
 //
-// RuleParser is dictionary-guided, never a naive split on '-': artist names
+// RuleParser is grammar-guided, never a naive split on '-': artist names
 // contain hyphens (Jay-Z, Blink-182, Yo-Yo Ma — whose stored form uses
 // U+2010). A '-' is an operator only when it is not glued between two
 // letters/digits, and operand segments are resolved whole against the
@@ -161,19 +161,19 @@ const normalizeName=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u201
 // Fallback directions if web/directions.json cannot be loaded. The canonical
 // copy is directions.json; this subset keeps the parser useful standalone.
 const DEFAULT_DIRECTIONS=[
- {"name":"heavy metal","seeds":["5182c1d9-c7d2-4dad-afa0-ccfeada921a8","ca891d65-d9b0-4258-89f7-e6ba29d83767","6b335658-22c8-485d-93de-0bc29a1d0349","57961a97-3796-4bf7-9f02-a985a8979ae9"],"aliases":["metal","traditional metal","NWOBHM"]},
- {"name":"jazz","seeds":["561d854a-6a28-4aa7-8c99-323e6ce46c2a","b625448e-bf4a-41c3-a421-72ad46cdb831","3af06bc4-68ad-4cae-bb7a-7eeeb45e411f","8e8c7417-c905-46b1-b42a-5260b4274ed4"],"phrase":"jazzy"},
- {"name":"classical","seeds":["24f1766e-9635-4d58-a4d4-9413f9f98a4c","1f9df192-a621-4f54-8850-2c5373b7eac9","b972f589-fb0e-474e-b64a-803b0364fa75","09ff1fe8-d61c-4b98-bb82-18487c74d7b7"],"aliases":["classical music"]},
- {"name":"funk","seeds":["20ff3303-4fe2-4a47-a1b6-291e26aa3438","d1947987-9614-49ae-bd36-8000e6b6f7d0","cf042013-3edd-46c4-9b0e-a62faac98d0b","b7ec4c54-1f93-4bf2-957f-7b9921ab84ea"],"phrase":"funky"},
- {"name":"gospel","seeds":["1bebb19e-9305-4da8-a3fd-5dd40a6e517e","3d49e36a-cc9e-411e-93c6-d1646ba5bd3a","685332a4-12ed-4c3b-8d0e-04e6a37e28f0","2f9ecbed-27be-40e6-abca-6de49d50299e"],"aliases":["church music","church","gospel music"]},
- {"name":"novelty","seeds":["7746d775-9550-4360-b8d5-c37bd448ce01","469766dd-1b1b-4c66-af3d-d443e6d49be0","359363a8-1dc7-40c9-9337-f5aa507000b6","140220f3-95fe-417a-8b66-4102d2deacb9"],"aliases":["comedy","novelty songs","parody","comedy music"]},
- {"name":"pop","seeds":["d87e52c5-bb8d-4da8-b941-9f4928627dc8","f27ec8db-af05-4f36-916e-3d57f91ecf5e","20244d07-534f-4eff-b4d4-930878889970","122d63fc-8671-43e4-9752-34e846d62a9c"],"aliases":["pop music","popular music"]},
- {"name":"hip-hop","seeds":["381086ea-f511-4aba-bdf9-71c753dc5077","f82bcf78-5b69-4622-a5ef-73800768d9ac","cfbc0924-0035-4d6c-8197-f024653af823","bf2e15d0-4b77-469e-bfb4-f8414415baca"],"aliases":["rap","hip hop"]},
- {"name":"electronic","seeds":["5700dcd4-c139-4f31-aa3e-6382b9af9032","056e4f3e-d505-4dad-8ec1-d04f521cbb56","f22942a1-6f70-4f48-866e-238cb2308fbd","1946a82a-f927-40c2-8235-38d64f50d043"],"aliases":["electronica","electronic music"]},
- {"name":"country","seeds":["d43d12a1-2dc9-4257-a2fd-0a3bb1081b86","1d543e07-d0d2-4834-a8db-d65c50c2a856","906bddec-bc73-49f8-ac1e-eaee691c6cf9","668fd73c-bf54-4310-a139-305517f05311"],"aliases":["country music"]},
- {"name":"punk rock","seeds":["d6ed7887-a401-47a8-893c-34b967444d26","e5db18cb-4b1f-496d-a308-548b611090d3","8f92558c-2baa-4758-8c38-615519e9deda","084308bd-1654-436f-ba03-df6697104e19"],"aliases":["punk"]},
- {"name":"blues","seeds":["dcb03ce3-67a5-4eb3-b2d1-2a12d93a38f3","f86f1f07-d182-45ce-ae93-ef610880ca72","436742b2-eb19-484e-86f3-a83dfa817f76","ca5b38c2-f39d-45a4-ad3d-daf4448846ef"]},
- {"name":"rock","seeds":["b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d","678d88b2-87b0-403b-b63d-5da7465aecc3","b071f9fa-14b0-4217-8e97-eb41da73f598","83d91898-7763-47d7-b03b-b92132375c47"],"aliases":["rock music","rock and roll","rock & roll"]},
+ {"name":"heavy metal","seeds":["5182c1d9-c7d2-4dad-afa0-ccfeada921a8","ca891d65-d9b0-4258-89f7-e6ba29d83767","6b335658-22c8-485d-93de-0bc29a1d0349","57961a97-3796-4bf7-9f02-a985a8979ae9"],"descriptors":["distorted","galloping","theatrical","high-gain","leather-and-studs","heavy"],"aliases":["metal","traditional metal","NWOBHM"]},
+ {"name":"jazz","seeds":["561d854a-6a28-4aa7-8c99-323e6ce46c2a","b625448e-bf4a-41c3-a421-72ad46cdb831","3af06bc4-68ad-4cae-bb7a-7eeeb45e411f","8e8c7417-c905-46b1-b42a-5260b4274ed4"],"descriptors":["improvisational","swinging","harmonically rich","ensemble","soloing"],"phrase":"jazzy"},
+ {"name":"classical","seeds":["24f1766e-9635-4d58-a4d4-9413f9f98a4c","1f9df192-a621-4f54-8850-2c5373b7eac9","b972f589-fb0e-474e-b64a-803b0364fa75","09ff1fe8-d61c-4b98-bb82-18487c74d7b7"],"descriptors":["orchestral","composed","acoustic","formal","concert-hall","scored"],"aliases":["classical music"]},
+ {"name":"funk","seeds":["20ff3303-4fe2-4a47-a1b6-291e26aa3438","d1947987-9614-49ae-bd36-8000e6b6f7d0","cf042013-3edd-46c4-9b0e-a62faac98d0b","b7ec4c54-1f93-4bf2-957f-7b9921ab84ea"],"descriptors":["groove-first","syncopated","bass-led","on the one","danceable"],"phrase":"funky"},
+ {"name":"gospel","seeds":["1bebb19e-9305-4da8-a3fd-5dd40a6e517e","3d49e36a-cc9e-411e-93c6-d1646ba5bd3a","685332a4-12ed-4c3b-8d0e-04e6a37e28f0","2f9ecbed-27be-40e6-abca-6de49d50299e"],"descriptors":["ecstatic","choir-led","organ-and-piano","worshipful","call-and-response"],"aliases":["church music","church","gospel music"]},
+ {"name":"novelty","seeds":["7746d775-9550-4360-b8d5-c37bd448ce01","469766dd-1b1b-4c66-af3d-d443e6d49be0","359363a8-1dc7-40c9-9337-f5aa507000b6","140220f3-95fe-417a-8b66-4102d2deacb9"],"descriptors":["humorous","parodic","joke-first","spoken bits","silly"],"aliases":["comedy","novelty songs","parody","comedy music"]},
+ {"name":"pop","seeds":["d87e52c5-bb8d-4da8-b941-9f4928627dc8","f27ec8db-af05-4f36-916e-3d57f91ecf5e","20244d07-534f-4eff-b4d4-930878889970","122d63fc-8671-43e4-9752-34e846d62a9c"],"descriptors":["hook-first","polished","concise","radio-ready","earworm","catchy"],"aliases":["pop music","popular music"]},
+ {"name":"hip-hop","seeds":["381086ea-f511-4aba-bdf9-71c753dc5077","f82bcf78-5b69-4622-a5ef-73800768d9ac","cfbc0924-0035-4d6c-8197-f024653af823","bf2e15d0-4b77-469e-bfb4-f8414415baca"],"descriptors":["beat-driven","rhythmic speech","sampled","boastful","storytelling","MC-led"],"aliases":["rap","hip hop"]},
+ {"name":"electronic","seeds":["5700dcd4-c139-4f31-aa3e-6382b9af9032","056e4f3e-d505-4dad-8ec1-d04f521cbb56","f22942a1-6f70-4f48-866e-238cb2308fbd","1946a82a-f927-40c2-8235-38d64f50d043"],"descriptors":["synthesised","machine-made","programmed","texture-first","studio-built"],"aliases":["electronica","electronic music"]},
+ {"name":"country","seeds":["d43d12a1-2dc9-4257-a2fd-0a3bb1081b86","1d543e07-d0d2-4834-a8db-d65c50c2a856","906bddec-bc73-49f8-ac1e-eaee691c6cf9","668fd73c-bf54-4310-a139-305517f05311"],"descriptors":["twangy","storytelling","fiddle-and-steel","heartland","three chords and the truth"],"aliases":["country music"]},
+ {"name":"punk rock","seeds":["d6ed7887-a401-47a8-893c-34b967444d26","e5db18cb-4b1f-496d-a308-548b611090d3","8f92558c-2baa-4758-8c38-615519e9deda","084308bd-1654-436f-ba03-df6697104e19"],"descriptors":["fast","short songs","three-chord","confrontational","DIY","snotty","stripped-down"],"aliases":["punk"]},
+ {"name":"blues","seeds":["dcb03ce3-67a5-4eb3-b2d1-2a12d93a38f3","f86f1f07-d182-45ce-ae93-ef610880ca72","436742b2-eb19-484e-86f3-a83dfa817f76","ca5b38c2-f39d-45a4-ad3d-daf4448846ef"],"descriptors":["twelve-bar","soulful","call-and-response","blue notes","guitar-and-voice"]},
+ {"name":"rock","seeds":["b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d","678d88b2-87b0-403b-b63d-5da7465aecc3","b071f9fa-14b0-4217-8e97-eb41da73f598","83d91898-7763-47d7-b03b-b92132375c47"],"descriptors":["guitar-driven","riff-heavy","anthemic","raw","loud","rebellious","band-in-a-room"],"aliases":["rock music","rock and roll","rock & roll"]},
  {"name":"popularity","aliases":["popular","fame"],"kind":"axis"}
 ];
 
@@ -230,13 +230,17 @@ async function resolveArtist(cx,segment,span){
  return ref;
 }
 async function resolveTarget(cx,segment,span,prefer){
- const dirs=cx.directions;
- const asDirection=()=>{const hit=dirs.get(normalizeName(segment));return hit?{kind:hit.kind,target:hit.name}:null};
+ const hit=cx.directions.get(normalizeName(segment));
+ // Only genuine named signals are axes. Every other non-artist phrase
+ // survives verbatim and is independently embedded at evaluation time.
+ const asAxis=()=>hit?.kind==='axis'?{kind:'axis',target:hit.name}:null;
  const asArtist=async()=>{const ref=await cx.context.lookupArtist(segment);return ref?{kind:'artist',target:ref}:null};
- const order=prefer==='direction'?[asDirection,asArtist]:[asArtist,asDirection];
- let found=null;
- for(const step of order){found=await step();if(found)break}
- cx.clauses.push({span,role:'target',ref:found?.kind==='artist'?found.target:null,ok:!!found,confidence:found?(found.kind==='artist'?.9:.95):0,...(found?{}:{message:'Unknown artist or direction: '+segment})});
+ let found=prefer==='direction'?(asAxis()||(hit?null:await asArtist())):(await asArtist()||asAxis());
+ const ambiguous=!found&&!hit&&cx.context.ambiguousArtist?.(segment);
+ if(!found&&!ambiguous&&/[\p{L}\p{N}]/u.test(segment))
+  found={kind:'concept',target:segment};
+ cx.clauses.push({span,role:'target',ref:found?.kind==='artist'?found.target:null,ok:!!found,
+  confidence:found?(found.kind==='concept'?null:.95):0,...(!found?{message:ambiguous?'Choose an artist identity: '+segment:'Expected a target concept'}:{})});
  return found;
 }
 
@@ -271,7 +275,7 @@ function annotateMagnitude(cx,text,span){
 
 async function parseExplicitMove(cx,text,span,previous){
  const [s,e]=span,raw=text.slice(s,e),post=EXPLICIT_MOVE.exec(raw),pre=PREFIXED_MOVE.exec(raw);
- if(!post&&!pre)return invalidClause(cx,span,'Expected an explicit movement and dose.');
+ if(raw.includes(';')||(!post&&!pre))return invalidClause(cx,span,'Expected one explicit movement and dose.');
  if(pre?.[1]&&!previous)return invalidClause(cx,span,'No previous result to move from.');
  const [direction,target,dose]=post?[post[1],post[2],post[3]]:[pre[3],pre[4],pre[2]];
  const sign=/^away/i.test(direction)?-1:1;
@@ -299,7 +303,7 @@ async function parseExplicitMove(cx,text,span,previous){
   if(!found){cx.invalid++;return null}
  }
  if(found.kind==='axis')return invalidClause(cx,targetSpan,'An axis is not a target point.');
- return {sign,kind:found.kind,target:found.target,magnitude,relation:sign>0?'toward':'away'};
+ return {sign,kind:found.kind,target:found.target,magnitude,doseSource:numeric?'numeric':DOSE_REFERENCE.has(phrase)?'reference':'lexical',dosePhrase:phrase,...(!numeric&&!DOSE_REFERENCE.has(phrase)&&cx.context.quantityPriors?.[phrase]?{dosePrior:cx.context.quantityPriors[phrase]}:{}),relation:sign>0?'toward':'away'};
 }
 
 // Recognise only a complete, explicitly introduced origin and ordered
@@ -390,6 +394,8 @@ async function parseNLClause(cx,text,span){
  // resolve to an artist are 'add' / 'subtract' by sign; clauses that
  // resolve to a direction (an area) or an axis are 'toward' / 'away'
  // by sign.
+ if(!rest||/^(?:more|less|more like|less like|like|similar to|more similar to|less similar to)$/.test(rest))
+  return invalidClause(cx,span,'Expected a target concept.');
  const patterns=[
   [/^more similar to (.+)$/,1,.6,'artist',true],[/^less similar to (.+)$/,-1,.6,'artist',true],
   [/^similar to (.+)$/,1,.6,'artist',true],
@@ -402,13 +408,10 @@ async function parseNLClause(cx,text,span){
   const m=re.exec(rest);if(!m)continue;
   const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
   const found=await resolveTarget(cx,text.slice(...targetSpan),targetSpan,prefer);
-  if(!found){
-   const clause=cx.clauses.at(-1);
-   clause.message='Concept not grounded: '+text.slice(...targetSpan);
-   (cx.concepts??=[]).push({surface:text.slice(...targetSpan),span:targetSpan});
-   cx.invalid++;return null;
-  }
+  if(!found){cx.invalid++;return null;}
   const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
+  op.doseSource='default';
+  if(!doseExact&&!dosePhrase){op.dosePrior={interval:[Math.max(0,op.magnitude*.5),Math.min(1,op.magnitude*1.5)],provisional:true};op.dosePhrase='implicit degree';}
   if(doseExact)op.doseSource='numeric';
   else if(dosePhrase){
    op.doseSource='lexical';op.dosePhrase=dosePhrase;
@@ -574,6 +577,7 @@ function appendTerm(cx,ast,node,sign){
   // Symbolic + / - on an artist is the composer's form: raw addition /
   // subtraction, never movement toward or away (that is the like-clauses).
   // On a direction it is movement toward / away from the area's centroid.
+  op.doseSource=node.mag!==null&&node.mag!==undefined?'numeric':node.kind==='artist'?'symbolic':'default';
   if(node.kind==='artist')op.relation=sign>0?'add':'subtract';
   else op.relation=sign>0?'toward':'away';
   ast.ops.push(op);return;
@@ -630,7 +634,7 @@ const RuleParser={
     if(m)annotate(cx,'modifier',[c.span[0],c.span[0]+m.form.length],{tentative:true});
    }
   }
-  return {ast:cx.invalid?null:ast,base:cx.base||ast?.base||null,concepts:cx.concepts||[],clauses,annotations:cx.annotations};
+  return {ast:cx.invalid?null:ast,base:cx.base||ast?.base||null,clauses,annotations:cx.annotations};
  }
 };
 
