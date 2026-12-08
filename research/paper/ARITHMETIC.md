@@ -542,6 +542,23 @@ The browser approximates the first three components of this centered Gram matrix
 
 This is local PCA, not a globally consistent map. Changing the displayed points changes the projection. Proximity on the screen is not the scoring function in Eq. (22).
 
+### 7.1 A fitted lexical projection
+
+The provisional bridge in §5 is not itself a learned map into the music
+coordinates. A subsequent [coordinate-fitting experiment](../grounding/GEOMETRY-FIT.md)
+used 430 published hybrid artist points and 670 authored phrases. It fit
+a ridge coordinate regression and a retrieval-supervised projection into
+the span of the actual artist vectors, rather than classifying genre
+names. Across three artist- and stem-family-disjoint splits, mean
+artist-retrieval MRR was 0.155 for the existing bridge, 0.132 for ridge,
+and 0.133 for the contrastive model. The fitted models therefore do not
+replace the current runtime. In a separate all-sample diagnostic, the
+musical cosine of gospel and church music decreased from 0.964 to 0.817
+under ridge, while happy and joyful increased from 0.543 to 0.789.
+These are geometric distinctions, not independent evidence of semantic
+correctness. The full word harvest was unavailable to this experiment;
+the limited supervision is inherited from the authored exemplar groups.
+
 ## 8. What has been established (and what hasn't)
 
 | Claim | Status |

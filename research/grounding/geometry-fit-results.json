@@ -1,0 +1,179 @@
+{
+  "snapshot": "dc06b7f141ef0ca0705c",
+  "artist_count": 430,
+  "active_coordinates": 18450,
+  "phrases": 670,
+  "splits": [
+    {
+      "seed": 17,
+      "train": 354,
+      "dev": 107,
+      "test": 55,
+      "train_artists": 296,
+      "test_artists": 134,
+      "areas": 89,
+      "lambda_": 0.1,
+      "baseline": {
+        "cos": 0.11382241547107697,
+        "mrr": 0.17820795576163478,
+        "recall5": 0.17575757575757575
+      },
+      "ridge": {
+        "cos": 0.09437299519777298,
+        "mrr": 0.10364379699136174,
+        "recall5": 0.10606060606060605
+      },
+      "contrastive": {
+        "dev_mrr": 0.2001902063185486,
+        "width": 64,
+        "cos_weight": 0.25,
+        "steps": 200,
+        "cos": 0.03961324691772461,
+        "mrr": 0.12445809712796072,
+        "recall5": 0.11666666666666665
+      }
+    },
+    {
+      "seed": 29,
+      "train": 351,
+      "dev": 116,
+      "test": 47,
+      "train_artists": 307,
+      "test_artists": 123,
+      "areas": 88,
+      "lambda_": 1,
+      "baseline": {
+        "cos": 0.11917709559202194,
+        "mrr": 0.14722224137459156,
+        "recall5": 0.19148936170212766
+      },
+      "ridge": {
+        "cos": 0.1412775069475174,
+        "mrr": 0.15960624194135167,
+        "recall5": 0.17375886524822698
+      },
+      "contrastive": {
+        "dev_mrr": 0.2029895704587906,
+        "width": 0,
+        "cos_weight": 1.0,
+        "steps": 100,
+        "cos": 0.04828335717320442,
+        "mrr": 0.13738545156918375,
+        "recall5": 0.1595744680851064
+      }
+    },
+    {
+      "seed": 43,
+      "train": 335,
+      "dev": 104,
+      "test": 59,
+      "train_artists": 311,
+      "test_artists": 119,
+      "areas": 86,
+      "lambda_": 0.01,
+      "baseline": {
+        "cos": 0.10854849219322205,
+        "mrr": 0.13927921955360237,
+        "recall5": 0.1864406779661017
+      },
+      "ridge": {
+        "cos": 0.09532250463962555,
+        "mrr": 0.13261149163540126,
+        "recall5": 0.1271186440677966
+      },
+      "contrastive": {
+        "dev_mrr": 0.2767152648618689,
+        "width": 0,
+        "cos_weight": 0.0,
+        "steps": 250,
+        "cos": 0.03288985788822174,
+        "mrr": 0.13634689834252886,
+        "recall5": 0.13983050847457626
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "pair": [
+        "gospel",
+        "church music"
+      ],
+      "text": 0.48993896430433476,
+      "baseline": 0.964368644599325,
+      "ridge": 0.8172477572239193
+    },
+    {
+      "pair": [
+        "metal",
+        "heavy metal"
+      ],
+      "text": 0.8128219858183378,
+      "baseline": 0.9580916598417787,
+      "ridge": 0.912748387822665
+    },
+    {
+      "pair": [
+        "doom",
+        "doom metal"
+      ],
+      "text": 0.8337655446665895,
+      "baseline": 0.9921419552250321,
+      "ridge": 0.900558142888394
+    },
+    {
+      "pair": [
+        "dark",
+        "bright"
+      ],
+      "text": -0.09960587618069364,
+      "baseline": 0.04405618440843704,
+      "ridge": 0.20206068029788796
+    },
+    {
+      "pair": [
+        "happy",
+        "joyful"
+      ],
+      "text": 0.7007722732185289,
+      "baseline": 0.5427842499713078,
+      "ridge": 0.7889405289928463
+    },
+    {
+      "pair": [
+        "happy",
+        "sad"
+      ],
+      "text": 0.24221946423662283,
+      "baseline": 0.12327170500755785,
+      "ridge": 0.23946574934189876
+    },
+    {
+      "pair": [
+        "acoustic",
+        "electronic"
+      ],
+      "text": 0.08828077517309324,
+      "baseline": 0.05297457732145087,
+      "ridge": 0.18526725255405324
+    },
+    {
+      "pair": [
+        "not happy",
+        "happy not"
+      ],
+      "text": 0.9999999999999996,
+      "baseline": 0.9999999999999998,
+      "ridge": 0.9999999999999992
+    },
+    {
+      "pair": [
+        "annoying",
+        "stupid"
+      ],
+      "text": 0.5769403440277314,
+      "baseline": 0.4935185442737221,
+      "ridge": 0.760925260303479
+    }
+  ],
+  "limitations": "Authored phrase\u2013area\u2013artist associations only; not independent listener judgments, raw word harvest unavailable. Full-refit contrasts are diagnostic, not held-out."
+}

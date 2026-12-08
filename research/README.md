@@ -37,6 +37,7 @@ as people × genre? Start with that folder's README for the current verdict.
 - [quantity-lexicon.json](lexicon/quantity-lexicon.json) — the machine-readable quantity lexicon (v2.0: magnitudes, elongation rule, postposed forms, spelling aliases).
 
 ### grounding/
+- [GEOMETRY-FIT.md](grounding/GEOMETRY-FIT.md) — direct coordinate and contrastive word→music pilot on real published artist profiles; held-out comparison and differentiation diagnostics.
 - [WORDS.md](grounding/WORDS.md) — the word harvest: 10,258,016 phrase→anchor records (665,311 phrases) across CC0/CC BY/research-fenced sources, with the attribution-share weighting scheme. (Data file not in repo.)
 - [EXPANSIONS.md](grounding/EXPANSIONS.md) — real SPLADE teacher expansions for 743 grounded phrases; differentiation confirmed (gospel vs church music cosine 0.315). (Data file not in repo.)
 - [WORDNET.md](grounding/WORDNET.md) — WordNet differentiation for 5,436 phrases: polysemy protect list (584 hard-core tokens), first-sense hazards (18.1% of phrases have a non-first music sense). (Data file not in repo.)
