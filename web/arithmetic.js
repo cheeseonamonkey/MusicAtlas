@@ -534,18 +534,27 @@ function articleEnd(text,start){
 // young' keeps 'died young' -- neither verb is on the list). Each
 // step strips only when something remains after it, so a strip
 // never empties the target ('if he made' keeps 'made').
+// Voice matters: after a BE-auxiliary the verb is a passive
+// participle and part of the predicate's content, so the verb
+// step stops -- 'if he were recorded underwater' keeps 'recorded
+// underwater' whole. After a HAVE-auxiliary the perfect is still
+// the frame's own verb: 'if he had recorded jazz' -> 'jazz'.
 const SCAFFOLD_AUX=/^(?:had been|would be|could be|were|was|is|are|had|did|would|could|’d|'d)\s+/i;
+const SCAFFOLD_BE=/^(?:had been|would be|could be|were|was|is|are)\b/i;
 const FRAME_VERBS=new Set(['made','recorded','played','sang','wrote','becomes','became','goes','went']);
 function stripScaffold(text,start){
- let s=start;
+ let s=start,passive=false;
  for(let n=0;n<4;n++){
   const tail=text.slice(s);
   let m=SUBJECT.exec(tail);
   if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
   m=SCAFFOLD_AUX.exec(tail);
-  if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  if(m&&tail.slice(m[0].length).trim()){
+   if(SCAFFOLD_BE.test(m[0]))passive=true;
+   s+=m[0].length;continue;
+  }
   m=/^([A-Za-z]+)\s+/.exec(tail);
-  if(m&&FRAME_VERBS.has(m[1].toLowerCase())&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
+  if(!passive&&m&&FRAME_VERBS.has(m[1].toLowerCase())&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
   m=/^(?:a|an)\s+/i.exec(tail);
   if(m&&tail.slice(m[0].length).trim()){s+=m[0].length;continue}
   break;
@@ -567,7 +576,13 @@ async function parseNL(cx,text,pivot){
  }
  const ops=[];
  annotate(cx,'hinge',pivot.span);
- let start=predicateStart(text,pivot.end);
+ // Conditional predicates keep their scaffolding for
+ // stripScaffold, which needs the whole pronoun + auxiliary
+ // sequence in view (a BE-auxiliary makes the following verb a
+ // passive participle -- content, not scaffolding); every other
+ // pivot takes the shared predicateStart as before.
+ const conditional=/\bif\b/.test(pivot.word);
+ let start=conditional?pivot.end:predicateStart(text,pivot.end);
  if(pivot.word==='as')start=articleEnd(text,start);
  const segments=splitSegments(text,start);
  if(/(?:,\s*|\s+and\s+)$/i.test(text))invalidClause(cx,[text.length,text.length],'Expected another movement.');
@@ -581,7 +596,6 @@ async function parseNL(cx,text,pivot){
  // the additive default for its own clause and everything after.
  let bareSign=/^except/i.test(pivot.word)?-1:1;
  let underExcept=bareSign<0;
- const conditional=/\bif\b/.test(pivot.word);
  for(const seg of segments){
   let span=seg.span;
   if(seg.except){bareSign=-1;underExcept=true}
