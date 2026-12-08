@@ -4,9 +4,23 @@ const {server}=require('./test-server')(process.argv[2]);
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ // Worker-driven state waits (parse mirror, suggestion lists,
+ // computes, projections, searches) resolve in under ~2s on a
+ // healthy runner -- a full viewport pass takes ~11s in the CI
+ // logs of 2026-12-08 -- but a runner CPU-stall episode can hold
+ // a single in-flight wait for tens of seconds, which is how the
+ // old 20s/30s bounds intermittently failed at varying waits
+ // while everything before them took seconds. WAIT is sized to
+ // ride out a stall episode and still fail a genuine hang.
+ const WAIT=90000;
+ // Rendered positions sampled until two polls 200ms apart
+ // agree: the condition the old fixed sleeps bought time for.
+ const settle=page=>page.waitForFunction(()=>{const cur=viewer.cy.nodes().map(n=>{const p=n.renderedPosition();return p.x+','+p.y}).join('|');const prev=window.__settle;window.__settle=cur;return prev===cur},null,{timeout:WAIT,polling:200});
  try{
   for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+   const started=Date.now();
    const page=await browser.newPage({viewport,colorScheme:'dark'}),errors=[];
+   page.setDefaultTimeout(WAIT);
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    assert.equal(await page.locator('#settings button').count(),0,'settings contains only configuration');
@@ -27,14 +41,14 @@ const {server}=require('./test-server')(process.argv[2]);
    const origin='http://127.0.0.1:'+server.address().port;
    await page.goto(origin+'/?tab=arithmetic#q='+encodeURIComponent('Weezer + 50% trance'));
    assert.equal(await page.locator('#arith-input').inputValue(),'Weezer + 50% trance');
-   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:20000});
+   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:WAIT});
    // A link in the pre-fragment format (state in the query
    // string) still lands the same way.
    await page.goto(origin+'/?tab=arithmetic&q='+encodeURIComponent('Weezer + 50% trance'));
    assert.equal(await page.locator('#arith-input').inputValue(),'Weezer + 50% trance');
-   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:20000});
+   await page.waitForFunction(()=>document.querySelector('#arith-mirror').textContent.includes('Weezer'),null,{timeout:WAIT});
    await page.goto(origin+'/?tab=path#from='+encodeURIComponent('Tom Morello')+'&to='+encodeURIComponent('Serj Tankian'));
-   await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:WAIT});
    const shared=new URL(page.url());
    assert.equal(shared.searchParams.get('tab'),'path');
    const sharedState=new URLSearchParams(shared.hash.replace(/^#/,''));
@@ -62,7 +76,7 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#arith-cards button').first().click();
    assert.equal(await editor.inputValue(),'Tom Morello but','an example card never replaces typed text');
    await editor.fill('Tom Morello but just slightly more like David Bowie, less metal');
-   await page.locator('#arith-mirror .arith-origin').waitFor({timeout:20000});
+   await page.locator('#arith-mirror .arith-origin').waitFor({timeout:WAIT});
    assert.equal(await page.locator('#arith-mirror .arith-origin').textContent(),'Tom Morello');
    assert.equal(await page.locator('#arith-mirror .arith-modifier').textContent(),'just');
    assert.deepEqual(await page.locator('#arith-mirror .arith-target').allTextContents(),['David Bowie','metal']);
@@ -72,12 +86,12 @@ const {server}=require('./test-server')(process.argv[2]);
    await page.locator('#arith-suggest [role=option]').filter({hasText:/^metalconcept$/}).click();
    assert.equal(await editor.inputValue(),'Tom Morello but a bit more metal, less like David Bowie','clicking a suggestion completes only its own segment');
    await editor.fill('Tom Morello but toward David Bowie by sli');
-   await page.locator('#arith-suggest [role=option]').filter({hasText:/^slightlymagnitude$/}).waitFor();
+   await page.locator('#arith-suggest [role=option]').filter({hasText:/^slightlymagnitude$/}).waitFor({timeout:WAIT});
    await editor.press('ArrowDown');await editor.press('Enter');
    assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by slightly','keyboard acceptance completes only its own segment');
    await editor.press('Escape');assert.equal(await editor.getAttribute('aria-expanded'),'false');
    await editor.fill('Tom Morello if he were recorded underwater');
-   await page.locator('#arith-mirror .arith-target').getByText('recorded underwater',{exact:true}).waitFor();
+   await page.locator('#arith-mirror .arith-target').getByText('recorded underwater',{exact:true}).waitFor({timeout:WAIT});
    assert.equal(await page.locator('#arith-mirror .bad').count(),0);
    assert.doesNotMatch(await page.locator('#arith-chips').textContent(),/30%/);
    const manifest=await page.evaluate(()=>fetch('api/v1/manifest.json').then(r=>r.json()));
@@ -88,15 +102,15 @@ const {server}=require('./test-server')(process.argv[2]);
     console.log('sparse-topk-b64 fixtures: executing');
     await editor.fill('Tom Morello but more like David Bowie');
     await page.locator('#arith-run').click();
-    await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:20000});
-    await page.waitForFunction(()=>new URLSearchParams(location.hash.replace(/^#/,'')).get('q')==='Tom Morello but more like David Bowie',null,{timeout:20000});
+    await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:WAIT});
+    await page.waitForFunction(()=>new URLSearchParams(location.hash.replace(/^#/,'')).get('q')==='Tom Morello but more like David Bowie',null,{timeout:WAIT});
     assert.equal(new URL(page.url()).searchParams.get('tab'),'arithmetic','a completed compute writes its tab to the query string and its query to the fragment');
     assert.equal(await page.locator('#network').isVisible(),true);
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
     await page.locator('#dimension [data-dimension="3D"]').click();
-    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.some(n=>n.id==='expression:result'&&Number.isFinite(n.fz)),null,{timeout:20000});
+    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.some(n=>n.id==='expression:result'&&Number.isFinite(n.fz)),null,{timeout:WAIT});
     await page.locator('#dimension [data-dimension="2D"]').click();
-    await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:20000});
+    await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:WAIT});
     // The compute stored one result-cache entry, keyed to this
     // snapshot and the result-semantics version; recomputing the
     // identical query replays it with identical rendering, a
@@ -111,7 +125,7 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.equal(stored.snapshot,manifest.snapshot,'cache entry is keyed to the snapshot');
     await page.evaluate(()=>document.querySelector('#arith-result').replaceChildren());
     await page.locator('#arith-run').click();
-    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:20000});
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:WAIT});
     // A true page reload must answer from the cache, not an
     // entire compute: applyURL refills the query from the
     // fragment and auto-runs, and runArith consults the cache
@@ -125,7 +139,7 @@ const {server}=require('./test-server')(process.argv[2]);
     const keyBefore=await page.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:')));
     await page.addInitScript(()=>{window.__sawArithCompute=false;new MutationObserver(()=>{const s=document.querySelector('#status');if(s&&s.textContent.includes('Computing arithmetic'))window.__sawArithCompute=true}).observe(document,{subtree:true,childList:true,characterData:true})});
     await page.reload();
-    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:20000});
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:WAIT});
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'a reload answers from the result cache, without running a compute');
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[keyBefore],'a reload derives the identical cache key');
     assert.equal(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),keyBefore)).storedAt,stored.storedAt,'a cache hit leaves the stored entry untouched');
@@ -140,10 +154,10 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.notEqual(stored.version,await page.evaluate(()=>new URL(document.querySelector('script[src*="app.js"]').src).search),'the deploy stamp is not part of cache versioning');
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.storedAt=Date.now()-6*24*60*60*1000;localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
-    await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&Date.now()-JSON.parse(localStorage.getItem(k)).storedAt<60000},null,{timeout:20000});
+    await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&Date.now()-JSON.parse(localStorage.getItem(k)).storedAt<60000},null,{timeout:WAIT});
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.version='stale-semantics';localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
-    await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:20000});
+    await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:WAIT});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
     // Constituent exclusion over a multi-edge member shape:
@@ -159,7 +173,7 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.locator('[data-mode=arithmetic]').click();
     await editor.fill('Tool but more like Tom Morello');
     await page.locator('#arith-run').click();
-    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:WAIT});
     const rowNames=await page.locator('#arith-result .artist').allTextContents();
     assert.ok(rowNames.length>0,'the Tool compute returns listed results');
     for(const member of ['Adam Jones','Danny Carey','Justin Chancellor','Maynard James Keenan',"Paul D'Amour"])
@@ -173,16 +187,16 @@ const {server}=require('./test-server')(process.argv[2]);
     const membersToggle=page.locator('#arith-result .arith-filter button').filter({hasText:'Members'});
     assert.equal(await membersToggle.isDisabled(),false,'a group base with members enables the toggle');
     await membersToggle.click();
-    await page.waitForFunction(()=>[...document.querySelectorAll('#arith-result .artist')].some(r=>r.textContent.includes('Adam Jones')),null,{timeout:20000});
+    await page.waitForFunction(()=>[...document.querySelectorAll('#arith-result .artist')].some(r=>r.textContent.includes('Adam Jones')),null,{timeout:WAIT});
     assert.ok(!(await page.locator('#arith-result').textContent()).includes('aren’t listed'),'with members included the exclusion line is gone');
     assert.equal(await cacheCount(),storedBefore,'toggling members writes no new cache entry');
     await membersToggle.click();
-    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:WAIT});
    }
    await page.locator('[data-mode=path]').click();
 
    for(const id of ['grow','shuffle','export','fit'])assert.equal(await page.locator('#map-tools #'+id).count(),1);
-   const pick=async(id,name)=>{await page.locator('#'+id).fill(name);await page.locator('#'+id+'-options button').first().click({timeout:20000})};
+   const pick=async(id,name)=>{await page.locator('#'+id).fill(name);await page.locator('#'+id+'-options button').first().click({timeout:WAIT})};
    assert.equal(await page.locator('[data-mode]').first().getAttribute('data-mode'),'path');
    assert.equal(await page.locator('[data-mode=path]').getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('#filter-options input[name=covers]').isChecked(),false);
@@ -190,17 +204,17 @@ const {server}=require('./test-server')(process.argv[2]);
    await pick('from','Tom Morello');
    assert.equal(await page.locator('#network').isVisible(),false,'choosing a suggestion does not launch a second search');
    await page.locator('#submit').click();
-   await page.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
    assert.equal(new URL(page.url()).searchParams.get('tab'),'explore');
    assert.ok(new URLSearchParams(new URL(page.url()).hash.replace(/^#/,'')).get('artist'),'an explore search writes the root artist to the fragment');
-   await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor();
-   await page.locator('#submit:enabled').waitFor({timeout:20000});
+   await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
+   await page.locator('#submit:enabled').waitFor({timeout:WAIT});
    assert.equal(await page.locator('#dimension button[aria-pressed=true]').textContent(),'2D');
    assert.ok(await page.locator('#network canvas').first().isVisible());
    assert.equal(await page.evaluate(()=>viewer.cy.nodes().first().style('text-opacity')),'1');
    assert.equal(await page.locator('#records').textContent(),'','no implicit timeline request');
-   await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:20000});
-   await page.waitForTimeout(350);
+   await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:WAIT});
+   await settle(page);
    await page.evaluate(()=>{const n=viewer.cy.getElementById(rootID);n.emit({type:'mouseover',renderedPosition:n.renderedPosition()})});
    assert.match(await page.locator('.graph-tooltip').textContent(),/Tom Morello/);
    assert.ok(await page.locator('.graph-tooltip').isVisible());
@@ -213,9 +227,9 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('#records').textContent(),'','hover does not fetch evidence');
 
    await page.locator('#detail').getByRole('button',{name:'Evidence',exact:true}).click();
-   await page.locator('#records .evidence-record').first().waitFor({timeout:20000});
+   await page.locator('#records .evidence-record').first().waitFor({timeout:WAIT});
    await page.locator('#detail').getByRole('button',{name:'Memberships',exact:true}).click();
-   await page.locator('#records h2').getByText('Memberships & roles').waitFor();
+   await page.locator('#records h2').getByText('Memberships & roles').waitFor({timeout:WAIT});
    await page.locator('#dimension [data-dimension="3D"]').click();
    await page.locator('#dimension [data-dimension="3D"][aria-pressed=true]').waitFor();
    await page.locator('#dimension [data-dimension="2D"]').click();
@@ -227,7 +241,7 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('#layout-mode').inputValue(),'interesting');
    for(const layout of ['radial','cluster','force','interesting']){
     await page.locator('#layout-mode').selectOption(layout);
-    await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:20000});
+    await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:WAIT});
     assert.deepEqual(await edges(),original,'layout does not change evidence graph');
    }
    assert.ok(await page.evaluate(()=>document.querySelector('#network').clientWidth>=innerWidth*.9));
@@ -236,15 +250,15 @@ const {server}=require('./test-server')(process.argv[2]);
    const originalFraction=await page.locator('#fraction').inputValue();
    const originalGrowth=await page.locator('#growth-amount').inputValue();
    await page.locator('#growth-amount').fill('20');
-   await page.locator('#submit:enabled').waitFor({timeout:20000});
+   await page.locator('#submit:enabled').waitFor({timeout:WAIT});
    assert.notEqual(await page.locator('#fraction').inputValue(),originalFraction);
    await page.locator('#growth-amount').fill(originalGrowth);
-   await page.locator('#submit:enabled').waitFor({timeout:20000});
+   await page.locator('#submit:enabled').waitFor({timeout:WAIT});
    assert.deepEqual(await edges(),original,'restoring growth knob restores graph');
    const originalSize=await page.locator('#node-size').inputValue();
    const positions=()=>page.evaluate(()=>viewer.cy.nodes().map(n=>[n.id(),{...n.position()}]));
-   await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:20000});
-   await page.waitForTimeout(300);
+   await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:WAIT});
+   await settle(page);
    const beforeAppearance=await positions();
    await page.locator('#node-size').fill('1.4');
    assert.equal(await page.locator('output[for="node-size"]').textContent(),'1.4');
@@ -252,34 +266,34 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.deepEqual(await positions(),beforeAppearance,'appearance slider must not move the map');
    await page.locator('#node-size').fill(originalSize);
    await page.locator('#fraction').fill('0');
-   await page.locator('#status').getByText('Map updated · 0 links',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#status').getByText('Map updated · 0 links',{exact:true}).waitFor({timeout:WAIT});
    assert.deepEqual(await edges(),[]);
    await page.locator('#fraction').fill(originalFraction);
-   await page.locator('#status').getByText('Map updated · '+original.length+' links',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#status').getByText('Map updated · '+original.length+' links',{exact:true}).waitFor({timeout:WAIT});
    assert.deepEqual(await edges(),original,'restoring a slider restores the same graph');
    await page.locator('#depth').fill('1');
    await page.locator('#max-connections').fill('25');
    await page.locator('#max-branch').fill('3');
    await page.locator('#max-branch').press('Tab');
-   await page.locator('#status').getByText(/Map updated/).waitFor({timeout:20000});
+   await page.locator('#status').getByText(/Map updated/).waitFor({timeout:WAIT});
    await page.locator('#settings > summary').click();
-   await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#detail strong').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
    const count=async()=>Number((await page.locator('#map-count').textContent()).match(/(\d+) links/)[1]);
    const before=await count();assert.ok(before<=25);
    await page.locator('#detail').getByRole('button',{name:'Expand',exact:true}).click();
-   await page.locator('#submit:enabled').waitFor({timeout:20000});
+   await page.locator('#submit:enabled').waitFor({timeout:WAIT});
    assert.ok(await count()>before,'ranked expansion adds new edges');
    const old=await edges();
-   for(let i=0;i<3;i++){await page.locator('#grow').click();await page.locator('#submit:enabled').waitFor({timeout:30000});}
+   for(let i=0;i<3;i++){await page.locator('#grow').click();await page.locator('#submit:enabled').waitFor({timeout:WAIT});}
    const grown=await edges();
    assert.ok(grown.length>old.length);
    assert.ok(old.every(id=>grown.includes(id)),'growth retains existing links');
-   if(await page.evaluate(()=>model.nodes.size)>200)await page.waitForFunction(()=>!viewer.layoutWorker,{timeout:30000});
+   if(await page.evaluate(()=>model.nodes.size)>200)await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:WAIT});
    await page.locator('#filters summary').click();
    for(const input of await page.locator('#filter-options input').all())await input.uncheck();
    assert.equal(await page.locator('#network').isVisible(),false,'filter change invalidates old graph');
    await page.locator('#submit').click();
-   await page.locator('#map-count').getByText('1 artists · 0 links',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#map-count').getByText('1 artists · 0 links',{exact:true}).waitFor({timeout:WAIT});
    await page.locator('#reset').click();
    assert.equal(await page.locator('#from').inputValue(),'');
    assert.equal(await page.locator('#network').isVisible(),false);
@@ -287,7 +301,7 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('[data-mode=path]').getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('#filter-options input[name=covers]').isChecked(),false);
    await pick('from','Tom Morello');await pick('to','Serj Tankian');await page.locator('#submit').click();
-   await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:20000});
+   await page.locator('#result h2').getByText('Connection path',{exact:true}).waitFor({timeout:WAIT});
    const chain=page.getByLabel('Connection chain');if(await chain.count())await chain.selectOption('1');
    await page.locator('#result').getByRole('button',{name:'Tom Morello',exact:true}).click();
    await page.locator('#detail').getByRole('button',{name:'Next',exact:true}).click();
@@ -296,7 +310,7 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.ok(await page.locator('#result a[href^="https://open.spotify.com/search/"]').count());
    assert.deepEqual(errors,[]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   console.log('Browser passed',viewport.width,'px');
+   console.log('Browser passed',viewport.width,'px in',((Date.now()-started)/1000).toFixed(1),'s');
    await page.close()
   }
  }finally{await browser.close();server.close()}
