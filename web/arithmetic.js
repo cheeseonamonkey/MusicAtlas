@@ -237,10 +237,18 @@ async function resolveTarget(cx,segment,span,prefer){
  const asArtist=async()=>{const ref=await cx.context.lookupArtist(segment);return ref?{kind:'artist',target:ref}:null};
  let found=prefer==='concept'?asAxis():prefer==='direction'?(asAxis()||(hit?null:await asArtist())):(await asArtist()||asAxis());
  const ambiguous=prefer!=='concept'&&!found&&!hit&&cx.context.ambiguousArtist?.(segment);
- if(!found&&!ambiguous&&/[\p{L}\p{N}]/u.test(segment))
+ // A bare negation does not ground its inner phrase: 'not gay' has
+ // no point in the space when 'gay' is not itself a grounded area,
+ // and minting it as a verbatim concept would evaluate to a
+ // confident blend of unrelated areas. Refuse the fallback so the
+ // clause underlines as unresolved. A negation of a grounded area
+ // ('not metal') still mints: its inner phrase has an anchor.
+ const negation=/^not\s+(.+)$/i.exec(segment.trim());
+ const ungroundedNegation=!!(negation&&!cx.directions.get(normalizeName(negation[1].trim())));
+ if(!found&&!ambiguous&&!ungroundedNegation&&/[\p{L}\p{N}]/u.test(segment))
   found={kind:'concept',target:segment};
  cx.clauses.push({span,role:'target',ref:found?.kind==='artist'?found.target:null,ok:!!found,
-  confidence:found?(found.kind==='concept'?null:.95):0,...(!found?{message:ambiguous?'Choose an artist identity: '+segment:'Expected a target concept'}:{})});
+  confidence:found?(found.kind==='concept'?null:.95):0,...(!found?{message:ambiguous?'Choose an artist identity: '+segment:ungroundedNegation?'No grounded meaning for the negated phrase: '+segment:'Expected a target concept'}:{})});
  return found;
 }
 
