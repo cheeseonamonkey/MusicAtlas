@@ -457,13 +457,63 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const floorStep=await step(ref(4),ref(1));
   assert.equal(floorStep.doseAdjustments[0].method,'neighbourhood-step');
   assert.equal(floorStep.doseAdjustments[0].applied,.01);
-  // Fallback: with no neighbours section rho cannot be estimated and
-  // the declared .3 stands, exactly.
+  // Fallback: when rho cannot be estimated from either source the
+  // declared .3 stands, exactly. This toy store's profile columns
+  // (10-12) are not artist rows, so even without a neighbours
+  // section its support yields no neighbour to estimate from.
   const bareStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
   delete bareStore.manifest.sections.neighbors;
   const bareStep=await step(ref(3),ref(0),createGraph(bareStore));
   assert.equal(bareStep.doseAdjustments[0].method,'declared-default');
   assert.equal(bareStep.doseAdjustments[0].applied,.3);
+  // Real published shape: the live snapshot is a profile-only
+  // embeddings build -- its manifest carries NO neighbours section
+  // (embeddings.py --profile-only pops it, and the workflow's
+  // default run is profile-only) -- and its profile rows are
+  // sparse over ARTIST columns, a W^2 row's support being other
+  // artists. The estimator must still engage there, from the base
+  // row's own support. Alpha's row is {self:1, Beta:1, Gamma:1}:
+  // its support neighbours are Beta and Gamma at cosine 1/sqrt(3),
+  // so rho = 1 - 1/sqrt(3) = .4226. The self entry (the row's
+  // degree mass) is excluded -- with it, rho would read .2818.
+  const profRows=[
+    [[0,1],[1,1],[2,1]],  // Alpha: self + Beta + Gamma
+    [[1,1]],              // Beta: self only -- no support neighbours
+    [[2,1]],              // Gamma
+    [[3,1]],              // Delta
+    [[4,1]],              // Epsilon
+    [],                   // Zeta
+  ];
+  const profBlock={width:96,counts:profRows.map(r=>r.length),
+    indices:Buffer.from(new Int32Array(profRows.flatMap(r=>r.map(([c])=>c))).buffer).toString('base64'),
+    values:Buffer.from(new Int8Array(profRows.flatMap(r=>r.map(([,q])=>q)))).toString('base64'),
+    scales:profRows.map(()=>1)};
+  const profStore={
+    manifest:{stats:{artist:NAMES.length},sections:{
+      artist:{block_size:512},
+      profile_embedding:{block_size:512,width:96,encoding:'sparse-topk-b64'}}},
+    groundConcept:async()=>{throw Error('no concepts in this fixture')},
+    rows:async(section,ids)=>section==='topology'?ids.map(()=>[]):ids.map(i=>ARTISTS[i]),
+    blocks:async(section,idxs)=>idxs.map(()=>section==='profile_embedding'?profBlock:ARTISTS),
+    directory:async name=>name==='artist_starts'?[uuid(0)]:{},
+    resource:async()=>{throw Error('no resources in fixture')},
+  };
+  const profGraph=createGraph(profStore);
+  const profStepTo=(base,target)=>profGraph.arithmetic({base,ops:[
+    {sign:1,kind:'artist',target,relation:'toward',magnitude:.3,doseSource:'default',dosePhrase:'unquantified move'}]});
+  const profStep=await profStepTo(ref(0),ref(3));
+  assert.equal(profStep.doseAdjustments[0].method,'neighbourhood-step');
+  assert.ok(approx(profStep.doseAdjustments[0].rho,.4226),profStep.doseAdjustments[0]);
+  assert.ok(approx(profStep.doseAdjustments[0].applied,.4226),profStep.doseAdjustments[0]);  // Delta is orthogonal: d = 1, alpha = rho
+  // Beta sits exactly one step away (d = rho), so the move arrives.
+  const profCap=await profStepTo(ref(0),ref(1));
+  assert.equal(profCap.doseAdjustments[0].applied,1);
+  // Genuine absence: Beta's support is its own column alone, so
+  // neither source yields a neighbour and the declared .3 stands.
+  const profBare=await profStepTo(ref(1),ref(3));
+  assert.equal(profBare.doseAdjustments[0].method,'declared-default');
+  assert.equal(profBare.doseAdjustments[0].applied,.3);
+  console.log('profile-only neighbourhood step fixtures passed');
   // A bare negation of an ungrounded phrase abstains at parse time:
   // 'not gay' has no point in the space, and negating an ungrounded
   // phrase does not ground it. A negation whose inner phrase IS a
@@ -524,6 +574,25 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   noneStore.groundConcept=async surface=>({surface,similarity:0,areas:[]});
   const noneGraph=createGraph(noneStore);
   await assert.rejects(noneGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}}),/no musical anchor/);
+  // Gate/display consistency: the disclosure gate reads the
+  // similarity as displayed (rounded to the nearest percent), so
+  // .596 -- displayed as 60%, at the floor -- does NOT flag weak,
+  // while .594 -- displayed 59%, below it -- does. The inspector's
+  // exploratory fallback shares the same gate.
+  const edgeStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  edgeStore.groundConcept=async surface=>({surface,similarity:.596,areas:[{name:'metal',weight:1}]});
+  const edgeGraph=createGraph(edgeStore);
+  const edgeOut=await edgeGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}});
+  assert.equal(edgeOut.groundings[0].anchorSimilarity,.596);
+  assert.equal(edgeOut.groundings[0].weakAnchor,false);
+  const edgeIns=await edgeGraph.inspect({kind:'phrase',surface:'blorp'},{metal:{seeds:[uuid(1)]}});
+  assert.equal(edgeIns.exploratory,true);
+  assert.equal(edgeIns.weakAnchor,false);
+  const edge2Store=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  edge2Store.groundConcept=async surface=>({surface,similarity:.594,areas:[{name:'metal',weight:1}]});
+  const edge2Out=await createGraph(edge2Store).arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}});
+  assert.equal(edge2Out.groundings[0].weakAnchor,true);
+  console.log('weak-anchor display-gate fixtures passed');
 
   // Phrase points: a published phrase point is preferred over the
   // grounder blend, the lookup normalises like the parser, and a
