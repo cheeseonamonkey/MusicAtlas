@@ -8,7 +8,14 @@ trap 'rm -rf "$tmp"' EXIT
 api="$output/api/v1"
 if [[ -n "$release" ]]; then
  python3 scripts/pages-release.py "$release" "$tmp"
- python3 scripts/install-index.py "$tmp/web-atlas-index.tar" "$api"
+ if [[ -f "$tmp/profile-overlay.tar" ]]; then
+  mkdir "$tmp/index"
+  tar -xf "$tmp/web-atlas-index.tar" -C "$tmp/index"
+  python3 scripts/profile-overlay.py install "$tmp/index" "$tmp/profile-overlay.tar" "$tmp/web-atlas-index.sha256"
+  python3 scripts/install-index.py "$tmp/index" "$api"
+ else
+  python3 scripts/install-index.py "$tmp/web-atlas-index.tar" "$api"
+ fi
 else
  go build -o "$tmp/degrees" .
  db="$tmp/seed.sqlite"

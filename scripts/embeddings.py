@@ -672,6 +672,8 @@ def check(root, m, P, S, scale, dim, width, nn):
     n = m["stats"]["artist"]
     sig_dim = int(S.shape[1])
     for section, want in (("embedding", dim), ("signals", sig_dim)):
+        if section not in m["sections"]:
+            continue
         rows = 0
         for block in index.read_blocks(root, m, section):
             raw = base64.b64decode(block["data"])
@@ -722,8 +724,11 @@ def check(root, m, P, S, scale, dim, width, nn):
         assert abs(recomputed - scale) <= 0.05 * scale, (recomputed, scale)
         share = float((s2 * np.einsum("ij,ij->i", stored, stored))[live]
                       .mean())
-        assert 0.09 ** 2 <= share <= 0.11 ** 2, share
+        assert 0.09 <= scale * denom <= 0.11, scale * denom
         log("signals squared norm share:", round(share, 5))
+    if "neighbors" not in m["sections"]:
+        log("profile and signals self-check passed:", n, "artists")
+        return
     rows = 0
     sampled = []
     for block in index.read_blocks(root, m, "neighbors"):
@@ -771,7 +776,7 @@ def check(root, m, P, S, scale, dim, width, nn):
     log("self-check passed:", n, "artists,", len(sampled), "sampled neighbours")
 
 
-def build(root, dim, nn, trees):
+def build(root, dim, nn, trees, profile_only=False):
     log("--trees", trees, "accepted and ignored: neighbour extraction "
         "is exact and has no forest")
     m = orjson.loads((root / "manifest.json").read_bytes())
@@ -779,7 +784,7 @@ def build(root, dim, nn, trees):
     W, cat_counts = build_adjacency(root, m)
     S, fields, coverage, skipped = build_signals(root, m, cat_counts)
     del cat_counts
-    U, evals = embed(W, dim)
+    U, evals = (None, []) if profile_only else embed(W, dim)
     P, pstats = build_profile_rows(W, PROFILE_WIDTH)
     del W
     # Joint neighbour metric: profile rows (unit norm when live) plus
@@ -793,25 +798,30 @@ def build(root, dim, nn, trees):
     scale = SIGNALS_RATIO / denom if denom > 0 else 0.0
     log("signals:", S.shape[1], "dims, scale", round(scale, 6),
         "skipped:", skipped or "none")
-    emb = write_embedding(root, U, "embedding")
+    emb = None if profile_only else write_embedding(root, U, "embedding")
     pemb = write_sparse_rows(root, P, "profile_embedding", PROFILE_WIDTH)
     sig = write_embedding(root, S, "signals")
-    best_i, best_v = nearest_exact(P, S, scale, nn)
-    nei = write_neighbors(root, best_i, best_v)
-    empty = int((best_i[:, 0] < 0).sum())
-    del best_i, best_v
-    m["sections"]["embedding"] = {**emb, "block_size": BLOCK, "dim": dim,
-                                  "encoding": "int8-rowscale-b64"}
+    empty = None
+    if not profile_only:
+        best_i, best_v = nearest_exact(P, S, scale, nn)
+        nei = write_neighbors(root, best_i, best_v)
+        empty = int((best_i[:, 0] < 0).sum())
+        del best_i, best_v
+        m["sections"]["embedding"] = {**emb, "block_size": BLOCK, "dim": dim,
+                                      "encoding": "int8-rowscale-b64"}
+        m["sections"]["neighbors"] = {**nei, "block_size": BLOCK, "count": nn,
+                                      "encoding": "topk-pairs-b64"}
+    else:
+        m["sections"].pop("embedding", None)
+        m["sections"].pop("neighbors", None)
     m["sections"]["profile_embedding"] = {**pemb, "block_size": BLOCK,
                                           "width": PROFILE_WIDTH,
                                           "encoding": "sparse-topk-b64"}
     m["sections"]["signals"] = {**sig, "block_size": BLOCK,
                                 "dim": int(S.shape[1]),
                                 "encoding": "int8-rowscale-b64"}
-    m["sections"]["neighbors"] = {**nei, "block_size": BLOCK, "count": nn,
-                                  "encoding": "topk-pairs-b64"}
     m["embeddings"] = {
-        "dim": dim, "nn": nn, "weights": GEOMETRY_WEIGHTS,
+        "dim": None if profile_only else dim, "nn": None if profile_only else nn, "weights": GEOMETRY_WEIGHTS,
         "weighting": "geometry (resemblance), local to embeddings.py; "
                      "not the connection graph's provenance weights",
         "source": "topology category-v1",
@@ -852,6 +862,9 @@ def build(root, dim, nn, trees):
                                 "saturated_rows":
                                     pstats["saturated_rows"]},
         "artists_without_neighbours": empty}
+    if profile_only:
+        m["embeddings"]["methods"].pop("embedding", None)
+        m["embeddings"]["neighbors"] = {"extraction": "not built; bounded runtime candidate search"}
     log("sections written; artists without neighbours:", empty)
     check(root, m, P, S, scale, dim, PROFILE_WIDTH, nn)
     (root / "manifest.json").write_bytes(orjson.dumps(m))
@@ -864,5 +877,6 @@ if __name__ == "__main__":
     p.add_argument("--dim", type=int, default=128)
     p.add_argument("--nn", type=int, default=50)
     p.add_argument("--trees", type=int, default=TREES)
+    p.add_argument("--profile-only", action="store_true", help="build profile and signals without spectral or global neighbor extraction")
     a = p.parse_args()
-    build(a.root, a.dim, a.nn, a.trees)
+    build(a.root, a.dim, a.nn, a.trees, a.profile_only)

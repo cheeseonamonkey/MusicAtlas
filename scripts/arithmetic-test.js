@@ -123,6 +123,7 @@ function makeStore(profileSection) {
   return {
     manifest,
     rows: async (section, ids) => {
+      if(section==='topology')return ids.map(i=>i===0?[1,1,2,1,3,1]:[]);
       assert.equal(section, 'artist');
       return ids.map(i => ARTISTS[i]);
     },
@@ -186,6 +187,13 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   out = await graph.arithmetic({ base: ref(5), ops: [] });
   assert.deepEqual(out.results, []);
   assert.ok(out.warnings.some(w => w.includes('no embedding')), out.warnings);
+
+  const limitedStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  delete limitedStore.manifest.sections.neighbors;
+  const limited=await createGraph(limitedStore).arithmetic({base:ref(0),ops:[]});
+  assert.equal(limited.limited,true);
+  assert.ok(limited.results.some(a=>a.name==='Gamma'));
+  assert.ok(limited.results.every(a=>a.id!==ref(0).id));
 
   // Parser end-to-end: Hadamard is support intersection.
   const ctx = {

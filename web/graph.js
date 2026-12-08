@@ -599,9 +599,23 @@ function createGraph(store){
    if(op.kind==='artist'){try{sources.add(await resolveRef(op.target))}catch{}}
    if(op.kind==='direction')for(const seed of directions[op.target]?.seeds||[]){try{const id=await resolveRef({name:seed});seedIDs.add(id);pool.add(id)}catch{}}
   }
+  if(!manifest.sections.neighbors){
+   // Profile-only snapshots can still score genuine candidates. Limit
+   // fan-out before any remote reads, and keep all result scores in the
+   // same joint geometry. This is not global nearest-neighbour search.
+   const support=[...v.idx.keys()].sort((a,b)=>Math.abs(v.val[b])-Math.abs(v.val[a])).slice(0,96);
+   for(const k of support)if(v.idx[k]<manifest.stats.artist)pool.add(v.idx[k]);
+   for(const src of [...new Set([...sources,...seedIDs])].slice(0,16)){
+    const row=(await rows('topology',[src]))[0]||[];
+    const candidates=[...uniqueNeighbors(row,31).keys()];
+    // Prefer a deterministic spread rather than a UUID-sorted prefix.
+    const stride=Math.max(1,Math.ceil(candidates.length/64));
+    for(let j=0;j<candidates.length;j+=stride)pool.add(candidates[j]);
+   }
+  }
   if(manifest.sections.neighbors){
    const size=manifest.sections.neighbors.block_size;
-   for(const src of sources){
+   for(const src of new Set([...sources,...seedIDs])){
     pool.add(src);
     const block=(await blocks('neighbors',[Math.floor(src/size)]))[0],pos=src%size;
     let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;

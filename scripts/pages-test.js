@@ -33,6 +33,14 @@ const {server,metrics}=require('./test-server')(process.argv[2],{failFirstRange:
    assert.ok(sean.steps.every(s=>!/mindscape #/i.test(s.title)));
    console.log('Corrected search and exclusion regressions passed; Carroll neighbors:',sean.total);
   }
+  if(manifest.sections.profile_embedding?.encoding==='sparse-topk-b64'){
+   const bowie=(await query('/api/artists',{q:'David Bowie'})).find(a=>a.name==='David Bowie');
+   assert.ok(bowie);
+   const out=await query('/api/arithmetic',{ast:{base:found[0],ops:[{kind:'artist',target:bowie,relation:'toward',sign:1,magnitude:.3}]},directions:{}});
+   assert.ok(out.available&&out.results.length>0,'published profile arithmetic must return candidates');
+   assert.ok(out.results.every(a=>Number.isFinite(a.score)));
+   console.log('Published arithmetic smoke passed:',out.pool,'candidates');
+  }
   const original=await query('/api/path',{from:'Tom Morello',to:'David Bowie'});
   assert.ok(original.found&&original.degrees<=3);
   if(stats.artist===773)assert.equal(original.degrees,3);

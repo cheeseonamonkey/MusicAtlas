@@ -409,7 +409,10 @@ function changedArith(){
  if(!arithComposing){arithTimer=setTimeout(parseArith,200);arithSuggestTimer=setTimeout(arithSuggest,100)}
 }
 function dealSuggestions(){
- $('arith-cards').replaceChildren(...Arithmetic.suggestExpressions(arithDirectionList(),6).map(s=>button(s,()=>{
+ const input=$('arith-input');
+ const examples=Arithmetic.suggestExpressions(arithDirectionList(),5).filter(s=>s!==input.placeholder);
+ if(examples.length)input.placeholder=examples.shift();
+ $('arith-cards').replaceChildren(...examples.slice(0,3).map(s=>button(s,()=>{
   const input=$('arith-input');input.value=s;input.focus();input.setSelectionRange(s.length,s.length);invalidateArith();closeArithSuggestions();parseArith();
  })));
 }
@@ -458,11 +461,11 @@ async function arithSuggest(){
 function renderArithResult(out){
  const panel=$('arith-result');panel.replaceChildren();
  if(!out.available){
-  panel.append(el('h2','Embeddings not published yet'),el('p','This snapshot has no embedding sections, so there is nothing to evaluate against yet. The parser, chips and examples above are fully live; when an embeddings build publishes the profile_embedding, neighbors and signals sections, results appear here with no further change.'));
+  panel.append(el('h2','Embeddings not published yet'),el('p','This published snapshot has no profile vectors. Arithmetic cannot compute until a compatible embedding build has been deployed. See the project’s Embeddings workflow for build status.'));
   return;
  }
  panel.append(el('h2','Nearest to the result'));
- if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; the search pool was just the expression\u2019s own artists and direction seeds.'));
+ if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; candidates come from profile supports and direct relationships, not a global search.'));
  panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
