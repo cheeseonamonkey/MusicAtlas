@@ -124,7 +124,10 @@ const INTENSIFIERS=[
  ['completly',.95],['to the max',.96],['completely and utterly',.97],['as much as possible',.98],
  ['maximally',.98]
 ];
-const DEFAULT_MAGNITUDE=.3; // unmarked "more X" / a bare symbolic direction
+// The declared default degree for an unquantified move (a bare
+// "more X" / "less X" / "except X" with no dose phrase, or a bare
+// symbolic direction): a chosen default, not an estimate.
+const DEFAULT_MAGNITUDE=.3;
 
 // Postposed intensifiers: they follow the direction instead of leading
 // the clause, and 'af' brings its own frame with no 'more' at all
@@ -419,7 +422,7 @@ async function parseNLClause(cx,text,span){
   if(!found){cx.invalid++;return null;}
   const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
   op.doseSource='default';
-  if(!doseExact&&!dosePhrase){op.dosePrior={interval:[Math.max(0,op.magnitude*.5),Math.min(1,op.magnitude*1.5)],provisional:true};op.dosePhrase='implicit degree';}
+  if(!doseExact&&!dosePhrase){op.dosePrior={interval:[Math.max(0,op.magnitude*.5),Math.min(1,op.magnitude*1.5)],provisional:true};op.dosePhrase='unquantified move';}
   if(doseExact)op.doseSource='numeric';
   else if(dosePhrase){
    op.doseSource='lexical';op.dosePhrase=dosePhrase;
