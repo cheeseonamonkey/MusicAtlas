@@ -34,13 +34,33 @@ function layoutData(model,settings){
   }
  }
  for(const n of nodes)n.group=[...votes.get(n.id)].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0]||0;
+ // Occlusion floor (composition rule): node size and spacing
+ // are independent sliders, but a map whose largest node is
+ // wider than the spacing between points is a blob, not a
+ // graph -- so the spacing this layout uses is floored at
+ // 1.5x the largest node's diameter. Inert at the defaults
+ // (the floor sits near 21 against a spacing of 65); it binds
+ // only when size is pushed far past spacing.
+ const maxDiam=Math.max(0,...nodes.map(n=>size(n,settings)*2.4));
+ const spacing=Math.max(settings.spacing,maxDiam*1.5);
+ // Label budget (composition rule): past LABEL_FREE nodes,
+ // labels are chosen, not incidental -- expression anchors
+ // first (the root, origin, result and placed points), then
+ // operands, then the rest by score (map degree where a point
+ // carries no score). This is what keeps a dense map legible
+ // at a large label size: the important names survive, the
+ // tail thins. Selected and hovered nodes always label (their
+ // own selectors), and deep zoom re-opens the rest.
+ const LABEL_FREE=48;
+ const labelTier=n=>n.root||n.role==='origin'||n.role==='result'||n.role==='placed'||(typeof n.id==='string'&&n.id.startsWith('placed-'))?0:n.role==='target'||n.role==='concept'?1:2;
+ [...nodes].sort((a,b)=>labelTier(a)-labelTier(b)||(b.score??-1)-(a.score??-1)||b.degree-a.degree).forEach((n,i)=>{n.labelled=nodes.length<=LABEL_FREE||i<LABEL_FREE});
  const groups=[...new Set(nodes.map(n=>n.group))],centers=new Map();
- const radius=groups.length>1?settings.spacing*Math.sqrt(nodes.length)*.65:0;
+ const radius=groups.length>1?spacing*Math.sqrt(nodes.length)*.65:0;
  groups.forEach((g,i)=>{const a=2*Math.PI*i/groups.length;centers.set(g,{x:Math.cos(a)*radius,y:Math.sin(a)*radius,z:0})});
  const counts=new Map();
  for(const n of nodes){
   const i=counts.get(n.group)||0;counts.set(n.group,i+1);
-  const c=centers.get(n.group),angle=i*2.3999632297,r=Math.sqrt(i)*settings.spacing*.45;
+  const c=centers.get(n.group),angle=i*2.3999632297,r=Math.sqrt(i)*spacing*.45;
   n.anchor=c;n.initial={x:c.x+Math.cos(angle)*r,y:c.y+Math.sin(angle)*r,z:Math.sin(i*1.7)*r*.3};
  }
  // Layouts are views over the same evidence graph, never new relationships.
@@ -61,7 +81,7 @@ function layoutData(model,settings){
    const disconnected=nodes.filter(n=>!depths.has(n.id));if(disconnected.length)layers.push(disconnected.map(n=>n.id));
    let radius=0;
    for(const [d,ring] of layers.entries()){
-    if(d)radius=Math.max(radius+settings.spacing*1.25,ring.length*settings.spacing/(2*Math.PI));
+    if(d)radius=Math.max(radius+spacing*1.25,ring.length*spacing/(2*Math.PI));
     for(const [i,id] of ring.entries()){
      const n=ids.get(id),angle=i*2*Math.PI/ring.length+d*.32;
      n.anchor={x:Math.cos(angle)*radius,y:Math.sin(angle)*radius,z:0};
@@ -73,17 +93,22 @@ function layoutData(model,settings){
  for(const e of links){
   const a=ids.get(e.source),b=ids.get(e.target),bit=category(e.kind)?.bit||0;
   const hub=Math.min(2,Math.log1p(Math.max(a?.degree||0,b?.degree||0))*.28);
-  e.distance=settings.spacing*(settings.layout==='interesting'?1+hub+(bit===2?-.16:bit===8?.16:0):1);
+  e.distance=spacing*(settings.layout==='interesting'?1+hub+(bit===2?-.16:bit===8?.16:0):1);
   e.strength=settings.layout==='interesting'?Math.max(.12,.8/Math.sqrt(Math.max(1,Math.min(a?.degree||1,b?.degree||1)))):undefined;
  }
  if(model.projection){
   const extent=Math.max(.01,...nodes.map(n=>Math.hypot(...n.position)));
-  for(const n of nodes){const [x,y,z]=n.position.map(v=>v*settings.spacing*4/extent);n.initial={x,y,z};}
+  for(const n of nodes){const [x,y,z]=n.position.map(v=>(Number.isFinite(v)?v:0)*spacing*4/extent);n.initial={x,y,z};}
  }
+ // Finite guard (composition rule): no layout path hands the
+ // renderers a NaN -- a degenerate coordinate becomes the
+ // centre rather than poisoning every downstream consumer
+ // (fit, sprites, forces) with non-finite positions.
+ for(const n of nodes)for(const axis of ['x','y','z'])if(!Number.isFinite(n.initial[axis]))n.initial[axis]=0;
  return {nodes,links};
 }
 function labelSprite(n,s){
- const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=100;t.visible=s.labels;return t
+ const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=100;t.visible=s.labels&&n.labelled!==false;return t
 }
 const safeLabel=value=>{const el=document.createElement('span');el.textContent=value;return el};
 function hoverText(model,item,edge=false){
@@ -137,7 +162,7 @@ class MapViewer {
      'background-color':n=>nodeColor(n.data()),'background-fill':'radial-gradient',
      'background-gradient-stop-colors':n=>'#e5e0ed '+nodeColor(n.data()),
      'background-gradient-stop-positions':'0% 85%','border-width':.7,'border-color':'#999',
-     label:n=>this.settings.labels&&(this.cy?.nodes().length<=30||this.labelZoom>=.6||n.selected()||n.data('root')||n.data('degree')>=4)?n.data('name'):'',color:getComputedStyle(document.body).color,
+     label:n=>this.settings.labels&&(n.data('labelled')||n.selected()||this.labelZoom>=1.5)?n.data('name'):'',color:getComputedStyle(document.body).color,
      'text-opacity':1,'text-background-color':getComputedStyle(document.body).backgroundColor,'text-background-opacity':1,'text-background-padding':2,'font-weight':600,
      'font-size':n=>Math.max(12/Math.max(.05,this.labelZoom||1),Math.min(21,size(n.data(),this.settings)*1.5*this.settings.labelSize)),
      'min-zoomed-font-size':0,'text-valign':'top','text-margin-y':-3,'text-halign':'center',
