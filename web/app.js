@@ -666,11 +666,25 @@ function changedArith(){
  invalidateArith();closeArithSuggestions();
  if(!arithComposing){arithTimer=setTimeout(parseArith,200);arithSuggestTimer=setTimeout(arithSuggest,100)}
 }
+// Card rendering only: the spaced + and - of an expression are
+// set as operators -- a slightly larger, heavier glyph, the
+// minus widened -- so 'Soundgarden - Chris Cornell' does not
+// read as a dashed name. The spans carry the same ASCII glyphs
+// and the click fills from the stored string s, so the card's
+// text and the filled expression stay identical.
+function suggestionCard(s,action){
+ const b=button(undefined,action);
+ s.split(/( [+-] )/).forEach((p,i)=>{
+  if(i%2)b.append(document.createTextNode(' '),el('span',p[1],'arith-op'+(p[1]==='-'?' arith-op-minus':'')),document.createTextNode(' '));
+  else if(p)b.append(document.createTextNode(p));
+ });
+ return b;
+}
 function dealSuggestions(){
  const input=$('arith-input');
  const examples=Arithmetic.suggestExpressions(arithDirectionList(),5,Math.random,arithPopularArtists).filter(s=>s!==input.placeholder);
  if(examples.length)input.placeholder=examples.shift();
- $('arith-cards').replaceChildren(...examples.slice(0,3).map(s=>button(s,()=>{
+ $('arith-cards').replaceChildren(...examples.slice(0,3).map(s=>suggestionCard(s,()=>{
   if(!arithPristine())return;
   const input=$('arith-input');input.value=s;input.focus();input.setSelectionRange(s.length,s.length);invalidateArith();closeArithSuggestions();parseArith();
  })));
