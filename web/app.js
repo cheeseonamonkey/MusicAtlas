@@ -68,36 +68,50 @@ function draw(fit=false,relayout=true){
  generationSummary();
 }
 function heading(name,text){$('result').replaceChildren(el('h2',name));if(text)$('result').append(el('p',text))}
-function writeURL(mutate){const u=new URL(location.href);mutate(u.searchParams);history.replaceState(null,'',u)}
-function permalink(id){writeURL(p=>{if(id)p.set('artist',id);else p.delete('artist')})}
-// --- Shareable URL state ---
-// The address bar is the share link for all three tabs: tab
-// names the tab and each tab adds its own state -- path: from
-// and to (the artist IDs picked() resolved, or the typed names
-// when no ID was resolved) plus cats, the enabled relationship
-// categories, written only when they leave the defaults (all
-// but covers); explore: artist, the map's root; arithmetic: q,
-// the query text exactly as typed. Writes go through
-// history.replaceState on every tab switch, search and compute,
-// so the URL always describes what is on screen without
-// growing the history. Values ride URLSearchParams both ways,
-// so hostile query text (the + and % in "Weezer + 50% trance")
-// round-trips exactly.
-function syncTabParam(){
- writeURL(p=>{
-  p.set('tab',mode);
-  if(mode!=='path'){p.delete('from');p.delete('to');p.delete('cats')}
-  if(mode!=='explore')p.delete('artist');
-  if(mode!=='arithmetic')p.delete('q');
- });
+function writeURL(mutate){
+ const u=new URL(location.href),state=new URLSearchParams(u.hash.replace(/^#/,''));
+ mutate(state,u.searchParams);
+ const s=[...state].map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+ u.hash=s?'#'+s:'';
+ history.replaceState(null,'',u);
 }
+function permalink(id){writeURL((state,q)=>{q.set('tab','explore');for(const k of ['from','to','cats','q'])state.delete(k);if(id)state.set('artist',id);else state.delete('artist')})}
+// --- Shareable URL state ---
+// The address bar is the share link for all three tabs, and it
+// only ever describes a FINISHED view: writes happen at
+// completion points -- an arithmetic compute has rendered
+// (cache hits included), a connection search has rendered, an
+// explore map has reached its permalink point -- and nowhere
+// else. A bare tab switch, typing, or an in-flight, aborted or
+// failed compute writes nothing. The tab stays a query
+// parameter (?tab=arithmetic); the per-tab state rides the
+// fragment (#q=...): path: from and to (the artist IDs picked()
+// resolved, or the typed names when no ID was resolved) plus
+// cats, the enabled relationship categories, written only when
+// they leave the defaults (all but covers); explore: artist,
+// the map's root; arithmetic: q, the query text exactly as
+// typed. Each completion write replaces the whole state, so
+// the fragment never carries another tab's leftovers. Fragment
+// values are encodeURIComponent'd, so hostile query text (the
+// + and % in "Weezer + 50% trance") round-trips exactly, and
+// writes go through history.replaceState, so the history never
+// grows. applyURL also honours the pre-fragment format (state
+// in the query string) per key, so old shared links still land.
 function writePathParams(from,to){
  const enabled=Object.keys(relationshipTypes).filter(k=>policy()[k]);
  const defaults=Object.keys(relationshipTypes).filter(k=>k!=='covers');
- writeURL(p=>{
-  p.set('from',from);if(to)p.set('to',to);else p.delete('to');
-  if(enabled.join()===defaults.join())p.delete('cats');else p.set('cats',enabled.join(','));
-  p.delete('artist');p.delete('q');
+ writeURL((state,q)=>{
+  q.set('tab','path');
+  state.delete('artist');state.delete('q');
+  state.set('from',from);if(to)state.set('to',to);else state.delete('to');
+  if(enabled.join()===defaults.join())state.delete('cats');else state.set('cats',enabled.join(','));
+ });
+}
+function writeArithParams(text){
+ writeURL((state,q)=>{
+  q.set('tab','arithmetic');
+  for(const k of ['from','to','cats','artist'])state.delete(k);
+  state.set('q',text);
  });
 }
 const artistIDPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -106,10 +120,15 @@ function fillArtistInput(id,value){
  if(artistIDPattern.test(value))input.dataset.id=value;else delete input.dataset.id;
 }
 function applyURL(){
- const p=new URLSearchParams(location.search),tab=p.get('tab')||(p.get('artist')?'explore':'path');
+ const query=new URLSearchParams(location.search),frag=new URLSearchParams(location.hash.replace(/^#/,''));
+ // State rides the fragment; links shared before the move carry
+ // it in the query string, so fall back per key when the
+ // fragment has none.
+ const state=k=>frag.has(k)?frag.get(k):query.get(k);
+ const tab=query.get('tab')||(state('artist')?'explore':'path');
  if(tab==='arithmetic'){
   setMode('arithmetic',false);
-  const q=p.get('q');
+  const q=state('q');
   if(q)arithDataReady.then(()=>{
    // URL fills obey the query-immutability rule: only a
    // pristine field (empty and untouched) may be filled, and
@@ -121,28 +140,27 @@ function applyURL(){
   return;
  }
  if(tab==='explore'){
-  setMode('explore',false);writeURL(u=>u.set('tab','explore'));
-  const artist=p.get('artist');
+  setMode('explore',false);
+  const artist=state('artist');
   if(artist){fillArtistInput('from',artist);submit()}
   return;
  }
  setMode('path',false);
- const cats=p.get('cats');
+ const cats=state('cats');
  if(cats!==null){
   const enabled=new Set(cats.split(',').filter(Boolean));
   for(const input of document.querySelectorAll('#filter-options input'))input.checked=enabled.has(input.name);
   $('filter-options').onchange?.();
  }
- const from=p.get('from');
- if(from){fillArtistInput('from',from);const to=p.get('to');if(to)fillArtistInput('to',to);submit()}
+ const from=state('from');
+ if(from){fillArtistInput('from',from);const to=state('to');if(to)fillArtistInput('to',to);submit()}
 }
 window.addEventListener('popstate',applyURL);
 function setMode(next,clear=true){
- if(clear){permalink();operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
+ if(clear){operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
  $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
- if(clear)syncTabParam();
  if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
@@ -222,7 +240,7 @@ function renderRoute(index){
 }
 async function findPath(from,to,opt){
  const p=await api('/api/path',{from,to,...policy(),limit:staticMode?6:1},opt);
- if(opt.signal.aborted)return;clearMap();permalink();
+ if(opt.signal.aborted)return;clearMap();
  if(!p.found){
   // Distinguish the three causes the old single message conflated (B2).
   if(p.reason==='limit')heading('No connection found','No path within the '+(p.limit??20)+' link search limit. A longer connection may exist.');
@@ -343,7 +361,7 @@ async function submit(){
  clearTimeout(refreshTimer);closeOptions.forEach(fn=>fn());$('settings').open=false;$('filters').open=false;
  const opt=begin(mode==='path'?'Finding connections…':'Reading graph…');
  try{
-  if(mode==='path'){const [from,to]=await Promise.all([picked('from',opt),picked('to',opt)]);if(!opt.signal.aborted){writePathParams(from,to);await findPath(from,to,opt)}}
+  if(mode==='path'){const [from,to]=await Promise.all([picked('from',opt),picked('to',opt)]);if(!opt.signal.aborted){await findPath(from,to,opt);if(!opt.signal.aborted)writePathParams(from,to)}}
   else{const from=await picked('from',opt);if(!opt.signal.aborted)await openArtist(from,opt)}
  }catch(e){finish(opt,e.message)}
 }
@@ -865,9 +883,8 @@ async function runArith(){
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
- syncTabParam();writeURL(p=>p.set('q',text));
  const key=await arithResultKey(text,result.ast),hit=key?arithResultGet(key):null;
- if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);return}
+ if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
  const opt=begin('Computing arithmetic…'),run=operation;
  arithRun=run;
  // Liveness for the background-resilience check below: every
@@ -910,6 +927,7 @@ async function runArith(){
    appendLinks(edges);draw(true);
   }
   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
+  writeArithParams(text);
   finish(opt);
  }catch(e){finish(opt,e.message)}
  finally{if(arithRun===run)arithRun=null}
