@@ -571,25 +571,31 @@ function createGraph(store){
    }
    const point={idx:p.idx,val:p.val,sig};
    if(!hnorm(point))return null;
-   groundings.push({surface,source:'phrase-point',similarity:1,coverage:1,anchors:block.anchors[pos]||0,areas:(block.blend[pos]||[]).map(([name,weight])=>({name,weight}))});
+   groundings.push({surface,source:'phrase-point',similarity:1,anchorSimilarity:1,weakAnchor:false,coverage:1,anchors:block.anchors[pos]||0,areas:(block.blend[pos]||[]).map(([name,weight])=>({name,weight}))});
    return point;
   }
-  // Anchor floor for concept blends: the grounder returns a full
-  // softmax blend for ANY phrase, so without a floor an ungrounded
-  // phrase evaluates to a confident mixture of unrelated areas.
-  // Measured anchors (scripts/arithmetic-test.js grounding fixture):
-  // exact direction names, aliases and descriptors score 1.0, while
-  // ungrounded phrases score at most ~0.57. A concept whose best
-  // area anchor falls below this floor abstains instead of blending.
-  const ANCHOR_SIMILARITY_FLOOR=.6;
+  // Disclosure floor for concept blends: the grounder returns a
+  // full softmax blend for ANY phrase, so a weakly anchored phrase
+  // evaluates to a mixture of barely-related areas. That is a
+  // legitimate use (loose descriptor phrases are the point of the
+  // tab), so the blend evaluates -- but the anchor similarity
+  // rides along on the grounding record, anything under this
+  // floor is flagged weak, and the UI discloses it. Refusal is
+  // reserved for no anchor at all: similarity absent or zero, or
+  // no area with profile evidence. Measured anchors (see the
+  // grounding fixture in scripts/arithmetic-test.js): exact
+  // direction names, aliases and descriptors score 1.0, while
+  // ungrounded phrases score at most ~0.57.
+  const ANCHOR_DISCLOSURE_FLOOR=.6;
   async function conceptPoint(surface){
    if(concepts.has(surface))return concepts.get(surface);
    const published=await phrasePoint(surface);
    if(published){concepts.set(surface,published);return published}
    if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
    const report=await groundConcept(surface,directions);
-   if(Number.isFinite(report.similarity)&&report.similarity<ANCHOR_SIMILARITY_FLOOR)
-    throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence (best area similarity '+Math.round(report.similarity*100)+'%).');
+   const similarity=report.similarity;
+   if(!Number.isFinite(similarity)||similarity<=0)
+    throw Error('Embedded “'+surface+'”, but it has no musical anchor in this snapshot.');
    let acc=null,total=0;const sig=new Float32Array(sigDim),used=[];
    const areaPoints=await Promise.all(report.areas.map(area=>areaCentroid(area.name)));
    for(let i=0;i<report.areas.length;i++){
@@ -602,13 +608,13 @@ function createGraph(store){
     for(let i=0;i<sigDim;i++)sig[i]+=w*point.sig[i];
     total+=w;used.push(area);
    }
-   if(!acc||total<.5)throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence ('+Math.round(total*100)+'% coverage).');
+   if(!acc)throw Error('Embedded “'+surface+'”, but insufficient musical anchor evidence ('+Math.round(total*100)+'% coverage).');
    for(let i=0;i<acc.val.length;i++)acc.val[i]/=total;
    for(let i=0;i<sigDim;i++)sig[i]/=total;
    const point={idx:acc.idx,val:acc.val,sig};
    if(!hnorm(point))throw Error('Empty musical projection for: '+surface);
    concepts.set(surface,point);
-   groundings.push({...report,coverage:total,areas:used});
+   groundings.push({...report,coverage:total,areas:used,anchorSimilarity:similarity,weakAnchor:similarity<ANCHOR_DISCLOSURE_FLOOR});
    return point;
   }
   // The popularity axis is a push along the signals block's popularity
