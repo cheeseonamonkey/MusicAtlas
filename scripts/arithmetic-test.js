@@ -422,7 +422,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs,[],{},fakeCtx),'target'),['lamid','lafar']);
   assert.deepEqual(byRole(Arithmetic.completion('Alpha but more la',17,fakeDirs),'target'),['lanear','lamid']);
   console.log('contextual suggestion fixtures passed');
-  for(const hinge of ['but','if','as if','except','with','as']){
+  // 'except' is deliberately NOT in this generic-hinge loop: it
+  // is a distinct operator whose exclusion flips even an explicit
+  // like-frame -- see the except fixtures below.
+  for(const hinge of ['but','if','as if','with','as']){
     const text='Alpha '+hinge+' more like Beta';
     const result=await ArithmeticParsers.parse(text,editorCtx);
     assert.ok(result.ast,text);
@@ -446,11 +449,15 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     assert.equal(result.ast.ops[0].kind,'concept',text);
     assert.ok(result.annotations.some(a=>a.role==='origin'&&text.slice(...a.span)==='Alpha'),text);
   }
-  for(const text of ['Alpha but less stupid','Alpha but more gangster rap and depressing']){
-    const result=await ArithmeticParsers.parse(text,editorCtx);
-    assert.ok(result.ast,text);
-    assert.equal(result.ast.ops.at(-1).target,text.split(' ').at(-1),text);
+  {
+    const result=await ArithmeticParsers.parse('Alpha but less stupid',editorCtx);
+    assert.ok(result.ast);
+    assert.equal(result.ast.ops.at(-1).target,'stupid');
   }
+  // The old pair's other half -- 'more gangster rap and
+  // depressing' -- no longer ends at 'depressing': the 'and'
+  // combines the descriptive target into one mixture (see the
+  // 'and' fixtures below).
   const collisionCtx={...editorCtx,lookupArtist:async s=>s.toLowerCase()==='annoying'?{id:'band',name:'Annoying'}:editorCtx.lookupArtist(s)};
   const descriptor=await ArithmeticParsers.parse('Alpha but less annoying',collisionCtx);
   assert.equal(descriptor.ast.ops[0].kind,'concept');
@@ -658,6 +665,121 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(asPick);
   assert.equal(replace('Alpha as a met',asPick),'Alpha as a metal');
   console.log('as-frame fixtures passed');
+
+  // 'except' is a distinct operator: exclusion. Its bare clause
+  // already moved away; now the exclusion governs the whole
+  // clause -- positive frames flip with their dose intact, a
+  // bare target resolves as an artist first (an exclusion names
+  // a thing, not a description), and 'except' works wherever it
+  // stands: as the pivot, after a comma, after a toward clause.
+  {
+    const r=await ArithmeticParsers.parse('Alpha except metal',editorCtx);
+    assert.ok(r.ast);
+    assert.deepEqual(r.ast.ops.map(o=>[o.target,o.kind,o.relation]),[['metal','concept','away']]);
+    const byArtist=await ArithmeticParsers.parse('Alpha except Beta',editorCtx);
+    assert.equal(byArtist.ast.ops[0].kind,'artist');
+    assert.equal(byArtist.ast.ops[0].target.name,'Beta');
+    assert.equal(byArtist.ast.ops[0].relation,'away');
+    const dosed=await ArithmeticParsers.parse('Alpha except slightly metal',editorCtx);
+    assert.equal(dosed.ast.ops[0].relation,'away');
+    assert.equal(dosed.ast.ops[0].magnitude,.1);
+    assert.equal(dosed.ast.ops[0].doseSource,'lexical');
+    const framed=await ArithmeticParsers.parse('Alpha except a bit more metal',editorCtx);
+    assert.equal(framed.ast.ops[0].relation,'away');
+    assert.equal(framed.ast.ops[0].magnitude,.18);
+    const liked=await ArithmeticParsers.parse('Alpha except more like Beta',editorCtx);
+    assert.equal(liked.ast.ops[0].kind,'artist');
+    assert.equal(liked.ast.ops[0].relation,'away');
+    assert.equal(liked.ast.ops[0].magnitude,.3);
+    for(const t of ['Alpha but more metal except punk','Alpha but more metal, except punk']){
+      const mid=await ArithmeticParsers.parse(t,editorCtx);
+      assert.ok(mid.ast,t);
+      assert.deepEqual(mid.ast.ops.map(o=>[o.target,o.relation]),[['metal','toward'],['punk','away']],t);
+    }
+    // The exclusion continues across its own 'and' list, whose
+    // members combine into one excluded mixture (see 'and').
+    const list=await ArithmeticParsers.parse('Alpha but more metal except punk and jazz',editorCtx);
+    assert.deepEqual(list.ast.ops.map(o=>[o.target,o.relation]),[['metal','toward'],['punk and jazz','away']]);
+  }
+  console.log('except fixtures passed');
+
+  // 'and' means something, by position. Between clauses it is an
+  // additive continuation: the next clause keeps its own frame,
+  // so these stay two operations.
+  for(const [t,want] of [
+    ['Alpha but more metal and less punk',[['metal','toward'],['punk','away']]],
+    ['Alpha but metal and more punk',[['metal','toward'],['punk','toward']]],
+  ]){
+    const r=await ArithmeticParsers.parse(t,editorCtx);
+    assert.ok(r.ast,t);
+    assert.deepEqual(r.ast.ops.map(o=>[o.target,o.relation]),want,t);
+  }
+  // Inside a descriptive target it combines: ONE move toward the
+  // mixture, grounded as a single phrase -- the evaluator's
+  // concept point is a weighted blend of areas, so the phrase
+  // itself is the mixture representation.
+  for(const t of ['Alpha but metal and punk','Alpha but more metal and punk']){
+    const r=await ArithmeticParsers.parse(t,editorCtx);
+    assert.ok(r.ast,t);
+    assert.equal(r.ast.ops.length,1,t);
+    assert.equal(r.ast.ops[0].kind,'concept',t);
+    assert.equal(r.ast.ops[0].target,'metal and punk',t);
+    assert.equal(r.ast.ops[0].relation,'toward',t);
+  }
+  {
+    const r=await ArithmeticParsers.parse('Alpha but more gangster rap and depressing',editorCtx);
+    assert.equal(r.ast.ops.length,1);
+    assert.equal(r.ast.ops[0].target,'gangster rap and depressing');
+    // Inside a like-frame the clauses stay separate: a toward
+    // op takes a single artist point, so two artist points
+    // cannot mix in one operation. Pinned limitation -- the
+    // second name falls to the bare-clause reading rather than
+    // silently blending (see the report).
+    const like=await ArithmeticParsers.parse('Alpha but more like Beta and Gamma',editorCtx);
+    assert.deepEqual(like.ast.ops.map(o=>[o.target.name||o.target,o.kind,o.relation]),
+      [['Beta','artist','toward'],['Gamma','concept','toward']]);
+  }
+  console.log('and fixtures passed');
+
+  // A dual base is unsupported, and the failure names the second
+  // name: 'Alpha and Beta but ...' fails with a clause failure
+  // on 'Beta' itself, not an absorbed or misread base.
+  {
+    const t='Alpha and Beta but more metal';
+    const r=await ArithmeticParsers.parse(t,editorCtx);
+    assert.equal(r.ast,null);
+    assert.ok(r.clauses.some(c=>!c.ok&&t.slice(...c.span)==='Beta'&&/second base/.test(c.message||'')));
+  }
+  console.log('dual-base fixtures passed');
+
+  // Conditional frames: clause-initial scaffolding -- pronoun,
+  // auxiliary, a creation/performance verb from the closed list
+  // -- is the frame's grammar and never reaches the target.
+  // Evocative verb phrases are content and survive whole, and a
+  // strip that would empty the target does not happen.
+  for(const [t,want] of [
+    ['Alpha if he made jazz','jazz'],
+    ['Alpha if she played metal','metal'],
+    ['Alpha if they were a punk band','punk band'],
+    ['Alpha if he had recorded jazz','jazz'],
+    ['Alpha what if he made jazz','jazz'],
+    ['Alpha if they smoked crack','smoked crack'],
+    ['Alpha if he died young','died young'],
+    ['Alpha if he made','made'],
+  ]){
+    const r=await ArithmeticParsers.parse(t,editorCtx);
+    assert.ok(r.ast,t);
+    assert.equal(r.ast.ops[0].kind,'concept',t);
+    assert.equal(r.ast.ops[0].target,want,t);
+  }
+  // The frame restarts per segment: a second conditional clause
+  // carries its own scaffolding, stripped the same way.
+  {
+    const r=await ArithmeticParsers.parse('Alpha if she sang gospel, and he played piano',editorCtx);
+    assert.ok(r.ast);
+    assert.deepEqual(r.ast.ops.map(o=>o.target),['gospel','piano']);
+  }
+  console.log('conditional scaffolding fixtures passed');
 
   // Evaluator anchor disclosure: a weakly anchored concept still
   // evaluates -- loose descriptor phrases are the tab's best use
