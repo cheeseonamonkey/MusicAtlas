@@ -538,6 +538,27 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(insBare.areas[0].name,'metal');
   console.log('phrase points and inspector fixtures passed');
 
+  // Inspector exploratory fallback: a phrase with no published
+  // point but a grounder blend returns the blend, marked
+  // exploratory -- a sketch for display, never a position. A
+  // phrase with neither point nor blend keeps the plain
+  // no-evidence result.
+  const insExpl=await phraseGraph.inspect({kind:'phrase',surface:'smoked crack'},dirs);
+  assert.equal(insExpl.found,false);
+  assert.equal(insExpl.exploratory,true);
+  assert.equal(insExpl.weakAnchor,false);          // fixture grounder: similarity 1
+  assert.deepEqual(insExpl.areas,[{name:'metal',weight:.5},{name:'jazz',weight:.5}]);
+  const insWeak=await weakGraph.inspect({kind:'phrase',surface:'blorp'},dirs);
+  assert.equal(insWeak.found,false);
+  assert.equal(insWeak.exploratory,true);
+  assert.equal(insWeak.weakAnchor,true);           // similarity .3 < disclosure floor
+  assert.equal(insWeak.similarity,.3);
+  assert.deepEqual(insWeak.areas,[{name:'metal',weight:1}]);
+  const insNone=await noneGraph.inspect({kind:'phrase',surface:'blorp'},dirs);
+  assert.equal(insNone.found,false);
+  assert.equal(insNone.exploratory,undefined);     // no blend either: dead end stands
+  console.log('inspector exploratory fallback fixtures passed');
+
   // Mixed-class results: areas and phrase points are scored with
   // the same joint cosine as artists and merged by score alone.
   // Moving Alpha fully onto Epsilon (an artist operand, so
