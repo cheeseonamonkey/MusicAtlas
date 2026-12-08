@@ -126,7 +126,11 @@ const INTENSIFIERS=[
 ];
 // The declared default degree for an unquantified move (a bare
 // "more X" / "less X" / "except X" with no dose phrase, or a bare
-// symbolic direction): a chosen default, not an estimate.
+// symbolic direction): a chosen default, not an estimate. When the
+// snapshot carries precomputed neighbours the evaluator derives
+// the step from the base artist's local scale instead (one
+// neighbourhood step, graph.js defaultStep); this value is the
+// fallback for when that scale cannot be estimated.
 const DEFAULT_MAGNITUDE=.3;
 
 // Postposed intensifiers: they follow the direction instead of leading
