@@ -81,7 +81,11 @@ const {server}=require('./test-server')(process.argv[2]);
    assert.equal(await page.locator('#arith-mirror .bad').count(),0);
    assert.doesNotMatch(await page.locator('#arith-chips').textContent(),/30%/);
    const manifest=await page.evaluate(()=>fetch('api/v1/manifest.json').then(r=>r.json()));
-   if(manifest.sections.profile_embedding?.encoding==='sparse-topk-b64'){
+   const profileEncoding=manifest.sections.profile_embedding?.encoding;
+   console.log('profile_embedding gate:',profileEncoding||'absent');
+   assert.equal(profileEncoding,'sparse-topk-b64','the site under test must carry the sparse profile section (scripts/pages.sh builds it into the seed site); without it the arithmetic fixtures below silently skip');
+   if(profileEncoding==='sparse-topk-b64'){
+    console.log('sparse-topk-b64 fixtures: executing');
     await editor.fill('Tom Morello but more like David Bowie');
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:20000});
