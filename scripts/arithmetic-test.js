@@ -365,7 +365,7 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   input='Alpha but toward Beta by sli';
   assert.deepEqual(complete(input).items.map(x=>x.value),['slightly']);
   assert.equal(complete(input).artist,false);
-  for(const hinge of ['but','if','as if','except','with']){
+  for(const hinge of ['but','if','as if','except','with','as']){
     const text='Alpha '+hinge+' more like Beta';
     const result=await ArithmeticParsers.parse(text,editorCtx);
     assert.ok(result.ast,text);
@@ -555,6 +555,33 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(alsoName.ast.ops[0].kind,'artist');
   assert.equal(alsoName.ast.ops[0].target.name,'Also');
   console.log('also-hinge fixtures passed');
+
+  // The 'as' frame is the corpus's whatif phrasing: 'X as a Y' is
+  // an unquantified toward move to the role Y, and the article
+  // belongs to the frame -- the target and its clause span are
+  // the role itself, with or without the article in the text.
+  const garyCtx={...editorCtx,lookupArtist:async name=>name.toLowerCase()==='gary numan'?{id:uuid(0),name:'Gary Numan'}:editorCtx.lookupArtist(name)};
+  for(const text of ['Gary Numan as a gangster rapper','Gary Numan as gangster rapper']){
+    const result=await ArithmeticParsers.parse(text,garyCtx);
+    assert.ok(result.ast,text);
+    assert.equal(result.ast.base.name,'Gary Numan',text);
+    assert.equal(result.ast.ops.length,1,text);
+    const op=result.ast.ops[0];
+    assert.equal(op.kind,'concept',text);
+    assert.equal(op.target,'gangster rapper',text);
+    assert.equal(op.relation,'toward',text);
+    assert.equal(op.magnitude,Arithmetic.DEFAULT_MAGNITUDE,text);
+    assert.equal(op.doseSource,'default',text);
+    const targetClause=result.clauses.find(c=>c.role==='target');
+    assert.equal(text.slice(...targetClause.span),'gangster rapper',text);
+    assert.ok(result.annotations.some(a=>a.role==='hinge'&&text.slice(...a.span)==='as'),text);
+  }
+  // Completion starts the as-frame clause after the article too:
+  // the fragment being completed is the role, not 'a <role>'.
+  const asPick=complete('Alpha as a met').items.find(i=>i.value==='metal');
+  assert.ok(asPick);
+  assert.equal(replace('Alpha as a met',asPick),'Alpha as a metal');
+  console.log('as-frame fixtures passed');
 
   // Evaluator anchor disclosure: a weakly anchored concept still
   // evaluates -- loose descriptor phrases are the tab's best use
