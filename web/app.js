@@ -509,7 +509,7 @@ function renderArithResult(out){
  panel.append(el('h2','Nearest to the result'));
  if(out.limited)panel.append(el('p','No precomputed neighbourhoods in this snapshot; candidates come from profile supports and direct relationships, not a global search.'));
  panel.append(el('p','Searched '+out.pool.toLocaleString()+' candidate neighbours. The expression\u2019s own artists are excluded.'));
- for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'% (contextual estimate)'));
+ for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
  for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · exploratory blend: '+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
