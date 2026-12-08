@@ -62,6 +62,9 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 .arith-score{color:var(--muted);font-size:.85rem}
 .arith-note{color:var(--muted);font-size:.85rem}
 .arith-rest{color:var(--muted);font-size:.85rem;font-weight:normal;margin:8px 0 3px}
+.arith-filter{display:flex;gap:6px;margin:8px 0 2px}
+.arith-filter button{padding:2px 9px;font-size:.85rem}
+.arith-filter button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 
 #credits-open{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline}#credits{color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:4px;padding:16px;max-width:calc(100% - 32px)}#credits p{margin:6px 0}#credits form{margin-top:12px;text-align:right}#credits::backdrop{background:#0007}
 
