@@ -1161,7 +1161,7 @@ function createGraph(store){
    }
    if(!placed){
     const phrases=await inspectPhrases(),hit=phrases?phrases.find(p=>p.key===phraseNorm(input)):null;
-    if(hit&&hnorm(hit.point))placed={input,name:hit.key,kind:'word',anchors:hit.anchors,point:{id:'placed-phrase:'+hit.key,name:hit.key,role:'placed',kind:'word',virtual:true,vector:hclone(hit.point)}};
+    if(hit&&hnorm(hit.point))placed={input,name:hit.key,kind:'word',anchors:hit.anchors,point:{id:'placed-phrase:'+hit.key,name:hit.key,role:'concept',kind:'word',virtual:true,vector:hclone(hit.point)}};
    }
    if(!placed){unresolved.push(input);continue}
    if(seen.has(placed.point.id)){duplicates.push(input);continue}
