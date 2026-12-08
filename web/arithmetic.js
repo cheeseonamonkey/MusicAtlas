@@ -258,6 +258,10 @@ function splitSegments(text,start){
  // whole segment so far ('without Without Warning': the first
  // 'without' is the frame at the head, which parseNL strips,
  // and the second word begins the artist's name, not a frame).
+ // The same holds for a lone 'also' at the head (', also except
+ // punk'): the cut would orphan it into a segment of its own,
+ // where it would parse as a target; left whole, the segment
+ // strips 'also' first and the 'except' at its head governs.
  const headIs=word=>text.slice(segStart,i).trim().toLowerCase().replace(/\s+/g,' ')===word;
  // A like-frame's target is one artist name and may itself begin
  // with a hinge word ('more like Without Warning'), so a
@@ -267,15 +271,15 @@ function splitSegments(text,start){
  while(i<text.length){
   if(text[i]===','){push(i);i++;segStart=i;nextOpener=',';continue}
   const ex=/^\s+except(?:\s+that)?\s+/i.exec(text.slice(i));
-  if(ex&&!headIs('except')&&!headIs('except that')){push(i);i+=ex[0].length;segStart=i;nextExcept=true;nextOpener='except';continue}
+  if(ex&&!headIs('except')&&!headIs('except that')&&!headIs('also')){push(i);i+=ex[0].length;segStart=i;nextExcept=true;nextOpener='except';continue}
   // 'without' / 'with no' cut like 'except', above.
   const wo=/^\s+(without|with\s+no)\s+/i.exec(text.slice(i));
-  if(wo&&!headIs(wo[1].toLowerCase().replace(/\s+/g,' '))&&!inLike()){push(i);i+=wo[0].length;segStart=i;nextExcept=true;nextOpener=wo[1].toLowerCase().replace(/\s+/g,' ');continue}
+  if(wo&&!headIs(wo[1].toLowerCase().replace(/\s+/g,' '))&&!headIs('also')&&!inLike()){push(i);i+=wo[0].length;segStart=i;nextExcept=true;nextOpener=wo[1].toLowerCase().replace(/\s+/g,' ');continue}
   // 'but' cuts too: the pivot reappearing mid-expression opens a
   // fresh clause, and the segment it opens resets the except
   // state, like an 'also' segment.
   const bt=/^\s+but\s+/i.exec(text.slice(i));
-  if(bt&&!headIs('but')&&!inLike()){push(i);i+=bt[0].length;segStart=i;nextReset=true;nextOpener='but';continue}
+  if(bt&&!headIs('but')&&!headIs('also')&&!inLike()){push(i);i+=bt[0].length;segStart=i;nextReset=true;nextOpener='but';continue}
   const and=/^\s+and\s+/i.exec(text.slice(i));
   if(and&&!andJoinsTarget(text,segStart,i,and[0].length)){push(i);i+=and[0].length;segStart=i;nextOpener='and';continue}
   i++;
