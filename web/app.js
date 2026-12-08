@@ -514,7 +514,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   ?'Searched '+out.pool.toLocaleString()+' candidates from profile links and direct relationships — not a global search. Artists in the expression are left out.'
   :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.','arith-note'));
  for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
- for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · exploratory blend: '+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
+ for(const g of out.groundings||[])panel.append(el('p','“'+g.surface+'” · '+(g.source==='phrase-point'?'phrase point · '+g.anchors+' anchor artists: ':'exploratory blend: ')+g.areas.map(a=>a.name+' ≈'+Math.round(a.weight*100)+'%').join(' · ')+(g.coverage<.999?' · incomplete anchor coverage':'')));
  for(const w of out.warnings||[])panel.append(el('p',w,'arith-errors'));
  if(out.dispersion)panel.append(el('p','Neighbour spread: the '+out.dispersion.neighbours+' closest neighbours sit about ±'+out.dispersion.halfAngle+'° from the result, on average. A wide spread means sparse territory.','arith-note'));
  if(!out.results.length){panel.append(el('p','No neighbours found.'));return}
@@ -526,22 +526,24 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   r.append(button(a.name,()=>searchArtist(a)),s);
   return r;
  };
- // Constituent exclusion: the expression's own artists are
- // already excluded from the results, and members of a group base
- // are constituents of the input in the same way -- part of the
- // base, not answers to it. They are left out of the list, and
- // the line under the list says so.
- const members=out.results.filter(a=>memberIds.has(a.id)),listed=out.results.filter(a=>!memberIds.has(a.id));
- if(!listed.length)panel.append(el('p','No neighbours found.'));
+ const members=out.results.filter(a=>memberIds.has(a.id)),others=out.results.filter(a=>!memberIds.has(a.id));
+ // Member echo: members of the base artist are the base restated,
+ // so they are grouped into one line under the other results --
+ // not deleted, not re-scored. If every result is a member, the
+ // list renders normally and a note says so.
+ const main=members.length&&others.length?others:out.results;
  // Relevance floor: anything under a quarter of the top score is
  // the sparse tail, not a neighbour -- set it apart so a low score
  // does not read as a finding next to a high one.
- const topScore=listed[0]?.score;let apart=false;
- for(const a of listed){
+ const topScore=main[0].score;let apart=false;
+ for(const a of main){
   if(!apart&&topScore>0&&a.score<topScore*.25){panel.append(el('h3','Nothing else is close — nearest of the rest','arith-rest'));apart=true}
   panel.append(row(a));
  }
- if(members.length)panel.append(el('p',baseName?'Members of '+baseName+' aren’t listed — they’re part of the base.':'Members of the base artist aren’t listed — they’re part of the base.','arith-note'));
+ if(members.length&&others.length)
+  panel.append(el('p','Also: '+(baseName?baseName+'’s members — ':'members of the base artist — ')+members.map(a=>a.name+' '+pct(a)).join(' · '),'arith-note'));
+ else if(members.length)
+  panel.append(el('p','Every result here is a member of '+(baseName||'the base artist')+'.','arith-note'));
 }
 async function runArith(){
  const panel=$('arith-result');
@@ -557,10 +559,10 @@ async function runArith(){
   const out=await api('/api/arithmetic',{ast:result.ast},opt);
   if(opt.signal.aborted)return;
   if(text!==$('arith-input').value){finish(opt);return}
-  // Constituent exclusion: when the base is a group, its own
-  // members are part of the input, not answers, and the renderer
-  // leaves them out of the results (with a disclosure line).
-  // Membership comes from the base's membership-category
+  // Member echo: when the base is a group, its own members crowd
+  // the top of the results. They are not hidden or re-scored --
+  // the renderer groups them into one line under the other
+  // results. Membership comes from the base's membership-category
   // neighbours (the same witness kinds the map draws).
   let memberIds=new Set(),baseName='';
   const basePoint=out.projection?.find(p=>p.role==='origin');
