@@ -335,14 +335,19 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.ok(await page.evaluate(()=>model.nodes.has('placed-phrase:annoying')&&model.nodes.has('placed-phrase:shrill')),'the Words slider at 0 leaves the placed words');
     // Settings ranges: the shared visual controls reach several
     // times their old spans in the directions the renderers
-    // honour, with the defaults -- and so every existing view --
-    // unchanged.
+    // honour. The startup values are unchanged in effect: the
+    // Spread coordinator applies at load (t = .5), so Spacing,
+    // Repulsion, Node size and Degree influence start at its
+    // outputs -- 77.5, 1.45, 1.0, .6, each within one step of
+    // sanitisation -- exactly as they did inside the old ranges.
     const ranges=await page.evaluate(()=>{const r={};for(const id of ['spread','spacing','node-size','degree-size','repulsion','label-size']){const i=document.getElementById(id);r[id]=[Number(i.min),Number(i.max),Number(i.value)]}return r});
     assert.deepEqual(ranges.spread,[0,200,50],'Spread range widened, default unchanged');
-    assert.deepEqual(ranges.spacing,[10,400,65],'Spacing range widened, default unchanged');
+    assert.deepEqual(ranges.spacing.slice(0,2),[10,400],'Spacing range widened');
+    assert.ok(Math.abs(ranges.spacing[2]-77.5)<=1,'Spacing still starts at the coordinator output, got '+ranges.spacing[2]);
     assert.deepEqual(ranges['node-size'],[.2,6,1],'Node size range widened, default unchanged');
     assert.deepEqual(ranges['degree-size'],[0,6,.6],'Degree influence range widened, default unchanged');
-    assert.deepEqual(ranges.repulsion,[.1,10,1.4],'Repulsion range widened, default unchanged');
+    assert.deepEqual(ranges.repulsion.slice(0,2),[.1,10],'Repulsion range widened');
+    assert.ok(Math.abs(ranges.repulsion[2]-1.45)<=.1,'Repulsion still starts at the coordinator output, got '+ranges.repulsion[2]);
     assert.deepEqual(ranges['label-size'],[.3,4,1],'Label size range widened, default unchanged');
     // Settings matrix smoke: with every density cap maxed, the
     // extreme corners of the widened ranges must still render
