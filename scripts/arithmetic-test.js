@@ -382,7 +382,10 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     return !!(groupsOf.get(m[1])?.has(m[2])||(poolGroups.has(m[1])&&poolNames.has(m[2])));
    return false;
   };
-  const isArrayCard=s=>s.startsWith('[');
+  // Bracketed at both ends: a symbolic card can open with a
+  // bracketed artist name ('[unknown] - Tori Amos + ...') and
+  // is not an array.
+  const isArrayCard=s=>s.startsWith('[')&&s.endsWith(']');
   const isSymbolic=s=>!isArrayCard(s)&&!/\d+%/.test(s)&&(/ - | \+ /.test(s))&&!isMembership(s);
   const isSemantic=s=>!isArrayCard(s)&&!/\d+%/.test(s)&&!isMembership(s)&&!isSymbolic(s);
   const membershipShare=dealt.filter(isMembership).length/dealt.length;
