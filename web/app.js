@@ -412,15 +412,20 @@ let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[]
 // when the document was hidden, and the query text the one
 // automatic restart has already been spent on.
 let arithProgressAt=0,arithHiddenFlight=null,arithRetriedFor=null;
-// The query box is the user's text, not the tab's: once they have
-// typed anything into it, no code path may ever write to it again --
-// no completion acceptance, no correction chip, no example card
-// replacing a half-typed query, no rewrite after evaluation.
-// Programmatic fills are allowed only into a field that is both
-// completely empty and untouched: arithDirty is set by the first
-// genuine 'input' event (see the listener below) and never cleared,
-// so a field the user emptied by hand is still modified. Every write
-// site below gates on arithPristine().
+// The query box is the user's text, not the tab's: no code path
+// may ever rewrite it unbidden -- no example card replacing a
+// half-typed query, no URL fill over typed text, no rewrite
+// after evaluation. Fills the user did not initiate are allowed
+// only into a field that is both completely empty and untouched:
+// arithDirty is set by the first genuine 'input' event (see the
+// listener below) and never cleared, so a field the user emptied
+// by hand is still modified; those sites gate on arithPristine().
+// The exceptions are the user's own explicit taps, which always
+// apply: accepting a suggestion (a click on the option, or
+// Enter/Tab on the highlighted one) and tapping a 'Did you
+// mean …?' correction chip. Each fires from the control's own
+// handler in the interaction itself and replaces only the span
+// it belongs to, never the whole query.
 const arithPristine=()=>!arithDirty&&$('arith-input').value==='';
 const arithNorm=Arithmetic.normalizeName;
 const arithCache=new Map(),arithChoices=new Map(),arithOverrides=new Map();
@@ -515,7 +520,10 @@ function renderChips(result){
    pick.onchange=()=>{const a=choice.exact.find(a=>a.id===pick.value);if(!a||input.value!==text)return;arithOverrides.set(key,a);arithCache.delete(key);invalidateArith();parseArith()};
   }else if(!clause.ok&&clause.role==='origin'){
    for(const name of Arithmetic.closeArtistNames(segment,arithExemplars))box.append(button('Did you mean '+name+'?',()=>{
-    if(!arithPristine()||input.value!==text)return;
+    // An explicit tap on a labelled correction always applies
+    // (see the gate policy above); the value check only drops a
+    // stale chip whose text has moved on since it was rendered.
+    if(input.value!==text)return;
     input.setRangeText(name,...clause.span,'end');input.focus();changedArith();
    },'chip'));
   }
@@ -601,7 +609,12 @@ async function arithSuggest(){
  const append=(item,label)=>{
   const key=arithNorm(item.value);if(seen.has(key)||box.children.length>=12)return;seen.add(key);
   const b=button(item.value,()=>{
-   if(!current()||!arithPristine())return;
+   // Accepting a suggestion is the user's own explicit action
+   // (this click, or Enter/Tab on the highlighted option, which
+   // clicks it), so it always applies; current() pins the write
+   // to the text and caret these options were built for, and
+   // setRangeText replaces only this option's span.
+   if(!current())return;
    input.setRangeText(item.value,item.start,item.end,'end');input.focus();invalidateArith();closeArithSuggestions();parseArith();
   },'arith-option');
   b.id='arith-option-'+box.children.length;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.tabIndex=-1;
