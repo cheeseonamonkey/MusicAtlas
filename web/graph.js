@@ -1037,7 +1037,14 @@ function createGraph(store){
     return {phrase:p.key,score:round(own-(best===-Infinity?0:best)),cos:round(own)};
    }).sort((a,b)=>b.score-a.score).slice(0,10):[];
    const seedIds=(await Promise.all((directions[req.name]?.seeds||[]).map(async s=>{try{return await resolve(s,progress)}catch{return null}}))).filter(x=>x!==null);
-   return {available:true,kind:'area',name:req.name,found:true,phrasesAvailable,words,artists:await inspectArtists(c,seedIds)};
+   // The area's ingredients: its defining exemplars -- the lexicon's
+   // definingSample for the concept (compiled into directions.json's
+   // seeds from data/phrase-grounding/genres.json via
+   // exemplars-mbid.json) -- resolved to names. These are the exact
+   // artists whose rows the centroid above is the mean of.
+   const seedArtists=await artists(seedIds);
+   const exemplars=seedArtists.map(a=>({id:a.id,name:a.name}));
+   return {available:true,kind:'area',name:req.name,found:true,phrasesAvailable,words,artists:await inspectArtists(c,seedIds),exemplars};
   }
   if(req.kind==='phrase'){
    const hit=phrasesAvailable?phrases.find(p=>p.key===phraseNorm(req.surface)):null;
