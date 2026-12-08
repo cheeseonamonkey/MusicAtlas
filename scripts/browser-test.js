@@ -94,11 +94,13 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.locator('#dimension [data-dimension="2D"]').click();
     await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:20000});
     // The compute stored one result-cache entry, keyed to this
-    // snapshot and client build; recomputing the identical query
-    // replays it with identical rendering, an entry aged past the
-    // five-day TTL is evicted and replaced by a fresh one, an
-    // entry stamped by an older build is a miss even inside its
-    // TTL, and Reset clears it.
+    // snapshot and the result-semantics version; recomputing the
+    // identical query replays it with identical rendering, a
+    // true page reload answers from the cache without running
+    // a compute, an entry aged past the five-day TTL is evicted
+    // and replaced by a fresh one, an entry stamped by an older
+    // semantics version is a miss even inside its TTL, and
+    // Reset clears it.
     const rendered=await page.locator('#arith-result').innerHTML();
     const stored=await page.evaluate(()=>{const k=Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'));return k.length===1?JSON.parse(localStorage.getItem(k[0])):null});
     assert.ok(stored,'compute stores one result-cache entry');
@@ -106,12 +108,38 @@ const {server}=require('./test-server')(process.argv[2]);
     await page.evaluate(()=>document.querySelector('#arith-result').replaceChildren());
     await page.locator('#arith-run').click();
     await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:20000});
+    // A true page reload must answer from the cache, not an
+    // entire compute: applyURL refills the query from the
+    // fragment and auto-runs, and runArith consults the cache
+    // before begin(). A MutationObserver installed for the
+    // reload watches #status for the compute UI ('Computing
+    // arithmetic' appears there only from begin()); the
+    // rendered result must be identical, and the stored entry
+    // untouched -- the same single key with the same storedAt,
+    // where a recompute would have rewritten the entry with a
+    // fresh timestamp.
+    const keyBefore=await page.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:')));
+    await page.addInitScript(()=>{window.__sawArithCompute=false;new MutationObserver(()=>{const s=document.querySelector('#status');if(s&&s.textContent.includes('Computing arithmetic'))window.__sawArithCompute=true}).observe(document,{subtree:true,childList:true,characterData:true})});
+    await page.reload();
+    await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,rendered,{timeout:20000});
+    assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'a reload answers from the result cache, without running a compute');
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[keyBefore],'a reload derives the identical cache key');
+    assert.equal(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),keyBefore)).storedAt,stored.storedAt,'a cache hit leaves the stored entry untouched');
+    // The entry is versioned by what decides a result, not by
+    // the deploy: pages.sh restamps every asset with the HEAD
+    // sha (?v=<sha>) on each build, so a build-stamped entry is
+    // invalidated by ANY deploy -- the refresh-after-a-deploy
+    // case. The version must be the result-semantics constant,
+    // never the asset stamp.
+    const semanticsVersion=await page.evaluate(()=>ARITH_RESULT_VERSION);
+    assert.equal(stored.version,semanticsVersion,'cache entries carry the result-semantics version');
+    assert.notEqual(stored.version,await page.evaluate(()=>new URL(document.querySelector('script[src*="app.js"]').src).search),'the deploy stamp is not part of cache versioning');
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.storedAt=Date.now()-6*24*60*60*1000;localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&Date.now()-JSON.parse(localStorage.getItem(k)).storedAt<60000},null,{timeout:20000});
-    await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.version='?v=stale-build';localStorage.setItem(k,JSON.stringify(e))});
+    await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.version='stale-semantics';localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
-    await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version!=='?v=stale-build'},null,{timeout:20000});
+    await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:20000});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
     // Constituent exclusion over the real snapshot shape: The
