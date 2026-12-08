@@ -682,28 +682,32 @@ const ARTIST_POOL=[
  ['Ramones','punk'],['James Brown','funk'],['Mahalia Jackson','church music'],
  ['Ludwig van Beethoven','classical'],['Pinkfong','novelty'],['The Wiggles','novelty']
 ];
-function suggestExpressions(directions,count=6,rng=Math.random){
+function suggestExpressions(directions,count=6,rng=Math.random,popularArtists=[]){
  const dirs=(directions||DEFAULT_DIRECTIONS).filter(d=>d.kind!=='axis');
- const phrase=d=>d.phrase||d.name;
+ const pool=popularArtists.length?popularArtists:ARTIST_POOL.map(a=>a[0]);
  const pick=list=>list[Math.floor(rng()*list.length)];
+ // Prefer the top half of the chart without confining examples to it.
+ const artist=()=>pool[Math.min(pool.length-1,Math.floor(Math.pow(rng(),1.65)*pool.length))];
+ const descriptor=d=>pick([d.name,...(d.aliases||[]),...(d.descriptors||[]),...(d.phrase?[d.phrase]:[])]);
+ const degrees=['a tiny bit','slightly','a bit','somewhat','much','a lot'];
  const templates=[
-  ([a],[d])=>a+' but a bit more '+phrase(d),
-  ([a],[d])=>a+' but somewhat more '+phrase(d),
-  ([a],[d])=>a+' but less '+phrase(d),
-  ([a],[d])=>a+' but a lot more '+phrase(d),
-  ([a,b])=>a+' but less like '+b,
-  ([a,b])=>a+' but more like '+b,
-  ([a])=>a+' but less popular',
-  ([a],[d])=>a+' + 10% '+d.name,
-  ([a,b],[d])=>a+' but more '+phrase(d)+', less like '+b
+  (a,b,d)=>a+' but '+pick(degrees)+' more '+descriptor(d),
+  (a,b,d)=>a+' but less '+descriptor(d),
+  (a,b,d)=>a+' but '+descriptor(d)+' and '+descriptor(pick(dirs)),
+  (a,b)=>a+' but '+pick(degrees)+' less like '+b,
+  (a,b)=>a+' but more like '+b,
+  (a)=>a+' but less popular',
+  (a,b,d)=>a+' + '+pick([10,15,25,50,75])+'% '+d.name,
+  (a,b,d)=>a+' but more '+descriptor(d)+', less like '+b,
+  (a,b,d)=>a+' if they were '+descriptor(d),
+  (a,b,d)=>a+' but more like '+b+' and less '+descriptor(d)
  ];
- const out=new Set();let guard=0;
- while(out.size<count&&guard++<200){
-  const [name,home]=pick(ARTIST_POOL);
-  const away=dirs.filter(d=>d.name!==home);
-  const d=pick(away.length?away:dirs);if(!d)break;
-  let other=pick(ARTIST_POOL)[0];if(other===name)other='The Smiths';
-  out.add(pick(templates)([name,other],[d]));
+ const out=new Set(),used=new Set();let guard=0;
+ while(out.size<count&&guard++<200&&dirs.length){
+  const a=artist();if(!a||used.has(a))continue;
+  const b=artist();if(a===b)continue;
+  const d=pick(dirs);
+  out.add(pick(templates)(a,b,d));used.add(a);
  }
  return [...out];
 }

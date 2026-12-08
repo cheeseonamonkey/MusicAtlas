@@ -294,6 +294,12 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(directions.length, require('../research/lexicon/genres.json').genres.length);
   for(const d of directions) assert.ok(d.seeds.length && d.seeds.every(x=>/^[0-9a-f-]{36}$/i.test(x)),d.name);
   const dictionary=require('../web/directions.json');
+  assert.ok(dictionary.popularArtists.length>900);
+  let seed=17;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const suggestions=new Set(Array.from({length:100},()=>Arithmetic.suggestExpressions(dictionary.directions,5,rng,dictionary.popularArtists)).flat());
+  assert.ok(suggestions.size>450);
+  assert.ok(dictionary.popularArtists.filter(a=>[...suggestions].some(s=>s.startsWith(a+' '))).length>200);
+
   const fs=require('node:fs');
   const {createGrounder}=require('../web/grounding.js');
   const model=fs.readFileSync(require.resolve('../web/grounding-model.json').replace(/json$/,'bin'));

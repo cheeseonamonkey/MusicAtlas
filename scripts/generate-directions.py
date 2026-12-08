@@ -55,7 +55,11 @@ def build():
               for e in quantity['entries'] if e['band'] in quantity['bands']}
     for e in quantity['quantity_candidates']:
         priors.setdefault(e['phrase'], {'interval': e['interval'], 'provisional': True})
-    return {'axes': AXES, 'directions': areas, 'exemplars': exemplars, 'quantityPriors': priors, 'quantityAliases': sorted(e['phrase'] for e in quantity['entries'] if e.get('alias_of')), 'modifiers': [{'form': form, 'scope': scope} for form, scope in modifiers]}
+    # Reuse the same chart source as the graph ranking. Keep names unique,
+    # retain a broad popular pool and preserve rank order.
+    chart = json.loads((ROOT / 'corpus/priority.json').read_text())['artists']
+    popular = list(dict.fromkeys(a['artist_name'] for a in chart if a.get('artist_mbid') and a.get('artist_name')))
+    return {'popularArtists': popular, 'axes': AXES, 'directions': areas, 'exemplars': exemplars, 'quantityPriors': priors, 'quantityAliases': sorted(e['phrase'] for e in quantity['entries'] if e.get('alias_of')), 'modifiers': [{'form': form, 'scope': scope} for form, scope in modifiers]}
 
 
 def main():
