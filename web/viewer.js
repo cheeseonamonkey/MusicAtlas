@@ -20,7 +20,7 @@ function areaGroups(nodes){
 // The displacement arrow gets its own colour: the category golds
 // (#e7b966 memberships, #e6b76e groups) made it indistinguishable
 // from the member spokes it crosses.
-const edgeColor=e=>e.kind==='displacement'?'#ff6b4a':category(e.kind)?.color||'#637588';
+const edgeColor=e=>e.kind==='displacement'?'#ff6b4a':e.kind==='placement-weak'?'#3d4753':category(e.kind)?.color||'#637588';
 const size=(n,s)=>s.nodeSize*Math.min(14,4+Math.sqrt(n.degree||0)*s.degreeSize);
 function layoutData(model,settings){
  const nodes=[...model.nodes.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(n=>({...n,degree:0,group:0}));
