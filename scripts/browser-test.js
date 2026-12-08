@@ -24,6 +24,12 @@ const {server}=require('./test-server')(process.argv[2]);
    // Arithmetic uses parser-owned spans and fragment-local completion.
    await page.locator('[data-mode=arithmetic]').click();
    const editor=page.locator('#arith-input');
+   // The query box rule: an example card may fill a pristine empty
+   // field, but once the user has typed, nothing may rewrite it.
+   const card=page.locator('#arith-cards button').first();
+   const cardText=await card.textContent();
+   await card.click();
+   assert.equal(await editor.inputValue(),cardText,'example card fills a pristine empty field');
    await editor.fill('Tom Morello but just slightly more like David Bowie, less metal');
    await page.locator('#arith-mirror .arith-origin').waitFor({timeout:20000});
    assert.equal(await page.locator('#arith-mirror .arith-origin').textContent(),'Tom Morello');
@@ -33,11 +39,11 @@ const {server}=require('./test-server')(process.argv[2]);
    await editor.fill(partial);
    await editor.evaluate(e=>{const pos=e.value.indexOf('met')+3;e.setSelectionRange(pos,pos);e.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
    await page.locator('#arith-suggest [role=option]').filter({hasText:/^metalconcept$/}).click();
-   assert.equal(await editor.inputValue(),'Tom Morello but a bit more metal, less like David Bowie');
+   assert.equal(await editor.inputValue(),partial,'clicking a suggestion must not rewrite a typed query');
    await editor.fill('Tom Morello but toward David Bowie by sli');
    await page.locator('#arith-suggest [role=option]').filter({hasText:/^slightlymagnitude$/}).waitFor();
    await editor.press('ArrowDown');await editor.press('Enter');
-   assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by slightly');
+   assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by sli','keyboard acceptance must not rewrite a typed query');
    await editor.press('Escape');assert.equal(await editor.getAttribute('aria-expanded'),'false');
    await editor.fill('Tom Morello if he were recorded underwater');
    await page.locator('#arith-mirror .arith-target').getByText('recorded underwater',{exact:true}).waitFor();
