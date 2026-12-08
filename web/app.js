@@ -1308,7 +1308,11 @@ async function runArith(){
    // these edges, so they join the render arguments here -- a
    // fresh compute's links used to vanish on the first toggle.
    if(arithLastRender){arithLastRender.edges=edges;if(arithCurrentView)arithCurrentView.edges=edges}
-   appendLinks(filterEdges(edges,keep));pruneDanglingLinks();draw(true);
+   // The append filters by the DISPLAY keep, not the fetch
+   // keep: appendLinks materialises endpoint nodes, so an edge
+   // fetched for a point the sliders currently hide (a member
+   // at cap 0) would otherwise put that point back on the map.
+   appendLinks(filterEdges(edges,projectionKeep(out,memberIds)));pruneDanglingLinks();draw(true);
   }
   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   writeArithParams(text);
