@@ -62,3 +62,13 @@ button .spinner{display:inline-block;vertical-align:middle;width:13px;height:13p
 .arith-rest{color:var(--muted);font-size:.85rem;font-weight:normal;margin:10px 0 4px}
 
 #credits-open{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline}#credits{color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:4px;padding:16px;max-width:calc(100% - 32px)}#credits p{margin:6px 0}#credits form{margin-top:12px;text-align:right}#credits::backdrop{background:#0007}
+
+#inspector{color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:4px;padding:16px;width:26rem;max-width:calc(100% - 32px);max-height:82dvh;overflow:auto}
+#inspector::backdrop{background:#0007}
+#inspector form{margin-top:12px;text-align:right}
+#inspector p{margin:6px 0}
+.inspect-h{font-size:.95rem;margin:12px 0 4px}
+.inspect-row{display:flex;align-items:baseline;gap:6px;font-size:1rem}
+.inspect-link{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer;text-align:left}
+.inspect-btn{font-size:.8rem;padding:2px 8px;margin-left:8px;color:var(--muted)}
+button.chip-inspect{cursor:pointer;background:Canvas}
