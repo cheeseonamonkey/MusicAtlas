@@ -1126,20 +1126,73 @@ function createGraph(store){
  // A bracketed array ([Beck, Jorge Oliva, garage rock]) is a
  // first-class semantic value: a SET of points, placed together
  // and compared, never an expression -- nothing is added, moved
- // or averaged. Each item resolves by the tab's usual routes, in
- // order: artist (exact search resolution), then area (direction
- // name / alias / phrase form), then a published phrase point.
- // An item no route can place is reported by name in `unresolved`,
- // never silently dropped. The payload carries each point's area
- // affiliations (the same joint cosine arithmetic() attaches to
- // projection points), the pairwise differentials over those
- // affiliations, the set's own centroid affiliations and spread
- // (an array's centre and dispersion are meaningful in this
- // space), and the links that keep placed points from arriving
- // alone: pairs at or above PLACEMENT_LINK_FLOOR are linked, and
- // any point with no such pair keeps its single strongest link,
- // marked weak, so no point renders as a lone dot unexplained.
+ // or averaged. Inside an array a BARE item is language: it
+ // resolves as a word or phrase (a published phrase point, else
+ // the grounder blend the expression path uses, disclosed as
+ // exploratory with its anchor similarity) -- even when the item
+ // happens to name an artist or a genre exactly, because in an
+ // array the words are the operands. The prefixes are the only
+ // way to force the other classes: `artist:NAME` resolves the
+ // artist, `genre:NAME` the genre area. An item no route can
+ // place is reported by name in `unresolved`, never silently
+ // dropped. The payload carries each point's area affiliations
+ // (the same joint cosine arithmetic() attaches to projection
+ // points), the pairwise differentials over those affiliations,
+ // the set's own centroid affiliations and spread (an array's
+ // centre and dispersion are meaningful in this space), the
+ // links that keep placed points from arriving alone: pairs at
+ // or above PLACEMENT_LINK_FLOOR are linked, and any point with
+ // no such pair keeps its single strongest link, marked weak,
+ // so no point renders as a lone dot unexplained -- and the
+ // set's NEIGHBOURHOOD: the nearest artist and word points to
+ // the placed points and their centroid, so a placed set does
+ // not render in a vacuum. Neighbourhood points carry a growth
+ // tier (see PLACEMENT_NB_TIERS); the client reveals one tier
+ // per Grow press.
  const PLACEMENT_LINK_FLOOR=.1;
+ // Neighbourhood size rule: candidates are the placed points'
+ // and the centroid's precomputed neighbours (when the snapshot
+ // publishes a neighbours section) unioned with their strongest
+ // profile support columns -- the inspector's candidate
+ // discipline -- scored exactly by their best joint cosine to
+ // any placed point or the centroid, kept positive-only, and
+ // dealt into growth tiers by rank: artists 4 / +6 / +30
+ // (cumulative 4, 10, 40), words 1 / +3 / +8 (cumulative 1, 4,
+ // 12) when a phrases section is published.
+ const PLACEMENT_NB_TIERS=[4,10,40],PLACEMENT_NB_WORD_TIERS=[1,4,12];
+ const nbTier=(rank,caps)=>rank<caps[0]?0:rank<caps[1]?1:2;
+ // The grounder blend as a POINT for placement: the same report
+ // conceptPoint() consumes for expressions, built here from the
+ // inspector's cached area centroids. A blend-placed point is a
+ // sketch, disclosed as exploratory with its anchor similarity
+ // and weak-anchor flag -- never silently a published point.
+ // Refusal is the conceptPoint rule: no usable blend (similarity
+ // absent or zero, or no area with profile evidence) is no point.
+ async function placementBlend(surface,directions){
+  if(!groundConcept)return null;
+  let report;
+  try{report=await groundConcept(surface,directions)}catch{return null}
+  const similarity=report?.similarity;
+  if(!Number.isFinite(similarity)||similarity<=0)return null;
+  const {dim}=inspectSig();
+  let acc=null,total=0;const sig=new Float32Array(dim),used=[];
+  for(const area of report.areas||[]){
+   if(!(area?.weight>0&&Number.isFinite(area.weight)))continue;
+   const c=await inspectArea(area.name,directions);
+   if(!c||!hnorm(c))continue;
+   const p=hclone(c);
+   for(let i=0;i<p.val.length;i++)p.val[i]*=area.weight;
+   acc=acc?spUnion(acc,p,(x,y)=>x+y):p;
+   for(let k=0;k<dim;k++)sig[k]+=area.weight*c.sig[k];
+   total+=area.weight;used.push({name:area.name,weight:Math.round(area.weight*10000)/10000});
+  }
+  if(!acc||!total)return null;
+  for(let i=0;i<acc.val.length;i++)acc.val[i]/=total;
+  for(let k=0;k<dim;k++)sig[k]/=total;
+  const point={idx:acc.idx,val:acc.val,sig};
+  if(!hnorm(point))return null;
+  return {point,similarity,weakAnchor:weakAnchorFor(similarity),areas:used};
+ }
  async function placement(values,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
   if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
@@ -1150,18 +1203,25 @@ function createGraph(store){
   const items=[],unresolved=[],duplicates=[],seen=new Set();
   for(const raw of values||[]){
    const input=String(raw).trim();if(!input)continue;
+   const pm=input.match(/^(artist|genre)\s*:\s*/i),force=pm?pm[1].toLowerCase():null,name=pm?input.slice(pm[0].length).trim():input;
    let placed=null;
-   try{
-    const id=await resolve(input,progress),v=await inspectVector(id);
-    if(hnorm(v)){const a=(await artists([id]))[0];placed={input,name:a.name,kind:'artist',point:{...a,role:'placed',kind:'artist',vector:v}}}
-   }catch{}
-   if(!placed){
-    const canon=areaByKey.get(norm(input));
+   if(force==='artist'&&name){
+    try{
+     const id=await resolve(name,progress),v=await inspectVector(id);
+     if(hnorm(v)){const a=(await artists([id]))[0];placed={input,name:a.name,kind:'artist',ordinal:id,point:{...a,role:'placed',kind:'artist',vector:v}}}
+    }catch{}
+   }
+   if(!placed&&force==='genre'&&name){
+    const canon=areaByKey.get(norm(name));
     if(canon){const c=await inspectArea(canon,directions,progress);if(c&&hnorm(c))placed={input,name:canon,kind:'genre',point:{id:'placed-area:'+canon,name:canon,role:'placed',kind:'genre',virtual:true,vector:c}}}
    }
-   if(!placed){
+   if(!placed&&!force){
     const phrases=await inspectPhrases(),hit=phrases?phrases.find(p=>p.key===phraseNorm(input)):null;
     if(hit&&hnorm(hit.point))placed={input,name:hit.key,kind:'word',anchors:hit.anchors,point:{id:'placed-phrase:'+hit.key,name:hit.key,role:'concept',kind:'word',virtual:true,vector:hclone(hit.point)}};
+    if(!placed){
+     const blend=await placementBlend(input,directions);
+     if(blend)placed={input,name:phraseNorm(input),kind:'word',exploratory:true,anchorSimilarity:round(blend.similarity),weakAnchor:blend.weakAnchor,blend:blend.areas,point:{id:'placed-phrase:'+phraseNorm(input),name:phraseNorm(input),role:'concept',kind:'word',virtual:true,vector:blend.point}};
+    }
    }
    if(!placed){unresolved.push(input);continue}
    if(seen.has(placed.point.id)){duplicates.push(input);continue}
@@ -1207,7 +1267,7 @@ function createGraph(store){
   comparisons.length=Math.min(comparisons.length,12);
   // The set as a value: its centroid's affiliations and the
   // RMS angle of the points around that centroid.
-  let centroid=null,spread=null;
+  let centroid=null,spread=null,centroidPoint=null;
   if(items.length){
    let acc=null;const sigDim=items[0].point.vector.sig.length,sig=new Float32Array(sigDim);
    for(const it of items){const v=it.point.vector;acc=acc?spUnion(acc,v,(x,y)=>x+y):hclone(v);for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k]}
@@ -1215,6 +1275,7 @@ function createGraph(store){
    for(let k=0;k<sigDim;k++)sig[k]/=items.length;
    const c={idx:acc.idx,val:acc.val,sig};
    if(hnorm(c)){
+    centroidPoint=c;
     centroid={areas:cents.map(([name,cc])=>({name,score:round(cosOf(c,cc))})).sort((a,b)=>b.score-a.score).slice(0,3)};
     if(items.length>1){
      const rms=Math.sqrt(items.reduce((sum,it)=>sum+Math.acos(Math.min(1,Math.max(-1,cosOf(it.point.vector,c))))**2,0)/items.length);
@@ -1222,8 +1283,78 @@ function createGraph(store){
     }
    }
   }
-  const projection=projectPoints(items.map(it=>it.point));
-  return {available:true,placement:true,items:items.map(({point,aff,...rest})=>({...rest,id:point.id})),unresolved,duplicates,pairs,links,comparisons,centroid,spread,projection};
+  // Neighbourhood: the nearest artists and published words to
+  // the placed points and their centroid, so the set renders
+  // inside its region of the space instead of in a vacuum.
+  // Candidates: each placed artist's precomputed neighbours
+  // (when the snapshot publishes them) unioned with the
+  // strongest support columns of every source point -- support
+  // columns are artist ordinals in this geometry -- capped at
+  // 512, then scored exactly by best joint cosine to a placed
+  // point or the centroid. Placed artists are the set, not its
+  // neighbourhood, and are excluded; only positive scores are
+  // neighbourhood. Each point carries the placed point it sits
+  // nearest (its drawn link) and its growth tier.
+  const nbPoints=[];
+  if(items.length){
+   const placedOrdinals=new Set(items.filter(it=>it.ordinal!==undefined).map(it=>it.ordinal));
+   const placedKeys=new Set(items.filter(it=>it.kind==='word').map(it=>it.name));
+   const sources=items.map(it=>it.point.vector);if(centroidPoint)sources.push(centroidPoint);
+   const cand=new Set();
+   if(manifest.sections.neighbors){
+    const size=manifest.sections.neighbors.block_size,srcs=[...placedOrdinals];
+    const data=await blocks('neighbors',srcs.map(src=>Math.floor(src/size)));
+    srcs.forEach((src,i)=>{
+     const block=data[i];if(!block)return;
+     const pos=src%size;let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+     const count=block.counts[pos]||0,bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4);
+     for(let j=0;j<count;j++)cand.add(ints[off+j]);
+    });
+   }
+   for(const src of sources){
+    const order=[...src.idx.keys()].sort((a,b)=>src.val[b]-src.val[a]).slice(0,96);
+    for(const k of order){const id=src.idx[k];if(id<manifest.stats.artist)cand.add(id)}
+   }
+   for(const id of placedOrdinals)cand.delete(id);
+   const scoredNb=[];
+   for(const id of [...cand].slice(0,512)){
+    const v=await inspectVector(id);if(!hnorm(v))continue;
+    let best=0,near=null;
+    for(const it of items){const s=cosOf(v,it.point.vector);if(s>best){best=s;near=it.point.id}}
+    if(centroidPoint){const s=cosOf(v,centroidPoint);if(s>best)best=s}
+    if(best>0&&near)scoredNb.push({id,score:best,near,vector:v});
+   }
+   scoredNb.sort((a,b)=>b.score-a.score||a.id-b.id);
+   const nbArtists=scoredNb.slice(0,PLACEMENT_NB_TIERS[2]),people=await artists(nbArtists.map(e=>e.id));
+   nbArtists.forEach((e,i)=>{
+    const p={...people[i],kind:'artist',role:'neighbor',score:round(e.score),tier:nbTier(i,PLACEMENT_NB_TIERS),near:e.near,vector:e.vector};
+    nbPoints.push(p);
+   });
+   const phrases=await inspectPhrases();
+   if(phrases){
+    const scoredP=[];
+    for(const p of phrases){
+     if(placedKeys.has(p.key))continue;
+     let best=0,near=null;
+     for(const it of items){const s=cosOf(p.point,it.point.vector);if(s>best){best=s;near=it.point.id}}
+     if(best>0&&near)scoredP.push({key:p.key,score:best,near,point:p.point,anchors:p.anchors});
+    }
+    scoredP.sort((a,b)=>b.score-a.score);
+    scoredP.slice(0,PLACEMENT_NB_WORD_TIERS[2]).forEach((e,i)=>{
+     nbPoints.push({id:'nb-phrase:'+e.key,name:e.key,role:'neighbor',kind:'word',virtual:true,score:round(e.score),tier:nbTier(i,PLACEMENT_NB_WORD_TIERS),near:e.near,anchors:e.anchors,vector:hclone(e.point)});
+    });
+   }
+   // Neighbourhood points carry area affiliations like placed
+   // points, so the area shading treats them as citizens.
+   for(const p of nbPoints){
+    let top=null;
+    for(const [name,c] of cents){const s=cosOf(p.vector,c);if(!top||s>top.score)top={name,score:s}}
+    if(top&&top.score>.05){p.area=top.name;p.areaScore=round(top.score)}
+   }
+  }
+  const neighbourhood={artists:nbPoints.filter(p=>p.kind==='artist').length,words:nbPoints.filter(p=>p.kind==='word').length,points:nbPoints.length};
+  const projection=projectPoints([...items.map(it=>it.point),...nbPoints]);
+  return {available:true,placement:true,items:items.map(({point,aff,ordinal,...rest})=>({...rest,id:point.id})),unresolved,duplicates,pairs,links,comparisons,centroid,spread,neighbourhood,projection};
  }
  async function inspect(req,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
