@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import shutil
 
-SECTIONS = ("profile_embedding", "signals", "embedding", "neighbors")
+SECTIONS = ("profile_embedding", "signals", "embedding", "neighbors", "phrases")
 
 
 def digest(path):
