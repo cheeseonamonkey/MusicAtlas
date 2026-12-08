@@ -849,6 +849,11 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
       ['Alpha but more metal, without drums',[['metal','concept','toward'],['drums','concept','away']]],
       ['Alpha but more like Without Warning',[['Without Warning','artist','toward']],true],
       ['Alpha but without Without Warning',[['Without Warning','artist','away']],true],
+      // A bare 'Without Warning' target: the hinge cut that opens
+      // the segment split a name, not a clause -- it rejoins
+      // whole (kind stays the bare-clause concept, by design).
+      ['Alpha but more metal, Without Warning',[['metal','concept','toward'],['Without Warning','concept','toward']],true],
+      ['Alpha but metal and Without Warning',[['metal','concept','toward'],['Without Warning','concept','toward']],true],
       // with: segment-initial additive frame
       ['Alpha but more metal, with drums',[['metal','concept','toward'],['drums','concept','toward']]],
       ['Alpha but with drums',[['drums','concept','toward']]],
@@ -863,8 +868,11 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
       ['Alpha but more metal, if happy',[['metal','concept','toward'],['happy','concept','toward']]],
       ['Alpha but more metal, what if he made jazz',[['metal','concept','toward'],['jazz','concept','toward']]],
       ['Alpha but metal and if happy',[['metal','concept','toward'],['happy','concept','toward']]],
-      // also: the standing reset, after 'and'
+      // also: the standing reset, after 'and'; an 'also' segment
+      // carrying its own hinge lets that hinge govern ('also
+      // except' is still an exclusion)
       ['Alpha but metal and also punk',[['metal','concept','toward'],['punk','concept','toward']]],
+      ['Alpha but more metal, also except punk',[['metal','concept','toward'],['punk','concept','away']]],
     ];
     const hingeHead=/^(?:except|without|with|but|as|what if|if|also)\s/i;
     const failures=[];
