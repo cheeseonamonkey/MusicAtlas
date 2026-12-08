@@ -726,6 +726,17 @@ function renderInspector(body,out,req){
   if(out.phrasesAvailable)list('Distinctive words',out.words,it=>nameBtn(it.phrase,{kind:'phrase',surface:it.phrase}));
   else wordsNote();
   list('Top artists',out.artists,it=>nameBtn(it.name,{kind:'artist',id:it.id,name:it.name}));
+  // The genre's ingredients, last: the defining exemplars whose
+  // rows the centroid is built from. Names only -- there is no
+  // score to show; each name inspects the artist as usual.
+  if(out.exemplars?.length){
+   body.append(el('h3','Built from','inspect-h'));
+   for(const ex of out.exemplars){
+    const r=el('div',undefined,'inspect-row');
+    r.append(nameBtn(ex.name,{kind:'artist',id:ex.id,name:ex.name}));
+    body.append(r);
+   }
+  }
  }else if(out.kind==='phrase'){
   body.append(el('p','A published phrase point, anchored on '+out.anchors+' artists. The areas and artists nearest its position.','arith-note'));
   list('Top genres',out.areas,it=>nameBtn(it.name,{kind:'area',name:it.name}));
