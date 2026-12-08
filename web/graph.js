@@ -454,6 +454,53 @@ function createGraph(store){
  const hdot=(a,b)=>{let s=spDot(a,b);for(let k=0;k<a.sig.length;k++)s+=a.sig[k]*b.sig[k];return s};
  const hclone=h=>({idx:h.idx.slice(),val:h.val.slice(),sig:h.sig.slice()});
  const hrenorm=(h,to)=>{const n=hnorm(h);if(n){const f=to/n;for(let k=0;k<h.val.length;k++)h.val[k]*=f;for(let k=0;k<h.sig.length;k++)h.sig[k]*=f}};
+ // The floor under a distance-derived step, declared once at graph
+ // scope: arithmetic()'s defaultStep and arithContext() must agree
+ // on it, because the context's alpha IS the evaluator's step.
+ const DEFAULT_STEP_EPSILON=.01;
+ // rho_A: the base artist's local scale -- the mean cosine distance
+ // (1 - cos) from A to its top neighbours, computed against the same
+ // joint vectors the neighbours were extracted from. Two sources,
+ // in order: the neighbours section's stored top neighbours (up to
+ // 10, in stored order); and, on snapshots published without that
+ // section (the profile-only embeddings build emits none), the
+ // strongest entries of A's own profile row -- its support columns
+ // are artist ordinals ranked by shared-neighbour mass, the same
+ // rows the section is extracted from, with A's own column (the
+ // row's degree mass) excluded. Null when neither source yields a
+ // usable neighbour: the declared magnitude then stands. The vector
+ // source is the caller's -- arithmetic() passes its batched
+ // jointMany, arithContext() the inspector's cached vectors; the
+ // computation is the same either way.
+ async function neighbourhoodScaleWith(fetchVec,id,vec){
+  const vn=hnorm(vec);if(!vn)return null;
+  const meanDistance=async ids=>{
+   if(!ids.length)return null;
+   const vecs=await fetchVec(ids);
+   let sum=0,used=0;
+   for(const nv of vecs){const nn=hnorm(nv);if(!nn)continue;sum+=1-hdot(vec,nv)/(vn*nn);used++}
+   return used?sum/used:null;
+  };
+  const section=manifest.sections.neighbors;
+  if(section){
+   const size=section.block_size,pos=id%size;
+   const block=(await blocks('neighbors',[Math.floor(id/size)]))[0];
+   if(block&&block.counts){
+    let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
+    const count=Math.min(block.counts[pos]||0,10);
+    if(count){
+     const bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4),ids=[];
+     for(let j=0;j<count;j++)ids.push(ints[off+j]);
+     const rho=await meanDistance(ids);
+     if(rho!==null)return rho;
+    }
+   }
+  }
+  const support=[];
+  for(let k=0;k<vec.idx.length;k++){const col=vec.idx[k];if(col!==id&&col<manifest.stats.artist)support.push([col,vec.val[k]])}
+  support.sort((a,b)=>b[1]-a[1]);
+  return meanDistance(support.slice(0,10).map(e=>e[0]));
+ }
  // A local, centered PCA of the displayed points. No force-layout or
  // independent per-axis scaling: 2D is the first two coordinates of 3D.
  function projectPoints(points){
@@ -679,12 +726,12 @@ function createGraph(store){
   // floored at DEFAULT_STEP_EPSILON: when B is extremely far the raw
   // share would all but vanish, and a visible small step is the
   // honest reading of the move; the floor is a chosen epsilon,
-  // declared here just as DEFAULT_MAGNITUDE is. When rho_A cannot
-  // be estimated (neither a neighbours section nor usable profile
-  // support on A) the declared magnitude stands, labelled
-  // 'declared-default'. The percentage is an output of this
-  // computation, never an input; quantified moves never reach here.
-  const DEFAULT_STEP_EPSILON=.01;
+  // declared at graph scope just as DEFAULT_MAGNITUDE is. When
+  // rho_A cannot be estimated (neither a neighbours section nor
+  // usable profile support on A) the declared magnitude stands,
+  // labelled 'declared-default'. The percentage is an output of
+  // this computation, never an input; quantified moves never
+  // reach here.
   function defaultStep(v,p,op){
    const alpha=op.magnitude??1,target=op.target.name||op.target;
    const declared=()=>{doseAdjustments.push({phrase:op.dosePhrase||'unquantified move',source:'default',target,prior:alpha,applied:alpha,method:'declared-default'});return alpha};
@@ -786,46 +833,9 @@ function createGraph(store){
    }
    return applyOps(v,node.ops||[]);
   }
-  // rho_A: the base artist's local scale -- the mean cosine distance
-  // (1 - cos) from A to its top neighbours, computed against the same
-  // joint vectors the neighbours were extracted from. Two sources,
-  // in order: the neighbours section's stored top neighbours (up to
-  // 10, in stored order); and, on snapshots published without that
-  // section (the profile-only embeddings build emits none), the
-  // strongest entries of A's own profile row -- its support columns
-  // are artist ordinals ranked by shared-neighbour mass, the same
-  // rows the section is extracted from, with A's own column (the
-  // row's degree mass) excluded. Null when neither source yields a
-  // usable neighbour: the declared magnitude then stands.
-  async function neighbourhoodScale(id,vec){
-   const vn=hnorm(vec);if(!vn)return null;
-   const meanDistance=async ids=>{
-    if(!ids.length)return null;
-    const vecs=await jointMany(ids);
-    let sum=0,used=0;
-    for(const nv of vecs){const nn=hnorm(nv);if(!nn)continue;sum+=1-hdot(vec,nv)/(vn*nn);used++}
-    return used?sum/used:null;
-   };
-   const section=manifest.sections.neighbors;
-   if(section){
-    const size=section.block_size,pos=id%size;
-    const block=(await blocks('neighbors',[Math.floor(id/size)]))[0];
-    if(block&&block.counts){
-     let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
-     const count=Math.min(block.counts[pos]||0,10);
-     if(count){
-      const bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4),ids=[];
-      for(let j=0;j<count;j++)ids.push(ints[off+j]);
-      const rho=await meanDistance(ids);
-      if(rho!==null)return rho;
-     }
-    }
-   }
-   const support=[];
-   for(let k=0;k<vec.idx.length;k++){const col=vec.idx[k];if(col!==id&&col<manifest.stats.artist)support.push([col,vec.val[k]])}
-   support.sort((a,b)=>b[1]-a[1]);
-   return meanDistance(support.slice(0,10).map(e=>e[0]));
-  }
+  // rho_A: the shared estimator at graph scope, fed by this
+  // evaluation's batched joint vectors.
+  const neighbourhoodScale=(id,vec)=>neighbourhoodScaleWith(ids=>jointMany(ids),id,vec);
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
   if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
   rhoA=await neighbourhoodScale(baseID,baseVec);
@@ -1069,6 +1079,31 @@ function createGraph(store){
   const top=scored.slice(0,10),people=await artists(top.map(([id])=>id));
   return people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000}));
  }
+ // Suggestion context for one base artist: rho_A and, per catalog
+ // direction, the cosine distance from the base point to the area
+ // centroid and the step alpha the evaluator's defaultStep would
+ // take toward it (alpha = rho_A / d, capped at 1, floored at
+ // DEFAULT_STEP_EPSILON -- the same formula, so a suggestion and
+ // the compute it leads to agree). The arithmetic tab's dropdown
+ // chooses its magnitude rungs and target suggestions against
+ // these measured values. Nothing here runs per keystroke: the
+ // client fetches the context once per resolved base and caches
+ // it, and the centroids ride the inspector's cache above.
+ async function arithContext(baseRef,directions={}){
+  const profileSection=manifest.sections.profile_embedding;
+  if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
+  const id=await resolve(baseRef),vec=await inspectVector(id),round=x=>Math.round(x*10000)/10000;
+  if(!hnorm(vec))return {available:true,rho:null,dirs:{}};
+  const rho=await neighbourhoodScaleWith(ids=>Promise.all(ids.map(x=>inspectVector(x))),id,vec);
+  const dirs={};
+  for(const name of Object.keys(directions||{})){
+   const c=await inspectArea(name,directions);
+   if(!c)continue;
+   const d=1-cosOf(vec,c);
+   dirs[name]={d:round(d),alpha:rho===null?null:round(d<=0?1:Math.min(1,Math.max(DEFAULT_STEP_EPSILON,rho/d)))};
+  }
+  return {available:true,rho:rho===null?null:round(rho),dirs};
+ }
  async function inspect(req,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
   if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
@@ -1121,6 +1156,6 @@ function createGraph(store){
   }
   throw Error('Unknown inspect kind: '+req.kind);
  }
- return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,inspect,warmArtists,stats:()=>manifest.stats};
+ return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,arithContext,inspect,warmArtists,stats:()=>manifest.stats};
 }
 if(typeof module!=='undefined')module.exports={createGraph};
