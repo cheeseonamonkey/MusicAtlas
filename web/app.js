@@ -68,12 +68,81 @@ function draw(fit=false,relayout=true){
  generationSummary();
 }
 function heading(name,text){$('result').replaceChildren(el('h2',name));if(text)$('result').append(el('p',text))}
-function permalink(id){const u=new URL(location.href);if(id)u.searchParams.set('artist',id);else u.searchParams.delete('artist');history.replaceState(null,'',u)}
+function writeURL(mutate){const u=new URL(location.href);mutate(u.searchParams);history.replaceState(null,'',u)}
+function permalink(id){writeURL(p=>{if(id)p.set('artist',id);else p.delete('artist')})}
+// --- Shareable URL state ---
+// The address bar is the share link for all three tabs: tab
+// names the tab and each tab adds its own state -- path: from
+// and to (the artist IDs picked() resolved, or the typed names
+// when no ID was resolved) plus cats, the enabled relationship
+// categories, written only when they leave the defaults (all
+// but covers); explore: artist, the map's root; arithmetic: q,
+// the query text exactly as typed. Writes go through
+// history.replaceState on every tab switch, search and compute,
+// so the URL always describes what is on screen without
+// growing the history. Values ride URLSearchParams both ways,
+// so hostile query text (the + and % in "Weezer + 50% trance")
+// round-trips exactly.
+function syncTabParam(){
+ writeURL(p=>{
+  p.set('tab',mode);
+  if(mode!=='path'){p.delete('from');p.delete('to');p.delete('cats')}
+  if(mode!=='explore')p.delete('artist');
+  if(mode!=='arithmetic')p.delete('q');
+ });
+}
+function writePathParams(from,to){
+ const enabled=Object.keys(relationshipTypes).filter(k=>policy()[k]);
+ const defaults=Object.keys(relationshipTypes).filter(k=>k!=='covers');
+ writeURL(p=>{
+  p.set('from',from);if(to)p.set('to',to);else p.delete('to');
+  if(enabled.join()===defaults.join())p.delete('cats');else p.set('cats',enabled.join(','));
+  p.delete('artist');p.delete('q');
+ });
+}
+const artistIDPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function fillArtistInput(id,value){
+ const input=$(id);input.value=value;
+ if(artistIDPattern.test(value))input.dataset.id=value;else delete input.dataset.id;
+}
+function applyURL(){
+ const p=new URLSearchParams(location.search),tab=p.get('tab')||(p.get('artist')?'explore':'path');
+ if(tab==='arithmetic'){
+  setMode('arithmetic',false);
+  const q=p.get('q');
+  if(q)arithDataReady.then(()=>{
+   // URL fills obey the query-immutability rule: only a
+   // pristine field (empty and untouched) may be filled, and
+   // the fill is a plain value assignment, so it neither marks
+   // the field dirty nor overwrites anything the user typed.
+   if(mode!=='arithmetic'||!arithPristine())return;
+   $('arith-input').value=q;runArith();
+  });
+  return;
+ }
+ if(tab==='explore'){
+  setMode('explore',false);writeURL(u=>u.set('tab','explore'));
+  const artist=p.get('artist');
+  if(artist){fillArtistInput('from',artist);submit()}
+  return;
+ }
+ setMode('path',false);
+ const cats=p.get('cats');
+ if(cats!==null){
+  const enabled=new Set(cats.split(',').filter(Boolean));
+  for(const input of document.querySelectorAll('#filter-options input'))input.checked=enabled.has(input.name);
+  $('filter-options').onchange?.();
+ }
+ const from=p.get('from');
+ if(from){fillArtistInput('from',from);const to=p.get('to');if(to)fillArtistInput('to',to);submit()}
+}
+window.addEventListener('popstate',applyURL);
 function setMode(next,clear=true){
  if(clear){permalink();operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
  $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
+ if(clear)syncTabParam();
  if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
@@ -274,7 +343,7 @@ async function submit(){
  clearTimeout(refreshTimer);closeOptions.forEach(fn=>fn());$('settings').open=false;$('filters').open=false;
  const opt=begin(mode==='path'?'Finding connections…':'Reading graph…');
  try{
-  if(mode==='path'){const [from,to]=await Promise.all([picked('from',opt),picked('to',opt)]);if(!opt.signal.aborted)await findPath(from,to,opt)}
+  if(mode==='path'){const [from,to]=await Promise.all([picked('from',opt),picked('to',opt)]);if(!opt.signal.aborted){writePathParams(from,to);await findPath(from,to,opt)}}
   else{const from=await picked('from',opt);if(!opt.signal.aborted)await openArtist(from,opt)}
  }catch(e){finish(opt,e.message)}
 }
@@ -334,7 +403,7 @@ function filters(categories){
 filters(relationshipTypes);$('api-link').hidden=!staticMode;$('api-footer').hidden=!staticMode;$('generation-settings').hidden=!staticMode;
 api('/api/stats').then(s=>$('stats').textContent=s.artist.toLocaleString()+' artists · '+s.fact.toLocaleString()+' evidence records').catch(e=>$('stats').textContent=e.message);
 for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSettings();
-const initial=new URL(location.href).searchParams.get('artist');setMode(initial?'explore':'path',false);if(initial){$('from').value=initial;$('from').dataset.id=initial;submit()}
+
 
 // --- Artist arithmetic ---
 let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[],arithExemplars={},arithPopularArtists=[],arithQuantityPriors={},arithTimer,arithSeq=0,arithParsed=null,arithSuggestSeq=0,arithSuggestTimer,arithSuggestAbort,arithActive=-1,arithComposing=false,arithDirty=false;
@@ -713,6 +782,7 @@ async function runArith(){
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
+ syncTabParam();writeURL(p=>p.set('q',text));
  const key=await arithResultKey(text,result.ast),hit=key?arithResultGet(key):null;
  if(hit){operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);return}
  const opt=begin('Computing arithmetic…'),run=operation;
@@ -776,7 +846,7 @@ document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
 dealSuggestions();
-fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
+const arithDataReady=fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
  if(!d)return;
  arithDirections=[...(d.directions||[]),...(d.axes||[]).map(a=>({...a,kind:'axis'}))];
  arithModifiers=d.modifiers||[];arithQuantityAliases=d.quantityAliases||[];arithExemplars=d.exemplars||{};arithPopularArtists=d.popularArtists||[];arithQuantityPriors=d.quantityPriors||{};arithCache.clear();dealSuggestions();
@@ -784,3 +854,7 @@ fetch('directions.json').then(r=>r.ok?r.json():null).then(d=>{
 }).catch(()=>{});
 
 $('credits-open').onclick=()=>$('credits').showModal();
+
+// Land on whatever the URL describes: the shared tab, filled
+// and already run.
+applyURL();
