@@ -436,14 +436,24 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(groundedNegation.ast.ops[0].kind,'concept');
   assert.equal(groundedNegation.ast.ops[0].target,'not metal');
 
-  // Evaluator anchor gate: a concept whose best area anchor is weak
-  // abstains at evaluation instead of blending unrelated areas.
+  // Evaluator anchor disclosure: a weakly anchored concept still
+  // evaluates -- loose descriptor phrases are the tab's best use
+  // case -- and the anchor similarity rides along on the grounding
+  // record, flagged weak below the disclosure floor. Only a
+  // concept with no usable point at all is refused.
   const weakStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
   weakStore.groundConcept=async surface=>({surface,similarity:.3,areas:[{name:'metal',weight:1}]});
   const weakGraph=createGraph(weakStore);
   const blorp=await ArithmeticParsers.parse('Alpha but a bit more blorp',ctx);
   assert.ok(blorp.ast);
-  await assert.rejects(weakGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}}),/insufficient musical anchor evidence/);
+  const weakOut=await weakGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}});
+  assert.equal(weakOut.groundings[0].anchorSimilarity,.3);
+  assert.equal(weakOut.groundings[0].weakAnchor,true);
+  // No anchor at all (similarity zero, no blend) refuses.
+  const noneStore=makeStore({block_size:512,width:96,encoding:'sparse-topk-b64'});
+  noneStore.groundConcept=async surface=>({surface,similarity:0,areas:[]});
+  const noneGraph=createGraph(noneStore);
+  await assert.rejects(noneGraph.arithmetic(blorp.ast,{metal:{seeds:[uuid(1)]}}),/no musical anchor/);
 
   // Phrase points: a published phrase point is preferred over the
   // grounder blend, the lookup normalises like the parser, and a
