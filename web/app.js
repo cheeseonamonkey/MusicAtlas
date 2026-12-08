@@ -538,7 +538,9 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  panel.append(el('p',out.limited
   ?'Searched '+out.pool.toLocaleString()+' candidates from profile links and direct relationships — not a global search. Artists in the expression are left out.'
   :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.','arith-note'));
- for(const d of out.doseAdjustments||[])panel.append(el('p',d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
+ for(const d of out.doseAdjustments||[])panel.append(el('p',d.method==='neighbourhood-step'
+  ?'unquantified move · one neighbourhood step · ≈'+Math.round(d.applied*100)+'% of the way '+(d.relation==='away'?'away from ':'to ')+d.target
+  :d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
  for(const g of out.groundings||[]){
   const p=el('p'),link=(label,req)=>button(label,()=>openInspector(req),'inspect-link');
   p.append('“',link(g.surface,{kind:'phrase',surface:g.surface}),'” · '+(g.source==='phrase-point'?'phrase point · '+g.anchors+' anchor artists: ':'exploratory blend: '));
