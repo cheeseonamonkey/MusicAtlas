@@ -192,6 +192,61 @@ const {server}=require('./test-server')(process.argv[2]);
     assert.equal(await cacheCount(),storedBefore,'toggling members writes no new cache entry');
     await membersToggle.click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:WAIT});
+    // Projection density sliders: the graph carries its own
+    // per-class density, decoupled from the list's hard toggles.
+    // A compute with a concept operand starts with the word
+    // point ON the graph (Words defaults to all) while the list
+    // still hides word rows; the list's toggles leave the graph
+    // untouched; the Words slider alone removes the word point;
+    // and the Members slider shows member points on the graph
+    // while the list still excludes them -- the slider moves
+    // recompute nothing and write no cache entries.
+    const graphIDs=()=>page.evaluate(()=>[...model.nodes.keys()].sort());
+    const setSlider=(cls,value)=>page.evaluate(([c,v])=>{const i=document.querySelector('#proj-density input[data-class="'+c+'"]');i.value=String(v);i.dispatchEvent(new Event('input',{bubbles:true}))},[cls,value]);
+    await page.evaluate(()=>{window.__sawArithCompute=false;new MutationObserver(()=>{const s=document.querySelector('#status');if(s&&s.textContent.includes('Computing arithmetic'))window.__sawArithCompute=true}).observe(document,{subtree:true,childList:true,characterData:true})});
+    await editor.fill('Tool but more metal');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>model.projection&&[...model.nodes.values()].some(n=>n.role==='concept'),null,{timeout:WAIT});
+    const beforeGraph=await graphIDs();
+    assert.ok(beforeGraph.some(id=>id.startsWith('concept:')),'the concept operand is a word point on the graph');
+    assert.equal(await page.locator('#arith-result .arith-option-kind').filter({hasText:/^word$/}).count(),0,'the list still hides word rows by default');
+    const wordsSlider=page.locator('#proj-density input[data-class="word"]');
+    assert.ok(Number(await wordsSlider.getAttribute('max'))>=1,'the Words slider ranges over the word points present');
+    assert.equal(await wordsSlider.inputValue(),await wordsSlider.getAttribute('max'),'the Words slider starts at all word points');
+    const listWords=page.locator('#arith-result .arith-filter button').filter({hasText:/^Words$/});
+    await listWords.click();
+    assert.deepEqual(await graphIDs(),beforeGraph,'the list Words toggle does not drive the graph');
+    await listWords.click();
+    assert.deepEqual(await graphIDs(),beforeGraph,'toggling the list back leaves the graph as it was');
+    await page.evaluate(()=>{window.__sawArithCompute=false});
+    const listHTML=await page.locator('#arith-result').innerHTML();
+    const storedBeforeSliders=await cacheCount();
+    await setSlider('word',0);
+    await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.role==='concept'),null,{timeout:WAIT});
+    assert.equal(await page.locator('#arith-result').innerHTML(),listHTML,'the Words slider leaves the list untouched');
+    assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'a slider move never recomputes');
+    assert.equal(await cacheCount(),storedBeforeSliders,'a slider move writes no cache entry');
+    // Members on the graph, still excluded from the list: the
+    // Tool compute replays (cache or fresh, both reset the
+    // sliders), member points start off the graph, and raising
+    // the Members slider alone brings them in.
+    await editor.fill('Tool but more like Tom Morello');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:WAIT});
+    await page.waitForFunction(()=>model.projection&&document.querySelector('#proj-density input[data-class="member"]'),null,{timeout:WAIT});
+    await page.evaluate(()=>{window.__sawArithCompute=false});
+    const memberPointIDs=await page.evaluate(()=>arithLastRender.out.projection.filter(p=>arithLastRender.memberIds.has(p.id)).map(p=>p.id));
+    assert.ok(memberPointIDs.length>0,'the Tool projection carries member points to show');
+    assert.ok(!(await graphIDs()).some(id=>memberPointIDs.includes(id)),'member points start off the graph (Members defaults to 0)');
+    assert.equal(await page.locator('#proj-density input[data-class="member"]').inputValue(),'0','the Members slider starts at 0');
+    const memberMax=Number(await page.locator('#proj-density input[data-class="member"]').getAttribute('max'));
+    assert.ok(memberMax>=memberPointIDs.length,'the Members slider ranges over the member points present');
+    await setSlider('member',memberMax);
+    await page.waitForFunction(ids=>ids.some(id=>model.nodes.has(id)),memberPointIDs,{timeout:WAIT});
+    const rowNamesAfter=await page.locator('#arith-result .artist').allTextContents();
+    assert.ok(!rowNamesAfter.some(t=>t.includes('Adam Jones')),'the list still excludes members with the graph slider up');
+    assert.ok((await page.locator('#arith-result').textContent()).includes('aren’t listed'),'the list disclosure line stays with the graph slider up');
+    assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'the Members slider move never recomputes');
    }
    await page.locator('[data-mode=path]').click();
 
