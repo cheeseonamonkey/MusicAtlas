@@ -8,7 +8,7 @@
 
 ## Abstract
 
-What would it mean to make an artist a little more like another artist, but substantially less like a genre? This requires rather more than a means of identifying artists and genres. It requires a space in which they can be compared, an interpretation of what constitutes a movement in that space, and some means of estimating its magnitude. We construct an artist geometry from the weighted relationships of 1,595,768 artists, using rows of the squared adjacency matrix as shared-neighbour profiles. Sparse top-128 truncation retains 7.27 of the reference space's ten nearest neighbours on average (RV = 0.863); the tested spectral representation retains 0.95 (RV = 0.183). We investigate whether resemblance is principally a function of people and genre, initially proposing a squared interaction. After six experiments, the proposed square and much of the apparently strong interaction do not survive independently constructed predictors and targets. A rational-saturation expression nevertheless outperforms a tree benchmark in held-out candidate ordering (NDCG@10 = 0.286 versus 0.251), despite poor absolute prediction. We then distinguish the geometry from the language used to operate on it: artists are points, genres are overlapping areas, and arbitrary phrases are embedded independently rather than replaced with their nearest recognised genre. Arithmetic consists of signed, composable displacements and other explicitly defined vector operations. The browser prototype provides local 2D/3D projections and a provisional text-to-space bridge. Its semantic validity, human relevance and full-space retrieval fidelity are not established by the geometry experiments.
+What would it mean to make an artist a little more like another artist, but substantially less like a genre? This requires rather more than a means of identifying artists and genres. It requires a space in which they can be compared, an interpretation of what constitutes a movement in that space, and some means of estimating its magnitude. We construct an artist geometry from the weighted relationships of 1,595,768 artists, using rows of the squared adjacency matrix as shared-neighbour profiles. Sparse top-128 truncation retains 7.27 of the reference space's ten nearest neighbours on average (RV = 0.863); the tested spectral representation retains 0.95 (RV = 0.183). We propose a compact family of symbolic expressions for resemblance, centred on the product of transformed personnel and genre affinities: $R\approx(1+\sqrt M)(1+G^3)-1+H$. With zero fitted parameters and $H=0$, this gives Spearman $\rho=0.890$ in the coupled experiment, despite very poor calibration. The original squared interaction and a subsequent apparent high-genre threshold do not survive independent construction of predictors and targets. The more general shape nevertheless retains useful ordering; a rational-saturation descendant achieves held-out candidate NDCG@10 of 0.286 versus 0.251 for trees. We distinguish the symbolic shape from its fitted scale, and both from an established mechanism of resemblance. We then distinguish the geometry from the language used to operate on it: artists are points, genres are overlapping areas, and arbitrary phrases are embedded independently rather than replaced with their nearest recognised genre. Arithmetic consists of signed, composable displacements and other explicitly defined vector operations. The browser prototype provides local 2D/3D projections and a provisional text-to-space bridge. Its semantic validity, human relevance and full-space retrieval fidelity are not established by the geometry experiments.
 
 **Keywords:** artist resemblance; graph embeddings; shared-neighbour profiles; symbolic arithmetic; semantic grounding; musical information retrieval; construction coupling.
 
@@ -141,9 +141,17 @@ $$
 
 The measured median was 0.077 versus 0.0044 for a matched random-support control (approximately 17.6 times the control). The spectral comparison was 0.331 versus 0.325: a superficially higher value, and almost no separation from its control. In exact space the median for artists of degree 201+ was 0.627; at degree 1–2, it was 0.0005. Eq. (6) is a test of geometric coverage, not a proof of semantic coverage. The pooled result is degree-stratified rather than population-weighted.
 
-## 3. What constitutes resemblance?
+## 3. PERSON × GENRE: the shape of resemblance
 
-An initial observation was that people who participate in bands need not themselves carry much genre or word metadata. They nevertheless connect the entities that do. If a genre emerges partly from what people do together, perhaps it is not genre that explains why those people resemble one another so much as the people that explain the genre.
+People are perhaps not so much members of genres as the constituents of them. A person can carry virtually no genre or descriptive word metadata and nevertheless connect quite a number of the artists that do. To the extent that genre arises from what these people do together, the distinction between the two factors is not especially clean.
+
+The question is whether we can describe the resemblance of two artists with a relatively small expression rather than another model. A useful candidate is
+
+$$
+\boxed{R\approx(1+\sqrt M)(1+G^3)-1+H.}
+$$
+
+The interesting part is not the particular exponents (which are hypotheses), but what happens when we expand the product. There are two independent contributions and one contribution that exists only when both are present. We arrived at this form by removing a rather restrictive assumption from an earlier, even smaller expression.
 
 The initial hypothesis was
 
@@ -213,7 +221,11 @@ $$
 
 The original form scored held-out $R^2=0.050$ in the coupled evaluation; the fitted people exponent was approximately 0.415, not 2. An additive interaction benchmark beat the freed multiplicative form. We had not found a law of resemblance. We had found a reason to question the square.
 
-An appealing subsequent form (Test 4) was
+### 3.3 The product, without the veto
+
+The squared product has an unfortunate property: either factor can veto the other. Why not retain the product but allow both factors to contribute independently?
+
+Let the transformed evidence be $m=\sqrt M$ and $g=G^3$. The subsequent conjecture (Test 4) was
 
 $$
 \begin{aligned}
@@ -224,9 +236,27 @@ m&=\sqrt M,\qquad g=G^3,\\
 \tag{11}
 $$
 
-With no fitted parameters and $H=0$, it achieved coupled Spearman $\rho=0.890$, but $R^2=-3.229$. It can reach 3 whereas the measured resemblance is in $[0,1]$. It is possible for an expression to be quite good at ordering a set of observations and extraordinarily bad at estimating their values.
+The square root gives personnel an immediate, concave response; the cube initially makes genre rather reluctant to contribute. Their product makes each contribution dependent on the other *without making either necessary*. In the uncorrected core,
 
-### 3.3 Some of the geometry was predicting itself
+$$
+\frac{\partial R}{\partial m}=1+g,\qquad
+\frac{\partial R}{\partial g}=1+m,\qquad
+\frac{\partial^2R}{\partial m\,\partial g}=1.
+$$
+
+If $M=0$, the core reduces to $G^3$; if $G=0$, it reduces to $\sqrt M$. This is quite a different proposition from Eq. (8). The additive $H$ now contributes independently; its form and placement are hypotheses too.
+
+**Table 2. The price of giving the expression units (Test 4; the same 13,612 held-out pairs for both variants).** [4]
+
+| Expression | Fitted parameters | Coupled $R^2$ | Coupled $\rho$ | Earlier partial-control $R^2$ | Partial-control $\rho$ |
+|---|---:|---:|---:|---:|---:|
+| $(1+m)(1+g)-1$ | 0 | −3.229 | **0.890** | −3.313 | 0.646 |
+| $a+b[(1+m)(1+g)-1]$ | 2 | 0.681 | **0.890** | 0.232 | 0.646 |
+| Additive OLS benchmark | 7 | 0.886 | — | 0.209 | — |
+
+The zero-parameter core can reach 3 whereas $R$ is in $[0,1]$. It was off by quite a bit, but a single positive scale and intercept do not change its ordering. Under the earlier partial control, those two parameters ($a\approx0.033$, $b\approx0.220$) were enough to beat the seven-parameter additive benchmark on $R^2$. We had no particular reason to complicate the expression merely to correct its units. We did have reason to revisit the control.
+
+### 3.4 Some of the geometry was predicting itself
 
 Let $\mathcal E_A\cap\mathcal E_B=\varnothing$ be a split of the unique unordered relationship pairs, retaining all categories of a pair together. The independent target is
 
@@ -255,11 +285,52 @@ Earlier controls omitted the centroid restriction. The more elaborate interactio
 
 The additive interaction coefficient decreased from +0.580 to +0.020 (reported interval −0.025 to +0.064). The high-$G$ cliff was substantially a consequence of how we constructed $G$. There remains evidence of a personnel effect and modest genre modulation, but the strong interaction and particular exponents are not established. Pair-bootstrap intervals from earlier tests also understate dependence among pairs sharing artists.
 
-### 3.4 Ordering rather than explaining levels
+### 3.5 Which part of the expression is actually important?
+
+The conjecture need not commit to a cube. In particular, we can make the contribution from people alone smaller than the contribution from people *with* genre. The next compact family was
+
+$$
+\boxed{f_\phi(M,G)=\phi(G)(1+\sqrt M)+\frac{\sqrt M}{3}.}
+\tag{12a}
+$$
+
+Or, put another way, $f_\phi=g+m(g+1/3)$, where $g=\phi(G)$. The $1/3$ is a relative weighting prior, not an empirical constant. The question then becomes whether we can find a particularly useful transformation of $G$, rather than add another set of interacting features.
+
+Among the proposed transformations was a particularly simple alternative to a high-genre hinge:
+
+$$
+\phi(G)=1-\sqrt{1-G}.
+\tag{12b}
+$$
+
+It has the opposite curvature to $\sqrt M$: its slope increases toward 1, whereas the people term responds rapidly near 0. Both map the unit interval onto itself. This was an appealing pair of shapes, particularly if we expected genre to become disproportionately significant in the presence of very high overlap.
+
+**Table 3. Five genre transformations in the same ratio family, fully decoupled (Test 5).** Each core receives an affine calibration and additive secondary channels. [4]
+
+| $\phi(G)$ | Held-out $R^2$ | Spearman $\rho$ |
+|---|---:|---:|
+| $G^p$, fitted $p=2.58$ | **0.0457** | 0.493 |
+| $G^3$ | 0.0455 | 0.487 |
+| $Ge^{k(G-1)}$, fitted $k=2.15$ | 0.0453 | 0.494 |
+| $(G+G^{10})/2$ | 0.0440 | 0.501 |
+| $1-\sqrt{1-G}$ | 0.0438 | **0.503** |
+| Trees | 0.111 | 0.375 |
+
+The entire transformation search spans 0.0019 $R^2$. The complementary square root is last by explained variance and first by ordering. There is little justification here for identifying the fitted power as the correct shape of genre resemblance. The intercept ($a\approx0.082$) does most of the level prediction; the core ($b\approx0.11$) contributes a small but better-ordered modulation.
+
+The assumption that genre must rise very sharply before the people contribution is allowed to matter was also tested explicitly. Both a power gate and a logistic gate preferred their lower boundary (respectively $k=0.05$ and threshold $\tau\approx0$). The fitted people slope rises from 0.159 to 0.344 across low-to-moderate genre bands, not at the previously suspected high-$G$ threshold. The data seem rather more interested in the *presence* of some common evidence than in the particular exponent we assign to it.
+
+### 3.6 Ordering rather than explaining levels
 
 For an arithmetic interface, the task is ultimately to find artists near a point. It matters rather less whether an estimated resemblance is 0.63 when it ought to have been 0.67 than whether the correct artist was even retrieved.
 
-The later ratio and rational-saturation families were
+If what matters about $M$ is largely whether it is present, perhaps $\sqrt M$ is itself the wrong transformation. One needn't increase the complexity of the model much to find out:
+
+$$
+\boxed{\psi(M)=\frac{M}{M+\varepsilon}}
+$$
+
+This is a continuous presence-like response, with $\varepsilon$ directly interpretable as the half-saturation point. We tested both the preceding ratio and this rational-saturation descendant:
 
 $$
 \begin{aligned}
@@ -274,11 +345,13 @@ $$
 \tag{13}
 $$
 
-Unlike the original square, the saturation response admits resemblance from people alone. For positive $\varepsilon$, $\psi(0)=0$, $\psi(\varepsilon)=1/2$ and $\psi'(M)=\varepsilon/(M+\varepsilon)^2$. The response can be steep near zero without requiring a discontinuity. In Test 6 the independently fitted $\varepsilon$ was 0.025 (versus 0.396 coupled); this is a fit to a particular operationalisation, not a constant of musical resemblance.
+Unlike the original square, the saturation response admits resemblance from people alone. For positive $\varepsilon$, $\psi(0)=0$, $\psi(\varepsilon)=1/2$ and $\psi'(M)=\varepsilon/(M+\varepsilon)^2$. The response can be steep near zero without requiring a discontinuity. In Test 6 the independently fitted $\varepsilon$ was 0.025 (versus 0.396 coupled); this is a fit to a particular operationalisation, not a constant of musical resemblance. The independently fitted modulation is $c=0.141$, $d=0.012$, $\delta=0.0001$ (the lower bound), with $q=5.43$. Most of the personnel term is therefore independent of genre, even though the latter still contributes separately. That is a much narrower claim than the one we began with.
+
+The three compact shapes have a useful continuity: a product with a veto, a product with independent main effects, and a softly saturating contribution. The experiments do not establish a universal functional form; they do give us a reason to prefer investigating these small, inspectable expressions rather than treating each disappointing fit as a request for more parameters.
 
 Test 6 uses a new relationship split, a new artist split, 66,129 training pairs, and 1,050 held-out query artists with 73,137 candidate pairs. [4]
 
-**Table 2. Per-artist ordering versus independent level prediction.** NDCG uses profile cosine as relevance; the independent $R^2$ column is on the enriched training pairs, not the retrieval panel.
+**Table 4. Per-artist ordering versus independent level prediction.** NDCG uses profile cosine as relevance; the independent $R^2$ column is on the enriched training pairs, not the retrieval panel.
 
 | Model | Coupled NDCG@10 | Independent $R^2$ (train) | Independent NDCG@10 |
 |---|---:|---:|---:|
