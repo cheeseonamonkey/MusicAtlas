@@ -523,6 +523,7 @@ function closeArithSuggestions(){
  $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
 }
 function invalidateArith(){
+ arithLastRender=null;
  if(model.projection)clearMap();
  if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
  arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
@@ -635,13 +636,27 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   r.append(button(a.name,a.kind==='artist'?()=>searchArtist(a):()=>openInspector(req)),el('small',a.kind||'artist','arith-option-kind'),s,button('inspect',()=>openInspector(req),'inspect-btn'));
   return r;
  };
+ // Class filter: only the enabled classes are visible. The row
+ // sits directly above the list it filters; toggling flips the
+ // state and re-renders the stored result -- no recompute.
+ const visible=out.results.filter(a=>arithClassFilter[a.kind||'artist']);
+ const filterRow=el('div',undefined,'arith-filter');
+ for(const [kind,label] of [['artist','Artists'],['genre','Genres'],['word','Words']]){
+  const b=button(label,()=>{
+   arithClassFilter[kind]=!arithClassFilter[kind];
+   if(arithLastRender)renderArithComputed(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName,arithLastRender.edges);
+  });
+  b.setAttribute('aria-pressed',String(arithClassFilter[kind]));
+  filterRow.append(b);
+ }
+ panel.append(filterRow);
  // Constituent exclusion: the expression's own artists are
  // already excluded from the results, and members of a group base
  // are constituents of the input in the same way -- part of the
  // base, not answers to it. They are left out of the list, and
  // the line under the list says so.
- const members=out.results.filter(a=>memberIds.has(a.id)),listed=out.results.filter(a=>!memberIds.has(a.id));
- if(!listed.length)panel.append(el('p','No neighbours found.'));
+ const members=visible.filter(a=>memberIds.has(a.id)),listed=visible.filter(a=>!memberIds.has(a.id));
+ if(!listed.length)panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the classes currently shown.'));
  // Relevance floor: anything under a quarter of the top score is
  // the sparse tail, not a neighbour -- set it apart so a low score
  // does not read as a finding next to a high one.
@@ -763,7 +778,18 @@ function arithResultSet(key,payload){
  }catch{/* Storage full or unavailable: caching is best-effort. */}
 }
 function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.removeItem(k)}catch{}}
+// Result-class filter: the merged results list carries artists,
+// genre areas and words in one ranking, but the tab shows artist
+// entities by default -- genres and words are one toggle away.
+// This is a render-time filter over the merged list only: the
+// cached payload keeps every class (the cache key does not change),
+// the relevance floor and the "Nothing else is close" break are
+// computed over the visible list, and toggling re-renders from the
+// stored render arguments without recomputing.
+const arithClassFilter={artist:true,genre:false,word:false};
+let arithLastRender=null;
 function renderArithComputed(out,memberIds,baseName,edges){
+ arithLastRender={out,memberIds,baseName,edges};
  clearMap();renderArithResult(out,memberIds,baseName);
  if(out.projection?.length){
   model.projection=true;
