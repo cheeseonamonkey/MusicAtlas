@@ -107,7 +107,7 @@ async function graphClient(manifestURL){
    case '/api/stats':return graph.stats();
    case '/api/categories':return manifest.categories||null;
    case '/api/profile':return graph.profile(params.artist,params.offset,params.year,progress,relationshipMask(params));
-   case '/api/artists':return graph.search(params.q,progress,params.expand);
+   case '/api/artists':return graph.search(params.q,progress,params.expand,params.exact);
    case '/api/path':return graph.path(params.from,params.to,relationshipMask(params),progress,params.limit??1);
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);

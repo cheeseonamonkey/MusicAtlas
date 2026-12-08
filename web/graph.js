@@ -18,9 +18,9 @@ function createGraph(store){
   if(manifest.search_layout==='sorted-prefix-v1'){
    const file=directoryMap[key(Array.from(q)[0]||'')];if(!file)return [];
    const ranges=await resource(file),start=lowerBound(ranges,r=>r[1]<q),result=new Map();
-   for(let i=start;i<ranges.length&& (ranges[i][0]<=q||ranges[i][0].startsWith(q));i+=16){
+   for(let i=start;i<ranges.length&& (ranges[i][0]<=q||(!exact&&ranges[i][0].startsWith(q)));i+=16){
     progress({message:"Finding artists",visited:result.size});
-    const wanted=ranges.slice(i,i+16).filter(r=>r[0]<=q||r[0].startsWith(q));
+    const wanted=ranges.slice(i,i+16).filter(r=>r[0]<=q||(!exact&&r[0].startsWith(q)));
     if(!wanted.length)break;
     for(const block of await blocks('search',wanted.map(r=>r[2])))for(const row of block){
      const [term,id,mbid,name,rank,full]=row;
@@ -43,9 +43,9 @@ function createGraph(store){
   }
   return result;
  }
- async function search(q,progress,expand=false){
+ async function search(q,progress,expand=false,exactOnly=false){
   const display=rawNorm(q);q=norm(q);if(!q)return [];
-  const found=await candidates(q,progress,q.length===1);
+  const found=await candidates(q,progress,exactOnly||q.length===1);
   const exactNames=found.filter(a=>a.exact);
   const rank=manifest.ranking&&exactNames.length>1&&exactNames.every(a=>a.rank>=1000000)?await rankingData():null;
   const ordered=found.sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.full)-Number(a.full)||a.rank-b.rank||(rank?(rank.degree[b.id]||0)-(rank.degree[a.id]||0):0)||a.name.length-b.name.length||a.name.localeCompare(b.name)||a.mbid.localeCompare(b.mbid));
@@ -409,9 +409,11 @@ function createGraph(store){
  // install time, not shipped in the root), where the axis is
  // unavailable either way.
  const b64bytes=s=>typeof atob==='function'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):new Uint8Array(Buffer.from(s,'base64'));
- async function embeddingRow(section,id){
-  const size=manifest.sections[section].block_size,block=(await blocks(section,[Math.floor(id/size)]))[0];
-  const pos=id%size,dim=block.dim,ints=new Int8Array(b64bytes(block.data).buffer),row=new Float32Array(dim),scale=block.scales[pos]||0;
+ const denseDecoded=new WeakMap(),sparseDecoded=new WeakMap();
+ function embeddingRow(section,id,block){
+  const size=manifest.sections[section].block_size;
+  let ints=denseDecoded.get(block);if(!ints){ints=new Int8Array(b64bytes(block.data).buffer);denseDecoded.set(block,ints)}
+  const pos=id%size,dim=block.dim,row=new Float32Array(dim),scale=block.scales[pos]||0;
   for(let k=0;k<dim;k++)row[k]=ints[pos*dim+k]*scale;
   return row;
  }
@@ -419,12 +421,14 @@ function createGraph(store){
  // support (artist columns, ascending) and the dequantised values on
  // it. Same block fetch as the dense reader; counts prefix-sum to the
  // row's offset into the block's concatenated payloads.
- async function sparseRow(section,id){
-  const size=manifest.sections[section].block_size,block=(await blocks(section,[Math.floor(id/size)]))[0];
+ function sparseRow(section,id,block){
+  const size=manifest.sections[section].block_size;
   const pos=id%size,count=block.counts[pos]||0;
-  let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
-  const ib=b64bytes(block.indices),vb=b64bytes(block.values);
-  const iv=new DataView(ib.buffer,ib.byteOffset,ib.byteLength),vv=new DataView(vb.buffer,vb.byteOffset,vb.byteLength);
+  let decoded=sparseDecoded.get(block);
+  if(!decoded){const ib=b64bytes(block.indices),vb=b64bytes(block.values),offsets=new Uint32Array(block.counts.length+1);
+   for(let r=0;r<block.counts.length;r++)offsets[r+1]=offsets[r]+block.counts[r];
+   decoded={iv:new DataView(ib.buffer,ib.byteOffset,ib.byteLength),vv:new DataView(vb.buffer,vb.byteOffset,vb.byteLength),offsets};sparseDecoded.set(block,decoded)}
+  const {iv,vv,offsets}=decoded,off=offsets[pos];
   const scale=block.scales[pos]||0,idx=new Uint32Array(count),val=new Float32Array(count);
   for(let k=0;k<count;k++){idx[k]=iv.getInt32((off+k)*4,true);val[k]=vv.getInt8(off+k)*scale}
   return {idx,val};
@@ -489,17 +493,41 @@ function createGraph(store){
   // The joint vector the neighbours were extracted from, as a hybrid:
   // the sparse profile row plus the signals block scaled to its
   // published share of the norm.
-  const joint=async id=>{
-   const p=await sparseRow('profile_embedding',id),sig=new Float32Array(sigDim);
-   if(useSignals){const s=await embeddingRow('signals',id);for(let k=0;k<sigDim;k++)sig[k]=s[k]*sigScale}
-   return {idx:p.idx,val:p.val,sig};
-  };
+  // Fetch candidate blocks together: the range store coalesces nearby
+  // blocks and limits network concurrency. Keep decoded rows per query
+  // so plotting the winners never re-fetches their embedding blocks.
+  const vectors=new Map();
+  async function jointMany(ids){
+   const missing=[...new Set(ids)].filter(id=>!vectors.has(id));
+   if(missing.length){
+    const section='profile_embedding',ps=profileSection.block_size,ss=useSignals?manifest.sections.signals.block_size:1;
+    const [pb,sb]=await Promise.all([blocks(section,missing.map(id=>Math.floor(id/ps))),useSignals?blocks('signals',missing.map(id=>Math.floor(id/ss))):[]]);
+    missing.forEach((id,i)=>{
+     const p=sparseRow(section,id,pb[i]),sig=useSignals?embeddingRow('signals',id,sb[i]):new Float32Array(0);
+     if(useSignals)for(let k=0;k<sigDim;k++)sig[k]*=sigScale;
+     vectors.set(id,{idx:p.idx,val:p.val,sig});
+    });
+   }
+   // Evaluator mutates its running vector, never a cached artist row.
+   return ids.map(id=>hclone(vectors.get(id)));
+  }
+  const joint=async id=>(await jointMany([id]))[0];
   const warnings=[],resolved=new Map(),doseAdjustments=[],groundings=[],seedIDs=new Set(),sources=new Set();
-  const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,await resolve(key,progress));return resolved.get(key)};
+  const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
    let acc=null;const sig=new Float32Array(sigDim);let used=0;
-   for(const seed of seeds){progress({message:'Grounding musical target',visited:seedIDs.size});try{const id=await resolveRef({name:seed}),v=await joint(id);if(!hnorm(v))continue;seedIDs.add(id);acc=acc?spUnion(acc,v,(x,y)=>x+y):v;for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++}catch(e){if(!/^(?:Artist not found\.|Ambiguous artist;|Special-purpose credit)/.test(e.message))throw e}}
+   const ids=(await Promise.all(seeds.map(async seed=>{
+    try{return await resolveRef({name:seed})}
+    catch(e){if(!/^(?:Artist not found\.|Ambiguous artist;|Special-purpose credit)/.test(e.message))throw e;return null}
+   }))).filter(id=>id!==null);
+   const seedVectors=await jointMany(ids);
+   for(let i=0;i<ids.length;i++){
+    const id=ids[i],v=seedVectors[i];if(!hnorm(v))continue;
+    seedIDs.add(id);acc=acc?spUnion(acc,v,(x,y)=>x+y):v;
+    for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++;
+   }
+   progress({message:'Grounding musical target',visited:seedIDs.size});
    if(!used)return null;
    for(let k=0;k<acc.val.length;k++)acc.val[k]/=used;
    for(let k=0;k<sigDim;k++)sig[k]/=used;
@@ -509,7 +537,7 @@ function createGraph(store){
   // artists' vectors, cached per expression.
   const dirCache=new Map();
   const areaCentroid=async name=>{
-   if(!dirCache.has(name))dirCache.set(name,await seedCentroid(name));
+   if(!dirCache.has(name))dirCache.set(name,seedCentroid(name));
    return dirCache.get(name);
   };
   const concepts=new Map();
@@ -518,8 +546,9 @@ function createGraph(store){
    if(!groundConcept)throw Error('Semantic grounding is not available in this client.');
    const report=await groundConcept(surface,directions);
    let acc=null,total=0;const sig=new Float32Array(sigDim),used=[];
-   for(const area of report.areas){
-    const point=await areaCentroid(area.name);
+   const areaPoints=await Promise.all(report.areas.map(area=>areaCentroid(area.name)));
+   for(let i=0;i<report.areas.length;i++){
+    const area=report.areas[i],point=areaPoints[i];
     if(!point){warnings.push('Area has no profile evidence: '+area.name);continue}
     if(!(area.weight>0&&Number.isFinite(area.weight)))continue;
     const w=area.weight,p=hclone(point);
@@ -665,24 +694,32 @@ function createGraph(store){
   sources.add(baseID);
   const pool=new Set([baseID,...seedIDs]);
   if(!manifest.sections.neighbors){
-   // Profile-only snapshots can still score genuine candidates. Limit
-   // fan-out before any remote reads, and keep all result scores in the
-   // same joint geometry. This is not global nearest-neighbour search.
-   const support=[...v.idx.keys()].sort((a,b)=>Math.abs(v.val[b])-Math.abs(v.val[a])).slice(0,96);
-   for(const k of support)if(v.idx[k]<manifest.stats.artist)pool.add(v.idx[k]);
-   for(const src of [...new Set([...sources,...seedIDs])].slice(0,16)){
-    const row=(await rows('topology',[src]))[0]||[];
-    const candidates=[...uniqueNeighbors(row,31).keys()];
-    // Prefer a deterministic spread rather than a UUID-sorted prefix.
+   // Budget remote *blocks*, not vector dimensions. Mix strongest
+   // support coordinates with each operand's witnessed neighbours.
+   // Exact reranking uses the original vectors, not compressed doses.
+   const support=[...v.idx.keys()].sort((a,b)=>v.val[b]-v.val[a]).slice(0,96)
+    .map(k=>v.idx[k]).filter(id=>id<manifest.stats.artist);
+   const origins=[...new Set([...sources,...[...seedIDs].sort((a,b)=>a-b)])].slice(0,16);
+   const topology=await rows('topology',origins);
+   const lists=[support,...topology.map(row=>{
+    const candidates=[...uniqueNeighbors(row||[],31).keys()];
     const stride=Math.max(1,Math.ceil(candidates.length/64));
-    for(let j=0;j<candidates.length;j+=stride)pool.add(candidates[j]);
+    return candidates.filter((_,j)=>j%stride===0);
+   })];
+   const budget=96,seenBlocks=new Set(),excluded=new Set([...sources,...seedIDs]);
+   for(let j=0;j<96;j++)for(const list of lists){
+    const id=list[j];if(id===undefined||excluded.has(id))continue;
+    const b=Math.floor(id/profileSection.block_size);
+    if(!seenBlocks.has(b)&&seenBlocks.size>=budget)continue;
+    seenBlocks.add(b);pool.add(id);
    }
   }
   if(manifest.sections.neighbors){
    const size=manifest.sections.neighbors.block_size;
-   for(const src of new Set([...sources,...seedIDs])){
-    pool.add(src);
-    const block=(await blocks('neighbors',[Math.floor(src/size)]))[0],pos=src%size;
+   const ids=[...new Set([...sources,...seedIDs])],data=await blocks('neighbors',ids.map(src=>Math.floor(src/size)));
+   for(let i=0;i<ids.length;i++){
+    const src=ids[i];pool.add(src);
+    const block=data[i],pos=src%size;
     let off=0;for(let r=0;r<pos;r++)off+=block.counts[r]||0;
     const count=block.counts[pos]||0,bytes=b64bytes(block.indices),ints=new Int32Array(bytes.buffer,0,bytes.length/4);
     for(let j=0;j<count;j++)pool.add(ints[off+j]);
@@ -692,13 +729,18 @@ function createGraph(store){
   if(!rn)return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']};
   const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
   const scored=[];
-  for(let i=0;i<cand.length;i++){
-   if(i%64===0)progress({message:'Scoring neighbours',visited:i});
-   const cv=await joint(cand[i]),cn=hnorm(cv);if(!cn)continue;
-   scored.push([cand[i],hdot(unit,cv)/cn]);
+  // One batch per group of 48 rows, with progress/cancellation between
+  // groups. Batch block calls let the transport exploit its concurrency
+  // and range coalescing instead of issuing a request per artist.
+  for(let i=0;i<cand.length;i+=48){
+   progress({message:'Scoring neighbours',visited:i});
+   const ids=cand.slice(i,i+48),batch=await jointMany(ids);
+   for(let j=0;j<ids.length;j++){
+    const cv=batch[j],cn=hnorm(cv);if(cn)scored.push([ids[j],hdot(unit,cv)/cn]);
+   }
   }
   scored.sort((a,b)=>b[1]-a[1]);
-  const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await Promise.all(top.map(([id])=>joint(id)));
+  const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await jointMany(top.map(([id])=>id));
   const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
   const points=[{...originArtist,root:true,role:'origin',vector:origin},
    ...await Promise.all(otherArtists.map(async(a,i)=>({...a,role:'target',vector:await joint(otherIDs[i])}))),

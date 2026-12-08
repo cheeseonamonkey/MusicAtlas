@@ -1,4 +1,4 @@
-importScripts('relationships.js','grounding.js','graph.js','graph-client.js');
+importScripts(...['relationships.js','grounding.js','graph.js','graph-client.js'].map(p=>p+self.location.search));
 let client;
 const active=new Map();
 self.onmessage=async ({data:{id,path,params,cancel}})=>{

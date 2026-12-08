@@ -154,6 +154,7 @@ ITERATIONS = 3
 SEED = 11
 TREES = 24           # vestigial: --trees default; the flag is accepted
                      # and ignored (exact extraction has no forest)
+PROFILE_BLOCK = 64   # random-access profile and signal rows per network block
 PROFILE_WIDTH = 96   # support cap of the truncated W^2 profile rows
 HEAVY_T = 20_000     # posting-length split in the extraction diagnostic:
                      # columns appearing in more truncated rows than
@@ -479,13 +480,13 @@ def build_profile_rows(W, width):
     return P, stats
 
 
-def write_embedding(root, U, name):
+def write_embedding(root, U, name, block_size=BLOCK):
     n, dim = U.shape
     for old in root.glob(name + "-*.bin"):
         old.unlink()
     pack = index.Pack(root, name)
-    for s in range(0, n, BLOCK):
-        block = U[s:s + BLOCK]
+    for s in range(0, n, block_size):
+        block = U[s:s + block_size]
         scale = np.abs(block).max(axis=1) / 127.0
         safe = np.where(scale > 0, scale, 1.0)
         q = np.round(block / safe[:, None]).astype(np.int8)
@@ -494,7 +495,7 @@ def write_embedding(root, U, name):
     return pack.finish()
 
 
-def write_sparse_rows(root, P, name, width):
+def write_sparse_rows(root, P, name, width, block_size=PROFILE_BLOCK):
     """Write a sparse row section in the neighbors Pack idiom.
 
     Block schema: {"width": cap, "counts": [...], "indices": b64 int32
@@ -506,8 +507,8 @@ def write_sparse_rows(root, P, name, width):
         old.unlink()
     pack = index.Pack(root, name)
     indptr, indices, data = P.indptr, P.indices, P.data
-    for s in range(0, P.shape[0], BLOCK):
-        e = min(s + BLOCK, P.shape[0])
+    for s in range(0, P.shape[0], block_size):
+        e = min(s + block_size, P.shape[0])
         counts = np.diff(indptr[s:e + 1])
         seg_i = indices[indptr[s]:indptr[e]]
         seg_v = data[indptr[s]:indptr[e]]
@@ -800,7 +801,7 @@ def build(root, dim, nn, trees, profile_only=False):
         "skipped:", skipped or "none")
     emb = None if profile_only else write_embedding(root, U, "embedding")
     pemb = write_sparse_rows(root, P, "profile_embedding", PROFILE_WIDTH)
-    sig = write_embedding(root, S, "signals")
+    sig = write_embedding(root, S, "signals", PROFILE_BLOCK)
     empty = None
     if not profile_only:
         best_i, best_v = nearest_exact(P, S, scale, nn)
@@ -814,10 +815,10 @@ def build(root, dim, nn, trees, profile_only=False):
     else:
         m["sections"].pop("embedding", None)
         m["sections"].pop("neighbors", None)
-    m["sections"]["profile_embedding"] = {**pemb, "block_size": BLOCK,
+    m["sections"]["profile_embedding"] = {**pemb, "block_size": PROFILE_BLOCK,
                                           "width": PROFILE_WIDTH,
                                           "encoding": "sparse-topk-b64"}
-    m["sections"]["signals"] = {**sig, "block_size": BLOCK,
+    m["sections"]["signals"] = {**sig, "block_size": PROFILE_BLOCK,
                                 "dim": int(S.shape[1]),
                                 "encoding": "int8-rowscale-b64"}
     m["embeddings"] = {

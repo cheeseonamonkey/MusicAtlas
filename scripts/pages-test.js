@@ -13,6 +13,8 @@ const {server,metrics}=require('./test-server')(process.argv[2],{failFirstRange:
   assert.equal(metrics().rangeRequests,0);
   const found=await query('/api/artists',{q:'Tom Morello'});
   assert.equal(found[0].name,'Tom Morello');
+  assert.ok(!(await query('/api/artists',{q:'Tom',exact:true})).some(a=>a.name==='Tom Morello'));
+  assert.ok((await query('/api/artists',{q:'Tom Morello',exact:true})).some(a=>a.id===found[0].id));
   const firstSearch=metrics().transferred-startup;
   const before=metrics().transferred;
   const neighborhood=await query('/api/neighbors',{artist:found[0].id});

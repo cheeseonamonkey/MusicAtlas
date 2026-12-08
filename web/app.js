@@ -5,10 +5,11 @@ const link=(source,text='Source')=>{const a=el('a',text);try{const u=new URL(sou
 const listen=(...terms)=>link(spotifySearch(...terms),'Spotify ↗');
 const spinner=text=>{const n=el('span',undefined,'loading');n.append(el('span',undefined,'spinner'),el('span',text));return n};
 const staticMode=!!document.querySelector('meta[name="static-graph"]');
+const assetVersion=new URL(document.currentScript.src).search;
 let worker;const pending=new Map();let requestID=0;
 function ensureWorker(){
  if(worker)return worker;
- worker=new Worker('graph-worker.js');
+ worker=new Worker('graph-worker.js'+assetVersion);
  worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;if(data.progress){p.progress?.(data.progress);return}pending.delete(data.id);p.clean();data.error?p.reject(Error(data.error)):p.resolve(data.value)};
  worker.onerror=()=>{for(const p of pending.values()){p.clean();p.reject(Error('Graph worker failed'))}pending.clear();worker.terminate();worker=null};
  return worker
@@ -342,13 +343,13 @@ const arithCache=new Map(),arithChoices=new Map(),arithOverrides=new Map();
 async function arithLookup(segment){
  const key=arithNorm(segment);
  if(arithCache.has(key))return arithCache.get(key);
- const found=await api('/api/artists',{q:segment});
+ const found=await api('/api/artists',{q:segment,exact:true});
  const hit=arithOverrides.get(key)||Arithmetic.chooseArtist(segment,found,arithExemplars);
  const exact=found.filter(a=>arithNorm(a.name)===key||a.exactMatch===true);
  const ambiguous=exact.length>1||exact.some(a=>(a.matches??1)>1);
  if(ambiguous)arithChoices.set(key,{segment,hit,exact});
  const ref=hit?{id:hit.id,name:hit.name}:null;
- if(ref){if(arithCache.size>=128)arithCache.delete(arithCache.keys().next().value);arithCache.set(key,ref)}return ref;
+ if(arithCache.size>=128)arithCache.delete(arithCache.keys().next().value);arithCache.set(key,ref);return ref;
 }
 const arithDirectionList=()=>arithDirections||Arithmetic.DEFAULT_DIRECTIONS;
 function opSymbol(op){return op.combine==='hadamard'?'×':op.combine==='divide'?'÷':op.combine==='scale'?'×':op.sign<0?'−':'+'}

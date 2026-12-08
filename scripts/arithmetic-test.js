@@ -361,6 +361,18 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     assert.ok(result.annotations.some(a=>a.role==='hinge'));
     assert.ok(result.annotations.some(a=>a.role==='target'));
   }
+  for(const text of ['Like if Alpha pooped his pants','As if Alpha were on the moon','If Alpha were sad']){
+    const result=await ArithmeticParsers.parse(text,editorCtx);
+    assert.ok(result.ast,text);
+    assert.equal(result.base.name,'Alpha',text);
+    assert.equal(result.ast.ops[0].kind,'concept',text);
+    assert.ok(result.annotations.some(a=>a.role==='origin'&&text.slice(...a.span)==='Alpha'),text);
+  }
+  for(const text of ['Alpha but less stupid','Alpha but more gangster rap and depressing']){
+    const result=await ArithmeticParsers.parse(text,editorCtx);
+    assert.ok(result.ast,text);
+    assert.equal(result.ast.ops.at(-1).target,text.split(' ').at(-1),text);
+  }
   const ambiguous=[{id:'a',name:'Example',matches:4},{id:'b',name:'Other Example'}];
   assert.equal(Arithmetic.chooseArtist('Example',ambiguous),null);
   assert.equal(Arithmetic.chooseArtist('Example',ambiguous,{Example:'a'}).id,'a');

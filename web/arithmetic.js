@@ -442,7 +442,7 @@ function predicateStart(text,start){
  return start;
 }
 async function parseNL(cx,text,pivot){
- const baseSpan=trimSpan(text,[0,pivot.index]);
+ const baseSpan=pivot.baseSpan||trimSpan(text,[0,pivot.index]);
  const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
  if(!base)cx.invalid++;
  const ops=[];
@@ -602,9 +602,28 @@ const RuleParser={
   const cx={context,clauses,annotations:[],directions:directionIndex(context.directions||DEFAULT_DIRECTIONS),invalid:0};
   const candidates=hinges(text);
   let pivot=candidates[0];
+  // A leading counterfactual ('like if John Mayer ...') places the
+  // hinge before the subject. Resolve the longest exact artist prefix,
+  // keeping the rest of the predicate verbatim. Never treat 'Like' as
+  // the origin just because an artist of that name exists.
+  const introductory=/^\s*(?:like\s+if|as\s+if|if)\s+/i.exec(text);
+  if(introductory){
+   const start=introductory[0].length,tail=text.slice(start);
+   const boundaries=[...tail.matchAll(/\s+/g)].map(m=>start+m.index).slice(0,8).reverse();
+   for(const end of boundaries){
+    if(await context.lookupArtist(text.slice(start,end))){
+     pivot={index:0,end,word:introductory[0].trim(),span:trimSpan(text,[0,start]),baseSpan:[start,end]};
+     break;
+    }
+   }
+   if(!pivot?.baseSpan){
+    const span=trimSpan(text,[start,text.length]);
+    return {ast:null,clauses:[{span,role:'origin',ok:false,message:'Identify the artist after '+introductory[0].trim()}],annotations:[{span:trimSpan(text,[0,start]),role:'hinge'}]};
+   }
+  }
   // Full exact names win over hinge-like words embedded in artist names.
   // Then try the longest viable prefix (e.g. an artist named X with Y).
-  if(pivot){
+  if(pivot&&!pivot.baseSpan){
    const full=text.length<=200?await context.lookupArtist(text.trim()):null;
    if(full){
     const span=trimSpan(text,[0,text.length]);

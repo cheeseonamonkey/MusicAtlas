@@ -28,7 +28,9 @@ else
 fi
 mkdir -p "$api/ontology"
 cp web/{index.html,style.css,app.js,graph.js,graph-client.js,graph-worker.js,cytoscape.min.js,cytoscape.LICENSE,force-graph-3d.min.js,force-graph-3d.min.js.LEGAL.txt,force-graph-3d.LICENSE,viewer.js,relationships.js,arithmetic.js,directions.json,grounding.js,grounding-model.json,grounding-model.bin,grounding-tokenizers.LICENSE,grounding-model.LICENSE,layout-worker.min.js,layout-worker.LICENSE} "$output/"
+version=$(git rev-parse --short HEAD)
 sed -i 's/<head>/<head><meta name="static-graph" content="true">/' "$output/index.html"
+sed -i -E 's/(src|href)="([^"]+\.(js|css))"/\1="\2?v='"$version"'"/g' "$output/index.html"
 cp ontology/{relations,categories}.json "$api/"
 cp ontology/*.ttl "$api/ontology/"
 touch "$output/.nojekyll"
