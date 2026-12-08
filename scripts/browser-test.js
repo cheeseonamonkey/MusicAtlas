@@ -37,12 +37,18 @@ const {server}=require('./test-server')(process.argv[2]);
    // Arithmetic uses parser-owned spans and fragment-local completion.
    await page.locator('[data-mode=arithmetic]').click();
    const editor=page.locator('#arith-input');
-   // The query box rule: an example card may fill a pristine empty
-   // field, but once the user has typed, nothing may rewrite it.
+   // The query box rule: fills the user did not initiate (example
+   // cards, URL fills) may only land in a pristine empty field,
+   // while the user's own explicit taps -- accepting a suggestion,
+   // tapping a correction chip -- always apply and touch only the
+   // span they belong to.
    const card=page.locator('#arith-cards button').first();
    const cardText=await card.textContent();
    await card.click();
    assert.equal(await editor.inputValue(),cardText,'example card fills a pristine empty field');
+   await editor.fill('Tom Morello but');
+   await page.locator('#arith-cards button').first().click();
+   assert.equal(await editor.inputValue(),'Tom Morello but','an example card never replaces typed text');
    await editor.fill('Tom Morello but just slightly more like David Bowie, less metal');
    await page.locator('#arith-mirror .arith-origin').waitFor({timeout:20000});
    assert.equal(await page.locator('#arith-mirror .arith-origin').textContent(),'Tom Morello');
@@ -52,11 +58,11 @@ const {server}=require('./test-server')(process.argv[2]);
    await editor.fill(partial);
    await editor.evaluate(e=>{const pos=e.value.indexOf('met')+3;e.setSelectionRange(pos,pos);e.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
    await page.locator('#arith-suggest [role=option]').filter({hasText:/^metalconcept$/}).click();
-   assert.equal(await editor.inputValue(),partial,'clicking a suggestion must not rewrite a typed query');
+   assert.equal(await editor.inputValue(),'Tom Morello but a bit more metal, less like David Bowie','clicking a suggestion completes only its own segment');
    await editor.fill('Tom Morello but toward David Bowie by sli');
    await page.locator('#arith-suggest [role=option]').filter({hasText:/^slightlymagnitude$/}).waitFor();
    await editor.press('ArrowDown');await editor.press('Enter');
-   assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by sli','keyboard acceptance must not rewrite a typed query');
+   assert.equal(await editor.inputValue(),'Tom Morello but toward David Bowie by slightly','keyboard acceptance completes only its own segment');
    await editor.press('Escape');assert.equal(await editor.getAttribute('aria-expanded'),'false');
    await editor.fill('Tom Morello if he were recorded underwater');
    await page.locator('#arith-mirror .arith-target').getByText('recorded underwater',{exact:true}).waitFor();
