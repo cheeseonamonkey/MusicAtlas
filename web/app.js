@@ -538,7 +538,31 @@ async function parseArith(){
  catch(e){result={ast:null,clauses:[{span:[0,text.length],ok:false,message:e.message||'Unable to parse expression'}]}}
  if(seq!==arithSeq||text!==$('arith-input').value)return null;
  arithParsed={text,result};renderMirror(text,result);renderChips(result);
+ warmArithOperands(result?.ast);
  return result;
+}
+// Typing-time warm-up (Item 5): the parse just resolved the
+// expression's artists, and the input is idle on the debounce --
+// ask the worker to pull those artists' profile/signals/
+// neighbours blocks into its caches now, so a later Compute finds
+// them warm. Fire-and-forget and read-only: it reads the parse,
+// never the field, and never writes anything. Each artist warms
+// once per page session.
+const arithWarmed=new Set();
+function warmArithOperands(ast){
+ if(!staticMode||!ast)return;
+ const ids=[],collect=node=>{
+  if(!node||typeof node!=='object')return;
+  if(node.kind==='artist'){if(node.target?.id)ids.push(node.target.id);return}
+  if(node.kind==='expr'){collect(node.target?.base);for(const o of node.target?.ops||[])collect(o);return}
+  if(node.id)ids.push(node.id);
+ };
+ collect(ast.base);
+ for(const op of ast.ops||[])collect(op);
+ const fresh=[...new Set(ids)].filter(id=>!arithWarmed.has(id));
+ if(!fresh.length)return;
+ for(const id of fresh)arithWarmed.add(id);
+ api('/api/warm',{artists:fresh}).catch(()=>{});
 }
 function changedArith(){
  invalidateArith();closeArithSuggestions();
