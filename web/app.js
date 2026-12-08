@@ -61,6 +61,7 @@ function clearMap(){
 function syncDimension(){for(const b of $('dimension').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.dimension===dimension))}
 function draw(fit=false,relayout=true){
  $('network').hidden=false;$('map-tools').hidden=false;$('export').disabled=false;
+ $('proj-legend').hidden=!model.projection;
  viewer.mode(dimension);viewer.update(model,fit,relayout);
  $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
  $('grow').hidden=!staticMode||model.projection;$('shuffle').hidden=!staticMode||!rootID;
@@ -160,11 +161,28 @@ function applyURL(){
  if(from){fillArtistInput('from',from);const to=state('to');if(to)fillArtistInput('to',to);submit()}
 }
 window.addEventListener('popstate',applyURL);
+let settingsHome=null;
 function setMode(next,clear=true){
  if(clear){operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
  $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
+ // The visual controls (layout, spread, labels, node and label
+ // sizes) live in the search form's Settings panel, which the
+ // arithmetic tab hides wholesale -- so in arithmetic mode the
+ // panel itself moves into the tab, its generation sections
+ // hidden, and the projection gets the same controls the other
+ // graph views use. The element keeps its listeners; only its
+ // parent changes, and it moves back on the way out.
+ settingsHome??={parent:$('settings').parentNode,next:$('settings').nextSibling};
+ const settingsEl=$('settings'),settingsNote=settingsEl.querySelector('.settings-note');
+ if(next==='arithmetic'){
+  if(settingsEl.parentNode!==$('arithmetic'))$('arithmetic').append(settingsEl);
+  $('generation-settings').hidden=true;$('advanced-generation').hidden=true;if(settingsNote)settingsNote.hidden=true;
+ }else{
+  if(settingsEl.parentNode!==settingsHome.parent)settingsHome.parent.insertBefore(settingsEl,settingsHome.next);
+  if(settingsNote)settingsNote.hidden=false;
+ }
  if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
@@ -259,7 +277,12 @@ function selectNode(id){
  const panel=$('detail');panel.replaceChildren(el('strong',n.name));
  if(n.type||n.disambiguation)panel.append(el('small',[n.type,n.disambiguation].filter(x=>x&&x!=='Unknown').join(' · ')));
  if(n.virtual){panel.append(el('p',n.role==='result'?'Computed expression point, not an artist.':'Embedded semantic target, not an artist.'));return}
- if(model.projection){panel.append(listen(n.name),button('Explore artist',()=>searchArtist(n)));return}
+ if(model.projection){
+  panel.append(listen(n.name),button('Explore artist',()=>searchArtist(n)));
+  if(!n.virtual)panel.append(button('Embed neighbourhood',()=>embedNeighbourhood(n)));
+  if(arithViewStack.length)panel.append(button('Back to expression result',backToExpression));
+  return;
+ }
  const expand=button('Expand',()=>expandNode(id));expand.disabled=pages.get(id)===null;
  panel.append(document.createTextNode(' '),expand,listen(n.name));
  if(staticMode)panel.append(button('Evidence',()=>showEvidence(id)),button('Memberships',()=>showTimeline(id)));
@@ -927,18 +950,117 @@ const arithClassFilter={artist:true,genre:false,word:false};
 // way, so toggling re-renders from the stored arguments and the
 // cache key does not change.
 let arithMemberFilter=false;
-let arithLastRender=null;
-function renderArithComputed(out,memberIds,baseName,edges){
- arithLastRender={out,memberIds,baseName,edges};
- clearMap();renderArithResult(out,memberIds,baseName);
+let arithLastRender=null,arithProjMemberCount=0;
+// The projection obeys the same filters as the results list --
+// one predicate, applied to points here exactly as
+// renderArithResult applies it to rows: the origin and the
+// result are the expression itself and always stay; concept
+// points are words; artist points need the Artists class, and
+// members of the base additionally need the Members toggle.
+function projectionKeep(out,memberIds){
+ const keep=new Set();
+ for(const p of out.projection||[]){
+  if(p.role==='origin'||p.role==='result'){keep.add(p.id);continue}
+  if(p.role==='concept'){if(arithClassFilter.word)keep.add(p.id);continue}
+  if(p.virtual)continue;
+  if(!arithClassFilter.artist)continue;
+  if(memberIds.has(p.id)&&!arithMemberFilter)continue;
+  keep.add(p.id);
+ }
+ return keep;
+}
+function filterEdges(edges,keep){return (edges||[]).filter(e=>keep.has(e.from.id)&&keep.has(e.to.id))}
+function pruneDanglingLinks(){
+ for(const e of [...model.links.values()])if(!model.nodes.has(e.source)||!model.nodes.has(e.target))model.links.delete(e.id);
+}
+function updateProjLegend(){
+ const memberChip=$('proj-member-chip'),areaChip=$('proj-area-chip');
+ if(memberChip)memberChip.hidden=!(arithProjMemberCount&&arithMemberFilter);
+ if(areaChip)areaChip.hidden=!arithClassFilter.genre;
+}
+// The current map view: the expression's own compute (the home
+// view), or a neighbourhood embedded from it -- Embed
+// neighbourhood pushes the previous view and Back pops it.
+// Filter toggles always act on the home view: they re-render
+// via renderArithComputed, which resets the stack.
+let arithCurrentView=null,arithViewStack=[];
+function drawProjection(out,memberIds,edges){
+ clearMap();
+ model.genreAreas=arithClassFilter.genre;
+ arithProjMemberCount=memberIds.size;
  if(out.projection?.length){
   model.projection=true;
-  for(const p of out.projection)model.addNode(p);
+  const keep=projectionKeep(out,memberIds);
+  for(const p of out.projection)if(keep.has(p.id))model.addNode(memberIds.has(p.id)&&!p.virtual?{...p,member:true}:p);
   const origin=out.projection.find(p=>p.role==='origin');
-  model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
+  if(origin&&keep.has('expression:result'))model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
   draw(true);
-  if(edges){appendLinks(edges);draw(true)}
+  if(edges){appendLinks(filterEdges(edges,keep));pruneDanglingLinks();draw(true)}
  }
+ updateProjLegend();
+}
+function renderArithComputed(out,memberIds,baseName,edges){
+ arithLastRender={out,memberIds,baseName,edges};
+ arithViewStack=[];arithCurrentView={out,memberIds,baseName,edges};
+ renderArithResult(out,memberIds,baseName);
+ drawProjection(out,memberIds,edges);
+}
+// The constituent set of a group base: its members under the
+// membership category (the same witness kinds the map draws).
+// Shared by the compute path and by Embed neighbourhood, so the
+// list and the graph always exclude -- or show -- the same set.
+async function fetchMemberIds(basePoint,opt){
+ const memberIds=new Set();
+ try{
+  let offset=0;
+  while(offset!==null&&offset<400){
+   const page=await api('/api/neighbors',{artist:basePoint.id,mask:relationshipTypes.memberships.bit,offset},opt);
+   if(opt.signal.aborted)break;
+   for(const s of page.steps)if(relationshipTypes.memberships.kinds.includes(s.kind)&&(s.to.type==='Person'||s.kind==='subgroup'))memberIds.add(s.to.id);
+   offset=page.next;
+  }
+ }catch(e){return new Set()}
+ return memberIds;
+}
+// Embed deeper: re-centre the projection on a selected artist,
+// with that artist's own neighbourhood embedded -- a fresh
+// arithmetic evaluation of the bare artist, rendered map-only
+// (the results list, the query text and the URL all stay with
+// the expression the user actually typed). The current view is
+// pushed; Back restores it. Filters apply to the embedded view
+// exactly as to the home view, including its own member set
+// when the artist is a group.
+async function embedNeighbourhood(n){
+ const opt=begin('Embedding neighbourhood…');
+ try{
+  const out=await api('/api/arithmetic',{ast:{base:{id:n.id,name:n.name},ops:[]}},opt);
+  if(opt.signal.aborted)return;
+  let memberIds=new Set(),baseName='';
+  const basePoint=out.projection?.find(p=>p.role==='origin');
+  if(basePoint){
+   baseName=basePoint.name;
+   if(basePoint.type==='Group'&&out.results?.length){memberIds=await fetchMemberIds(basePoint,opt);if(opt.signal.aborted)return}
+  }
+  let edges=null;
+  if(out.projection?.length){
+   const keep=projectionKeep(out,memberIds);
+   const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
+   edges=await api('/api/map-links',{artists,mask:31},opt);
+   if(opt.signal.aborted)return;
+  }
+  if(arithCurrentView)arithViewStack.push(arithCurrentView);
+  arithCurrentView={out,memberIds,baseName,edges};
+  drawProjection(out,memberIds,edges);
+  if(basePoint)selectNode(basePoint.id);
+  finish(opt,'Neighbourhood of '+n.name+' — Back returns to the expression result');
+ }catch(e){finish(opt,e.message)}
+}
+function backToExpression(){
+ const prev=arithViewStack.pop();if(!prev)return;
+ arithCurrentView=prev;
+ drawProjection(prev.out,prev.memberIds,prev.edges);
+ selectedID=null;viewer.select(null);$('detail').replaceChildren();
+ status('Back to the expression result');
 }
 async function runArith(){
  const panel=$('arith-result');
@@ -971,25 +1093,20 @@ async function runArith(){
   const basePoint=out.projection?.find(p=>p.role==='origin');
   if(basePoint){
    baseName=basePoint.name;
-   if(basePoint.type==='Group'&&out.results?.length){
-    try{
-     let offset=0;
-     while(offset!==null&&offset<400){
-      const page=await api('/api/neighbors',{artist:basePoint.id,mask:relationshipTypes.memberships.bit,offset},opt);
-      if(opt.signal.aborted)return;
-      for(const s of page.steps)if(relationshipTypes.memberships.kinds.includes(s.kind)&&(s.to.type==='Person'||s.kind==='subgroup'))memberIds.add(s.to.id);
-      offset=page.next;
-     }
-    }catch(e){memberIds=new Set()}
-   }
+   if(basePoint.type==='Group'&&out.results?.length){memberIds=await fetchMemberIds(basePoint,opt);if(opt.signal.aborted)return}
   }
   let edges=null;
   renderArithComputed(out,memberIds,baseName,null);
   if(out.projection?.length){
-   const artists=out.projection.filter(p=>!p.virtual).map(p=>p.id);
+   const keep=projectionKeep(out,memberIds);
+   const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
    edges=await api('/api/map-links',{artists,mask:31},opt);
    if(opt.signal.aborted)return;
-   appendLinks(edges);draw(true);
+   // The stored render (filter toggles, Back navigation) replays
+   // these edges, so they join the render arguments here -- a
+   // fresh compute's links used to vanish on the first toggle.
+   if(arithLastRender){arithLastRender.edges=edges;if(arithCurrentView)arithCurrentView.edges=edges}
+   appendLinks(filterEdges(edges,keep));pruneDanglingLinks();draw(true);
   }
   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   writeArithParams(text);
