@@ -1191,17 +1191,22 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   console.log('mixed-class results fixtures passed');
 
   // Bracketed placement: a set of points placed together and
-  // compared -- artist first, then area, then phrase point --
-  // with failures named, pairwise differentials over the
-  // affiliation lists, and links that leave no point alone.
+  // compared. Inside an array a bare item is LANGUAGE -- a
+  // published phrase point, else the grounder blend, disclosed
+  // as exploratory -- even when it names a genre or an artist
+  // exactly; only the prefixes force the other classes
+  // (artist:NAME the artist, genre:NAME the area). Failures
+  // are named, pairwise differentials run over the affiliation
+  // lists, links leave no placed point alone, and the set's
+  // neighbourhood joins the projection in growth tiers.
   // (The fixture store resolves artists by MBID, as the
   // evaluator's own refs do; name resolution is the search
   // layer's, exercised in the browser fixtures.)
-  const placed=await phraseGraph.placement([uuid(0),'metal','zap','No Such Thing'],dirs);
+  const placed=await phraseGraph.placement(['artist:'+uuid(0),'genre:metal','zap'],dirs);
   assert.equal(placed.available,true);
   assert.deepEqual(placed.items.map(i=>i.kind),['artist','genre','word']);
   assert.deepEqual(placed.items.map(i=>i.name),['Alpha','metal','zap']);
-  assert.deepEqual(placed.unresolved,['No Such Thing']);
+  assert.deepEqual(placed.unresolved,[]);
   assert.equal(placed.items[0].areas[0].name,'metal');
   assert.ok(approx(placed.items[0].areas[0].score,0.8944),placed.items[0].areas);
   // zap's point IS Beta's column and metal's centroid is Beta's
@@ -1217,10 +1222,48 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.ok(placed.comparisons.some(c=>c.area==='jazz'&&Math.abs(c.delta)>=.19),placed.comparisons);
   assert.ok(placed.centroid.areas.length>=1&&placed.spread!==null);
   assert.ok(placed.projection.every(p=>p.position.length===3&&p.position.every(Number.isFinite)));
+  // Neighbourhood: Alpha's precomputed neighbours join the
+  // projection as tier-0 artist points, each hanging off a
+  // placed point; Epsilon is orthogonal to the whole set and
+  // stays out, the placed artist is not its own neighbour, and
+  // 'blorp' -- the only unplaced phrase -- is orthogonal to
+  // every placed point, so the word neighbourhood is empty.
+  const nb=placed.projection.filter(p=>p.role==='neighbor');
+  assert.deepEqual(nb.map(p=>p.name),['Beta','Gamma','Delta']);
+  assert.ok(nb.every(p=>p.kind==='artist'&&p.tier===0&&placed.items.some(it=>it.id===p.near)),nb);
+  assert.deepEqual(placed.neighbourhood,{artists:3,words:0,points:3});
+  // Bare items are language even when they name a genre
+  // exactly: 'metal' places as a WORD via the grounder blend
+  // (the fixture grounder blends metal/jazz evenly), not as
+  // the metal area, and the point is classed as a word.
+  const lang=await phraseGraph.placement(['metal','annoying'],dirs);
+  assert.deepEqual(lang.items.map(i=>i.kind),['word','word']);
+  assert.equal(lang.items[0].name,'metal');
+  assert.equal(lang.items[0].exploratory,true);
+  assert.equal(lang.items[0].anchorSimilarity,1);
+  assert.equal(lang.items[0].weakAnchor,false);
+  assert.ok(lang.projection.filter(p=>p.id.startsWith('placed-')).every(p=>p.role==='concept'&&p.kind==='word'));
+  // A weak blend still places, flagged weak -- compute-and-
+  // disclose, as expressions treat it; refusal is reserved
+  // for no evidence at all (similarity zero, no blend).
+  const weakPlaced=await weakGraph.placement(['blorp'],{metal:{seeds:[uuid(1)]}});
+  assert.equal(weakPlaced.items.length,1);
+  assert.equal(weakPlaced.items[0].kind,'word');
+  assert.equal(weakPlaced.items[0].exploratory,true);
+  assert.equal(weakPlaced.items[0].anchorSimilarity,.3);
+  assert.equal(weakPlaced.items[0].weakAnchor,true);
+  const nonePlaced=await noneGraph.placement(['blorp'],{metal:{seeds:[uuid(1)]}});
+  assert.deepEqual(nonePlaced.items,[]);
+  assert.deepEqual(nonePlaced.unresolved,['blorp']);
+  // Forced routes fail on their own terms, and the item is
+  // reported as typed, prefix and all.
+  const forced=await phraseGraph.placement(['artist:No Such Thing','genre:No Such Genre'],dirs);
+  assert.deepEqual(forced.items,[]);
+  assert.deepEqual(forced.unresolved,['artist:No Such Thing','genre:No Such Genre']);
   // A repeated item is placed once and reported as a duplicate.
-  const dup=await phraseGraph.placement([uuid(0),uuid(0)],dirs);
+  const dup=await phraseGraph.placement(['artist:'+uuid(0),'artist:'+uuid(0)],dirs);
   assert.equal(dup.items.length,1);
-  assert.deepEqual(dup.duplicates,[uuid(0)]);
+  assert.deepEqual(dup.duplicates,['artist:'+uuid(0)]);
   console.log('placement fixtures passed');
   // Item 5 instrumentation: the payload carries the phase split
   // (finite rounded milliseconds; the in-memory fixture store
