@@ -1,6 +1,22 @@
 /* Both renderers consume the same map model. 2D is the default; 3D is optional. */
 const palette={Person:'#55c5b5',Group:'#e6b76e',Orchestra:'#e6b76e',Choir:'#e6b76e',Unknown:'#a8b2bf'};
-const nodeColor=n=>n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
+// Members of the base group are artists, but not answers in their
+// own right: a muted teal (the person colour, subdued) in 3D, and
+// the same hue as a dashed ring in 2D, so the distinction reads in
+// both renderers.
+const memberColor='#6f958a',memberRing='#4f7a70';
+const nodeColor=n=>n.areaMarker?areaColor(n.name):n.member?memberColor:n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
+// One soft colour per genre area, derived from the name alone so
+// the 2D shading, the 3D centroid markers and any future surface
+// agree without a shared table.
+const areaColor=name=>{let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%360;return 'hsl('+h+',55%,55%)'};
+// Areas worth drawing are the ones at least two displayed points
+// belong to; a lone point's affiliation stays in its hover text.
+function areaGroups(nodes){
+ const by=new Map();
+ for(const n of nodes){if(!n.area)continue;if(!by.has(n.area))by.set(n.area,[]);by.get(n.area).push(n)}
+ return [...by.entries()].filter(([,members])=>members.length>=2);
+}
 // The displacement arrow gets its own colour: the category golds
 // (#e7b966 memberships, #e6b76e groups) made it indistinguishable
 // from the member spokes it crosses.
@@ -130,6 +146,8 @@ class MapViewer {
      width:n=>size(n.data(),this.settings)*2.4,height:n=>size(n.data(),this.settings)*2.4
     }},
     {selector:'node[root]',style:{'border-width':2,'border-color':'#b8a0eb','font-weight':600}},
+    {selector:'node[member]',style:{'border-width':2.5,'border-style':'dashed','border-color':memberRing}},
+    {selector:'node[isArea]',style:{'shape':'round-rectangle','background-color':n=>areaColor(n.data('name')),'background-opacity':.1,'border-width':1,'border-color':n=>areaColor(n.data('name')),'border-opacity':.45,'label':n=>n.data('name'),'font-size':11,'font-weight':400,'color':getComputedStyle(document.body).color,'text-opacity':.6,'text-valign':'top','text-halign':'center','text-margin-y':2,'padding':18,'z-index':0,'events':'no'}},
     {selector:'node:selected',style:{label:n=>this.settings.labels?n.data('name'):'','underlay-color':'#b8a0eb','underlay-opacity':.24,'underlay-padding':5,'border-width':2,'border-color':'#b8a0eb','z-index':10}},
     {selector:'edge',style:{'line-color':e=>edgeColor(e.data()),width:1.2,opacity:.9,'curve-style':'bezier','z-index-compare':'manual','z-index':0}},
     {selector:'edge[kind = "displacement"]',style:{'line-style':'dashed','target-arrow-shape':'triangle','target-arrow-color':'#ff6b4a',width:2}},
@@ -187,12 +205,46 @@ class MapViewer {
   if(model.projection){
    if(this.three){
     this.three.enableNodeDrag(false).linkDirectionalArrowLength(e=>e.kind==='displacement'?7:0);
-    this.three.graphData({nodes:nodes.map(n=>({...n,...n.initial,fx:n.initial.x,fy:n.initial.y,fz:n.initial.z})),links});
+    // 3D area treatment: the bundle's declarative API has no
+    // per-node opacity (nodeOpacity is one graph-wide value), so
+    // a translucent volume per area is not expressible. Each area
+    // instead gets a centroid marker -- an enlarged soft-coloured
+    // node at the mean of its member points, labelled with the
+    // area name, carrying no links.
+    let data=nodes.map(n=>({...n,...n.initial,fx:n.initial.x,fy:n.initial.y,fz:n.initial.z}));
+    if(this.model.genreAreas!==false){
+     const markers=areaGroups(nodes).map(([name,members])=>{
+      const c={x:0,y:0,z:0};for(const m of members){c.x+=m.initial.x;c.y+=m.initial.y;c.z+=m.initial.z}
+      const k=1/members.length,x=c.x*k,y=c.y*k,z=c.z*k;
+      return {id:'area:'+name,name,role:'area',areaMarker:true,x,y,z,fx:x,fy:y,fz:z};
+     });
+     data=data.concat(markers);
+    }
+    // A superset of the default nodeVal: area markers get a fixed
+    // enlarged volume, every other node the usual size formula --
+    // so leaving this accessor in place for non-projection maps
+    // changes nothing there.
+    this.three.nodeVal(n=>n.areaMarker?Math.pow(2.75*this.settings.nodeSize,3):Math.pow(size(n,this.settings)/4,3));
+    this.three.graphData({nodes:data,links});
     this.fitPending=reset;
     if(reset)this.fit();
    }else if(this.cy){
     this.layout?.stop();this.layoutWorker?.terminate();this.layoutWorker=null;
-    this.cy.json({elements:nodes.map(n=>({data:n,position:n.initial,locked:true})).concat(links.map(e=>({data:e})))});
+    const els=nodes.map(n=>({data:n,position:n.initial,locked:true}));
+    // 2D area treatment: compound parents are the renderer's own
+    // region primitive -- a soft shaded box behind the points
+    // that belong to the area, synthesised here from the points'
+    // affiliations so the map model itself stays point-only.
+    if(this.model.genreAreas!==false){
+     const parentOf=new Map();
+     for(const [name,members] of areaGroups(nodes)){
+      const pid='area:'+name;
+      for(const m of members)parentOf.set(m.id,pid);
+      els.push({data:{id:pid,name,isArea:true}});
+     }
+     for(const e of els)if(parentOf.has(e.data.id))e.data.parent=parentOf.get(e.data.id);
+    }
+    this.cy.json({elements:els.concat(links.map(e=>({data:e})))});
     this.cy.style().update();if(reset)this.fit();
    }
    return;
