@@ -557,6 +557,9 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(insArea.words[0].score,1);   // cos 1 to metal, 0 to jazz
   assert.equal(insArea.artists[0].name,'Beta');
   assert.equal(insArea.artists[0].score,1);
+  // The area's ingredients: metal's defining exemplar is Beta
+  // (its only seed), resolved to a name, shown 'Built from'.
+  assert.deepEqual(insArea.exemplars,[{id:uuid(1),name:'Beta'}]);
   const insPhrase=await phraseGraph.inspect({kind:'phrase',surface:'zap'},dirs);
   assert.equal(insPhrase.found,true);
   assert.equal(insPhrase.anchors,3);
