@@ -750,6 +750,22 @@ function createGraph(store){
    }
   }
   scored.sort((a,b)=>b[1]-a[1]);
+  // Neighbourhood dispersion of the result, in the full space: the
+  // RMS angle between the result direction and its closest
+  // candidates (the scored values are cosines to the result, so
+  // each angle is acos of a score). It is the honesty check on a
+  // result in sparse territory -- a wide angle means the nearest
+  // neighbours barely agree on a direction. Uses the top 10, or
+  // only those above the results list's relevance floor (a quarter
+  // of the top score) when fewer than 10 clear it.
+  let dispersion=null;
+  if(scored.length){
+   const near=scored.slice(0,10).filter(([,s])=>s>=scored[0][1]*.25);
+   if(near.length){
+    const rms=Math.sqrt(near.reduce((sum,[,s])=>sum+Math.acos(Math.min(1,Math.max(-1,s)))**2,0)/near.length);
+    dispersion={halfAngle:Math.round(rms*180/Math.PI),neighbours:near.length};
+   }
+  }
   const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await jointMany(top.map(([id])=>id));
   const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
   const points=[{...originArtist,root:true,role:'origin',vector:origin},
@@ -758,7 +774,7 @@ function createGraph(store){
    {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
   const projection=projectPoints(points);
-  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection};
+  return {available:true,results:people.map((a,i)=>({...a,score:Math.round(top[i][1]*10000)/10000})),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion};
  }
  return {search,resolve,neighbors,path,evidence,profile,mapLinks,generate,arithmetic,stats:()=>manifest.stats};
 }
