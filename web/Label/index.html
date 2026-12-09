@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicAtlas — Label</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif;line-height:1.45;--accent:#7152b8;--line:color-mix(in srgb,CanvasText 22%,Canvas);--muted:color-mix(in srgb,CanvasText 65%,Canvas)}
+@media(prefers-color-scheme:dark){:root{--accent:#b8a0eb}}
+*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}
+main{max-width:880px;margin:auto;padding:12px}
+h1{font-size:1.6rem;margin:0;font-weight:650;letter-spacing:-.03em}
+small,.muted{color:var(--muted)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:Canvas;padding:7px 12px;border-radius:4px}
+button[aria-pressed="true"]{border-color:var(--accent);font-weight:600;color:var(--accent)}
+input[type="text"]{padding:8px;border:1px solid var(--line);border-radius:4px;background:Canvas}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.bar .sp{flex:1}
+.item{border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0}
+.item h2{font-size:1.15rem;margin:0 0 6px;font-weight:600}
+.res{margin:6px 0;padding:0;list-style:none}
+.res li{display:flex;justify-content:space-between;max-width:340px;padding:1px 0;border-bottom:1px dotted var(--line)}
+.res li:last-child{border-bottom:0}
+.sig{color:var(--muted);font-size:.85rem;margin:4px 0 10px}
+.verdict{display:flex;gap:8px;margin:8px 0}
+.verdict button.pass[aria-pressed="true"]{background:var(--accent);color:Canvas;border-color:var(--accent)}
+.verdict button.fail[aria-pressed="true"]{background:CanvasText;color:Canvas;border-color:CanvasText}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tags button{padding:3px 9px;font-size:.85rem;border-radius:20px}
+.tags button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.tags input{padding:4px 8px;font-size:.85rem;width:130px}
+.done{opacity:.62}
+footer{margin-top:16px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>MusicAtlas — Label</h1>
+<p>Rate what the current model does with odd phrases. Each prompt below was run through the
+shipped grounder; the result shown is what it gives today. <strong>Pass</strong> if the result is
+defensible — accurate, interesting, funny, or just not wrong. <strong>Fail</strong> if it's an
+extreme miss or plain puzzling-in-a-bad-way. Tags are optional flavour.</p>
+<p><small>Your ratings stay in this browser until you export them. Export a CSV and send it back —
+that's the whole backend. Prompt IDs are the same for everyone, so files merge cleanly.
+You can also import a CSV (yours or someone else's) to view or continue those labels.</small></p>
+</header>
+<div class="bar">
+<label>Your name / handle <input type="text" id="rater" placeholder="anonymous" autocomplete="off"></label>
+<span class="sp"></span>
+<span id="progress" class="muted"></span>
+<button type="button" id="export">Export CSV</button>
+<label style="display:inline-block"><button type="button" id="importbtn">Import CSV</button>
+<input type="file" id="import" accept=".csv,text/csv" hidden></label>
+</div>
+<div id="items"></div>
+<footer>Starter tags: puzzling · funny · accurate · interesting — add your own with the + field on any item.
+A bare pass still counts as a pass. Pass with funny/interesting counts double later; fail is a negative.</footer>
+</main>
+<script type="application/json" id="battery">[{"prompt_id": "W001", "prompt": "broken heart", "stratum": "mined held-out (human weirdness)", "results": [{"area": "soul", "weight": 0.085}, {"area": "post-punk", "weight": 0.08}, {"area": "metalcore", "weight": 0.061}, {"area": "drum and bass", "weight": 0.053}, {"area": "electro", "weight": 0.03}], "sigma": 0.512, "sigma_hat": 0.59, "top_result_shown": "soul (8%)"}, {"prompt_id": "W002", "prompt": "crack in the skin", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "pop", "weight": 0.031}, {"area": "black metal", "weight": 0.026}, {"area": "thrash metal", "weight": 0.026}, {"area": "chiptune", "weight": 0.025}, {"area": "drum and bass", "weight": 0.022}], "sigma": 0.363, "sigma_hat": 0.09, "top_result_shown": "pop (3%)"}, {"prompt_id": "W003", "prompt": "stray cats", "stratum": "mined held-out (human weirdness)", "results": [{"area": "drill", "weight": 0.067}, {"area": "emo", "weight": 0.046}, {"area": "deep house", "weight": 0.038}, {"area": "alternative hip-hop", "weight": 0.027}, {"area": "neo-soul", "weight": 0.027}], "sigma": 0.455, "sigma_hat": 0.255, "top_result_shown": "drill (7%)"}, {"prompt_id": "W004", "prompt": "garage music", "stratum": "mined held-out (human weirdness)", "results": [{"area": "garage rock", "weight": 0.22}, {"area": "musical theatre", "weight": 0.031}, {"area": "ambient", "weight": 0.026}, {"area": "house", "weight": 0.026}, {"area": "hardcore punk", "weight": 0.022}], "sigma": 0.707, "sigma_hat": 0.685, "top_result_shown": "garage rock (22%)"}, {"prompt_id": "W005", "prompt": "laundry day hymns", "stratum": "construction", "results": [{"area": "gospel", "weight": 0.061}, {"area": "house", "weight": 0.051}, {"area": "contemporary Christian", "weight": 0.047}, {"area": "dream pop", "weight": 0.04}, {"area": "soul", "weight": 0.034}], "sigma": 0.464, "sigma_hat": 0.347, "top_result_shown": "gospel (6%)"}, {"prompt_id": "W006", "prompt": "whisper the hair", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "dream pop", "weight": 0.427}, {"area": "bossa nova", "weight": 0.118}, {"area": "indie folk", "weight": 0.019}, {"area": "IDM", "weight": 0.015}, {"area": "black metal", "weight": 0.014}], "sigma": 0.806, "sigma_hat": 0.985, "top_result_shown": "dream pop (43%)"}, {"prompt_id": "W007", "prompt": "makes my heart hurt", "stratum": "mined held-out (human weirdness)", "results": [{"area": "soul", "weight": 0.164}, {"area": "Romantic era", "weight": 0.043}, {"area": "post-punk", "weight": 0.027}, {"area": "hard rock", "weight": 0.026}, {"area": "highlife", "weight": 0.023}], "sigma": 0.61, "sigma_hat": 0.477, "top_result_shown": "soul (16%)"}, {"prompt_id": "W008", "prompt": "homework for ghosts", "stratum": "construction", "results": [{"area": "Americana", "weight": 0.042}, {"area": "house", "weight": 0.035}, {"area": "dubstep", "weight": 0.023}, {"area": "Delta blues", "weight": 0.02}, {"area": "progressive rock", "weight": 0.019}], "sigma": 0.372, "sigma_hat": 0.106, "top_result_shown": "Americana (4%)"}, {"prompt_id": "W009", "prompt": "wash the teeth mariachi", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "mariachi", "weight": 0.469}, {"area": "blues rock", "weight": 0.016}, {"area": "chiptune", "weight": 0.015}, {"area": "soft rock", "weight": 0.014}, {"area": "southern rock", "weight": 0.014}], "sigma": 0.775, "sigma_hat": 0.663, "top_result_shown": "mariachi (47%)"}, {"prompt_id": "W010", "prompt": "whisper in the eyes", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "dream pop", "weight": 0.428}, {"area": "bossa nova", "weight": 0.148}, {"area": "indie folk", "weight": 0.027}, {"area": "neo-soul", "weight": 0.015}, {"area": "flamenco", "weight": 0.013}], "sigma": 0.799, "sigma_hat": 0.989, "top_result_shown": "dream pop (43%)"}, {"prompt_id": "W011", "prompt": "slap the thighs", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "Motown", "weight": 0.033}, {"area": "disco", "weight": 0.033}, {"area": "hip-hop", "weight": 0.029}, {"area": "glam rock", "weight": 0.028}, {"area": "death metal", "weight": 0.028}], "sigma": 0.391, "sigma_hat": 0.178, "top_result_shown": "Motown (3%)"}, {"prompt_id": "W012", "prompt": "pop but wring my eyes", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "bubblegum pop", "weight": 0.07}, {"area": "J-pop", "weight": 0.067}, {"area": "pop", "weight": 0.035}, {"area": "indie pop", "weight": 0.026}, {"area": "nu metal", "weight": 0.024}], "sigma": 0.475, "sigma_hat": 0.375, "top_result_shown": "bubblegum pop (7%)"}, {"prompt_id": "W013", "prompt": "dusty ankles techno", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "techno", "weight": 0.144}, {"area": "Americana", "weight": 0.099}, {"area": "boom bap", "weight": 0.051}, {"area": "afrobeat", "weight": 0.025}, {"area": "industrial metal", "weight": 0.02}], "sigma": 0.617, "sigma_hat": 0.814, "top_result_shown": "techno (14%)"}, {"prompt_id": "W014", "prompt": "dusty cheeks", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "Americana", "weight": 0.459}, {"area": "boom bap", "weight": 0.075}, {"area": "cumbia", "weight": 0.016}, {"area": "dream pop", "weight": 0.012}, {"area": "bubblegum pop", "weight": 0.011}], "sigma": 0.776, "sigma_hat": 0.958, "top_result_shown": "Americana (46%)"}, {"prompt_id": "W015", "prompt": "soup kitchen symphony", "stratum": "construction", "results": [{"area": "classical", "weight": 0.039}, {"area": "progressive rock", "weight": 0.033}, {"area": "IDM", "weight": 0.027}, {"area": "deep house", "weight": 0.026}, {"area": "synthwave", "weight": 0.026}], "sigma": 0.398, "sigma_hat": 0.153, "top_result_shown": "classical (4%)"}, {"prompt_id": "W016", "prompt": "breaks my heart", "stratum": "mined held-out (human weirdness)", "results": [{"area": "drum and bass", "weight": 0.218}, {"area": "electro", "weight": 0.071}, {"area": "metalcore", "weight": 0.064}, {"area": "soul", "weight": 0.029}, {"area": "reggae", "weight": 0.018}], "sigma": 0.663, "sigma_hat": 0.791, "top_result_shown": "drum and bass (22%)"}, {"prompt_id": "W017", "prompt": "black heart procession", "stratum": "mined held-out (human weirdness)", "results": [{"area": "soul", "weight": 0.085}, {"area": "classical", "weight": 0.046}, {"area": "highlife", "weight": 0.043}, {"area": "gospel", "weight": 0.042}, {"area": "choral", "weight": 0.025}], "sigma": 0.502, "sigma_hat": 0.332, "top_result_shown": "soul (8%)"}, {"prompt_id": "W018", "prompt": "the black dog", "stratum": "mined held-out (human weirdness)", "results": [{"area": "black metal", "weight": 0.105}, {"area": "heavy metal", "weight": 0.064}, {"area": "drill", "weight": 0.033}, {"area": "trip-hop", "weight": 0.033}, {"area": "bubblegum pop", "weight": 0.032}], "sigma": 0.518, "sigma_hat": 0.457, "top_result_shown": "black metal (10%)"}, {"prompt_id": "W019", "prompt": "flex my nostrils", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "art pop", "weight": 0.036}, {"area": "dub", "weight": 0.028}, {"area": "sludge metal", "weight": 0.025}, {"area": "Motown", "weight": 0.025}, {"area": "shoegaze", "weight": 0.024}], "sigma": 0.373, "sigma_hat": 0.097, "top_result_shown": "art pop (4%)"}, {"prompt_id": "W020", "prompt": "shake the eyelids romantic era", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "Romantic era", "weight": 0.184}, {"area": "R&B", "weight": 0.123}, {"area": "bachata", "weight": 0.123}, {"area": "synthwave", "weight": 0.018}, {"area": "house", "weight": 0.014}], "sigma": 0.66, "sigma_hat": 0.916, "top_result_shown": "Romantic era (18%)"}, {"prompt_id": "W021", "prompt": "dentist waiting room bossa", "stratum": "construction", "results": [{"area": "afrobeat", "weight": 0.033}, {"area": "blues", "weight": 0.029}, {"area": "psychedelic rock", "weight": 0.025}, {"area": "phonk", "weight": 0.025}, {"area": "bossa nova", "weight": 0.024}], "sigma": 0.314, "sigma_hat": 0.05, "top_result_shown": "afrobeat (3%)"}, {"prompt_id": "W022", "prompt": "breathe the shoulders alternative rock", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "alternative rock", "weight": 0.112}, {"area": "soft rock", "weight": 0.069}, {"area": "rock", "weight": 0.061}, {"area": "hard rock", "weight": 0.025}, {"area": "ambient", "weight": 0.024}], "sigma": 0.57, "sigma_hat": 0.603, "top_result_shown": "alternative rock (11%)"}, {"prompt_id": "W023", "prompt": "cool kids", "stratum": "mined held-out (human weirdness)", "results": [{"area": "novelty", "weight": 0.101}, {"area": "art pop", "weight": 0.046}, {"area": "pop", "weight": 0.044}, {"area": "K-pop", "weight": 0.032}, {"area": "dance-pop", "weight": 0.025}], "sigma": 0.569, "sigma_hat": 0.522, "top_result_shown": "novelty (10%)"}, {"prompt_id": "W024", "prompt": "swing but frantic burp", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "jazz", "weight": 0.142}, {"area": "swing", "weight": 0.131}, {"area": "new jack swing", "weight": 0.104}, {"area": "boom bap", "weight": 0.025}, {"area": "metalcore", "weight": 0.02}], "sigma": 0.604, "sigma_hat": 0.872, "top_result_shown": "jazz (14%)"}, {"prompt_id": "W025", "prompt": "yawn in the thighs", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "indie pop", "weight": 0.059}, {"area": "country", "weight": 0.034}, {"area": "new jack swing", "weight": 0.028}, {"area": "bubblegum pop", "weight": 0.025}, {"area": "dream pop", "weight": 0.024}], "sigma": 0.453, "sigma_hat": 0.174, "top_result_shown": "indie pop (6%)"}, {"prompt_id": "W026", "prompt": "dance my hands", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "bachata", "weight": 0.093}, {"area": "cumbia", "weight": 0.085}, {"area": "funk", "weight": 0.085}, {"area": "new jack swing", "weight": 0.085}, {"area": "swing", "weight": 0.085}], "sigma": 0.699, "sigma_hat": 0.983, "top_result_shown": "bachata (9%)"}, {"prompt_id": "W027", "prompt": "more like a fart", "stratum": "landmark probe", "results": [{"area": "psychedelic rock", "weight": 0.067}, {"area": "soul", "weight": 0.026}, {"area": "alt-country", "weight": 0.025}, {"area": "grunge", "weight": 0.025}, {"area": "doom metal", "weight": 0.025}], "sigma": 0.466, "sigma_hat": 0.128, "top_result_shown": "psychedelic rock (7%)"}, {"prompt_id": "W028", "prompt": "clap my knees", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "Indian classical", "weight": 0.038}, {"area": "thrash metal", "weight": 0.034}, {"area": "dancehall", "weight": 0.026}, {"area": "K-pop", "weight": 0.025}, {"area": "highlife", "weight": 0.025}], "sigma": 0.43, "sigma_hat": 0.23, "top_result_shown": "Indian classical (4%)"}, {"prompt_id": "W029", "prompt": "sock drawer serenade", "stratum": "construction", "results": [{"area": "Celtic folk", "weight": 0.042}, {"area": "mariachi", "weight": 0.038}, {"area": "choral", "weight": 0.032}, {"area": "dancehall", "weight": 0.03}, {"area": "alt-country", "weight": 0.027}], "sigma": 0.39, "sigma_hat": 0.148, "top_result_shown": "Celtic folk (4%)"}, {"prompt_id": "W030", "prompt": "wave the guts krautrock", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "krautrock", "weight": 0.465}, {"area": "punk rock", "weight": 0.06}, {"area": "rock", "weight": 0.028}, {"area": "mariachi", "weight": 0.022}, {"area": "progressive rock", "weight": 0.02}], "sigma": 0.824, "sigma_hat": 0.963, "top_result_shown": "krautrock (46%)"}, {"prompt_id": "W031", "prompt": "bubblegum pop but jump in the nostrils", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "bubblegum pop", "weight": 0.557}, {"area": "pop", "weight": 0.043}, {"area": "art pop", "weight": 0.028}, {"area": "pop punk", "weight": 0.025}, {"area": "J-pop", "weight": 0.022}], "sigma": 0.874, "sigma_hat": 0.977, "top_result_shown": "bubblegum pop (56%)"}, {"prompt_id": "W032", "prompt": "crawl my wrists", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "southern rock", "weight": 0.032}, {"area": "indie rock", "weight": 0.028}, {"area": "black metal", "weight": 0.028}, {"area": "heavy metal", "weight": 0.027}, {"area": "electro", "weight": 0.026}], "sigma": 0.381, "sigma_hat": 0.133, "top_result_shown": "southern rock (3%)"}, {"prompt_id": "W033", "prompt": "stop nykymenolle", "stratum": "mined held-out (human weirdness)", "results": [{"area": "pop", "weight": 0.05}, {"area": "mariachi", "weight": 0.04}, {"area": "psychedelic rock", "weight": 0.029}, {"area": "country", "weight": 0.025}, {"area": "punk rock", "weight": 0.021}], "sigma": 0.432, "sigma_hat": 0.192, "top_result_shown": "pop (5%)"}, {"prompt_id": "W034", "prompt": "prod the elbows vaporwave", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "vaporwave", "weight": 0.481}, {"area": "synthwave", "weight": 0.042}, {"area": "grindcore", "weight": 0.015}, {"area": "ambient", "weight": 0.014}, {"area": "new wave", "weight": 0.014}], "sigma": 0.819, "sigma_hat": 0.935, "top_result_shown": "vaporwave (48%)"}, {"prompt_id": "W035", "prompt": "frown my arms", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "dancehall", "weight": 0.051}, {"area": "Romantic era", "weight": 0.038}, {"area": "Indian classical", "weight": 0.036}, {"area": "glam rock", "weight": 0.03}, {"area": "sludge metal", "weight": 0.023}], "sigma": 0.406, "sigma_hat": 0.147, "top_result_shown": "dancehall (5%)"}, {"prompt_id": "W036", "prompt": "velvet static sermons", "stratum": "construction", "results": [{"area": "gospel", "weight": 0.045}, {"area": "classical", "weight": 0.034}, {"area": "folk", "weight": 0.034}, {"area": "country", "weight": 0.031}, {"area": "choral", "weight": 0.028}], "sigma": 0.431, "sigma_hat": 0.202, "top_result_shown": "gospel (4%)"}, {"prompt_id": "W037", "prompt": "calm thumbs", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "bossa nova", "weight": 0.06}, {"area": "Motown", "weight": 0.048}, {"area": "thrash metal", "weight": 0.044}, {"area": "R&B", "weight": 0.043}, {"area": "soft rock", "weight": 0.043}], "sigma": 0.461, "sigma_hat": 0.347, "top_result_shown": "bossa nova (6%)"}, {"prompt_id": "W038", "prompt": "breathe my forearms", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "trance", "weight": 0.084}, {"area": "soft rock", "weight": 0.03}, {"area": "dream pop", "weight": 0.024}, {"area": "bossa nova", "weight": 0.024}, {"area": "Romantic era", "weight": 0.022}], "sigma": 0.497, "sigma_hat": 0.181, "top_result_shown": "trance (8%)"}, {"prompt_id": "W039", "prompt": "summer heart", "stratum": "mined held-out (human weirdness)", "results": [{"area": "soul", "weight": 0.083}, {"area": "nu metal", "weight": 0.045}, {"area": "new wave", "weight": 0.033}, {"area": "swing", "weight": 0.025}, {"area": "gospel", "weight": 0.018}], "sigma": 0.482, "sigma_hat": 0.268, "top_result_shown": "soul (8%)"}, {"prompt_id": "W040", "prompt": "jump my legs", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "trip-hop", "weight": 0.066}, {"area": "blues rock", "weight": 0.037}, {"area": "southern rock", "weight": 0.037}, {"area": "cumbia", "weight": 0.035}, {"area": "swing", "weight": 0.035}], "sigma": 0.508, "sigma_hat": 0.382, "top_result_shown": "trip-hop (7%)"}, {"prompt_id": "W041", "prompt": "groggy swallow", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "psychedelic rock", "weight": 0.083}, {"area": "grunge", "weight": 0.074}, {"area": "glam rock", "weight": 0.061}, {"area": "metalcore", "weight": 0.053}, {"area": "progressive rock", "weight": 0.045}], "sigma": 0.513, "sigma_hat": 0.597, "top_result_shown": "psychedelic rock (8%)"}, {"prompt_id": "W042", "prompt": "jazzy chords dub", "stratum": "construction", "results": [{"area": "deep house", "weight": 0.325}, {"area": "alternative hip-hop", "weight": 0.09}, {"area": "neo-soul", "weight": 0.09}, {"area": "dub", "weight": 0.058}, {"area": "jazz", "weight": 0.048}], "sigma": 0.832, "sigma_hat": 0.987, "top_result_shown": "deep house (32%)"}, {"prompt_id": "W043", "prompt": "hates white people", "stratum": "mined held-out (human weirdness)", "results": [{"area": "ska", "weight": 0.123}, {"area": "Romantic era", "weight": 0.052}, {"area": "punk rock", "weight": 0.038}, {"area": "sludge metal", "weight": 0.035}, {"area": "power metal", "weight": 0.028}], "sigma": 0.512, "sigma_hat": 0.309, "top_result_shown": "ska (12%)"}, {"prompt_id": "W044", "prompt": "sit in the skin", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "Celtic folk", "weight": 0.078}, {"area": "thrash metal", "weight": 0.031}, {"area": "Indian classical", "weight": 0.026}, {"area": "shoegaze", "weight": 0.02}, {"area": "bubblegum pop", "weight": 0.019}], "sigma": 0.451, "sigma_hat": 0.116, "top_result_shown": "Celtic folk (8%)"}, {"prompt_id": "W045", "prompt": "burp my kidneys", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "bebop", "weight": 0.051}, {"area": "dance-pop", "weight": 0.047}, {"area": "disco", "weight": 0.047}, {"area": "trance", "weight": 0.047}, {"area": "R&B", "weight": 0.042}], "sigma": 0.419, "sigma_hat": 0.233, "top_result_shown": "bebop (5%)"}, {"prompt_id": "W046", "prompt": "tender hug", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "soul", "weight": 0.084}, {"area": "bossa nova", "weight": 0.071}, {"area": "Romantic era", "weight": 0.054}, {"area": "neo-soul", "weight": 0.051}, {"area": "highlife", "weight": 0.04}], "sigma": 0.494, "sigma_hat": 0.508, "top_result_shown": "soul (8%)"}, {"prompt_id": "W047", "prompt": "cardboard cathedral music", "stratum": "construction", "results": [{"area": "gospel", "weight": 0.083}, {"area": "soundtrack", "weight": 0.035}, {"area": "folk", "weight": 0.034}, {"area": "classical", "weight": 0.034}, {"area": "musical theatre", "weight": 0.031}], "sigma": 0.528, "sigma_hat": 0.333, "top_result_shown": "gospel (8%)"}, {"prompt_id": "W048", "prompt": "groggy spin", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "psychedelic rock", "weight": 0.107}, {"area": "grunge", "weight": 0.076}, {"area": "progressive rock", "weight": 0.061}, {"area": "folk metal", "weight": 0.051}, {"area": "glam rock", "weight": 0.049}], "sigma": 0.544, "sigma_hat": 0.634, "top_result_shown": "psychedelic rock (11%)"}, {"prompt_id": "W049", "prompt": "kick my collarbones", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "industrial metal", "weight": 0.034}, {"area": "metalcore", "weight": 0.033}, {"area": "blues rock", "weight": 0.03}, {"area": "new jack swing", "weight": 0.029}, {"area": "hard rock", "weight": 0.026}], "sigma": 0.393, "sigma_hat": 0.174, "top_result_shown": "industrial metal (3%)"}, {"prompt_id": "W050", "prompt": "second hand", "stratum": "mined held-out (human weirdness)", "results": [{"area": "trance", "weight": 0.2}, {"area": "mariachi", "weight": 0.035}, {"area": "folk metal", "weight": 0.032}, {"area": "highlife", "weight": 0.028}, {"area": "folk", "weight": 0.02}], "sigma": 0.606, "sigma_hat": 0.376, "top_result_shown": "trance (20%)"}, {"prompt_id": "W051", "prompt": "recorded underwater", "stratum": "landmark probe", "results": [{"area": "vaporwave", "weight": 0.034}, {"area": "dub", "weight": 0.033}, {"area": "sludge metal", "weight": 0.026}, {"area": "psychedelic rock", "weight": 0.025}, {"area": "synthwave", "weight": 0.024}], "sigma": 0.418, "sigma_hat": 0.236, "top_result_shown": "vaporwave (3%)"}, {"prompt_id": "W052", "prompt": "soul but calm hum", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "soul", "weight": 0.136}, {"area": "blues", "weight": 0.106}, {"area": "house", "weight": 0.106}, {"area": "deep house", "weight": 0.106}, {"area": "Motown", "weight": 0.038}], "sigma": 0.632, "sigma_hat": 0.914, "top_result_shown": "soul (14%)"}, {"prompt_id": "W053", "prompt": "garage pysch", "stratum": "mined held-out (human weirdness)", "results": [{"area": "garage rock", "weight": 0.159}, {"area": "indie rock", "weight": 0.057}, {"area": "IDM", "weight": 0.024}, {"area": "psychedelic rock", "weight": 0.022}, {"area": "hardcore punk", "weight": 0.018}], "sigma": 0.584, "sigma_hat": 0.483, "top_result_shown": "garage rock (16%)"}, {"prompt_id": "W054", "prompt": "gulp in the hair", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "shoegaze", "weight": 0.075}, {"area": "dub", "weight": 0.035}, {"area": "psychedelic rock", "weight": 0.035}, {"area": "folk metal", "weight": 0.033}, {"area": "sludge metal", "weight": 0.028}], "sigma": 0.482, "sigma_hat": 0.203, "top_result_shown": "shoegaze (8%)"}, {"prompt_id": "W055", "prompt": "indie folk but squeeze my shins", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "indie folk", "weight": 0.298}, {"area": "alt-country", "weight": 0.15}, {"area": "indie rock", "weight": 0.15}, {"area": "indie pop", "weight": 0.054}, {"area": "folk", "weight": 0.035}], "sigma": 0.796, "sigma_hat": 0.992, "top_result_shown": "indie folk (30%)"}, {"prompt_id": "W056", "prompt": "burp my collarbones", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "bebop", "weight": 0.081}, {"area": "R&B", "weight": 0.052}, {"area": "nu metal", "weight": 0.044}, {"area": "pop punk", "weight": 0.044}, {"area": "bachata", "weight": 0.034}], "sigma": 0.481, "sigma_hat": 0.313, "top_result_shown": "bebop (8%)"}, {"prompt_id": "W057", "prompt": "proud squat", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "house", "weight": 0.063}, {"area": "hip-hop", "weight": 0.052}, {"area": "classical", "weight": 0.03}, {"area": "alternative hip-hop", "weight": 0.022}, {"area": "reggae", "weight": 0.019}], "sigma": 0.453, "sigma_hat": 0.294, "top_result_shown": "house (6%)"}, {"prompt_id": "W058", "prompt": "smoked crack", "stratum": "landmark probe", "results": [{"area": "trip-hop", "weight": 0.078}, {"area": "hardcore punk", "weight": 0.048}, {"area": "punk rock", "weight": 0.031}, {"area": "grindcore", "weight": 0.024}, {"area": "ska", "weight": 0.021}], "sigma": 0.527, "sigma_hat": 0.44, "top_result_shown": "trip-hop (8%)"}, {"prompt_id": "W059", "prompt": "wave my mouth", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "new wave", "weight": 0.155}, {"area": "vaporwave", "weight": 0.08}, {"area": "bubblegum pop", "weight": 0.036}, {"area": "rock", "weight": 0.027}, {"area": "flamenco", "weight": 0.023}], "sigma": 0.639, "sigma_hat": 0.799, "top_result_shown": "new wave (16%)"}, {"prompt_id": "W060", "prompt": "cool cats", "stratum": "mined held-out (human weirdness)", "results": [{"area": "emo", "weight": 0.029}, {"area": "alternative hip-hop", "weight": 0.028}, {"area": "neo-soul", "weight": 0.028}, {"area": "glam rock", "weight": 0.028}, {"area": "art pop", "weight": 0.028}], "sigma": 0.376, "sigma_hat": 0.147, "top_result_shown": "emo (3%)"}, {"prompt_id": "W061", "prompt": "dreamy ears", "stratum": "generated / literal (sigma-hat > 0.90)", "results": [{"area": "shoegaze", "weight": 0.232}, {"area": "dream pop", "weight": 0.087}, {"area": "jazz", "weight": 0.047}, {"area": "ambient", "weight": 0.019}, {"area": "soundtrack", "weight": 0.018}], "sigma": 0.714, "sigma_hat": 0.908, "top_result_shown": "shoegaze (23%)"}, {"prompt_id": "W062", "prompt": "wiggle in the ears", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "novelty", "weight": 0.046}, {"area": "glam rock", "weight": 0.04}, {"area": "pop", "weight": 0.038}, {"area": "IDM", "weight": 0.026}, {"area": "black metal", "weight": 0.024}], "sigma": 0.42, "sigma_hat": 0.187, "top_result_shown": "novelty (5%)"}, {"prompt_id": "W063", "prompt": "wistful neck", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "classical", "weight": 0.064}, {"area": "blues", "weight": 0.043}, {"area": "deep house", "weight": 0.043}, {"area": "house", "weight": 0.043}, {"area": "gospel", "weight": 0.035}], "sigma": 0.479, "sigma_hat": 0.331, "top_result_shown": "classical (6%)"}, {"prompt_id": "W064", "prompt": "bite in the stomach", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "psychedelic rock", "weight": 0.087}, {"area": "death metal", "weight": 0.047}, {"area": "blues rock", "weight": 0.047}, {"area": "rock", "weight": 0.033}, {"area": "hard rock", "weight": 0.023}], "sigma": 0.475, "sigma_hat": 0.239, "top_result_shown": "psychedelic rock (9%)"}, {"prompt_id": "W065", "prompt": "faded paper figures", "stratum": "mined held-out (human weirdness)", "results": [{"area": "ambient", "weight": 0.039}, {"area": "power metal", "weight": 0.038}, {"area": "drill", "weight": 0.037}, {"area": "novelty", "weight": 0.031}, {"area": "phonk", "weight": 0.027}], "sigma": 0.373, "sigma_hat": 0.148, "top_result_shown": "ambient (4%)"}, {"prompt_id": "W066", "prompt": "traffic jam lullabies", "stratum": "construction", "results": [{"area": "chiptune", "weight": 0.027}, {"area": "Delta blues", "weight": 0.024}, {"area": "synthwave", "weight": 0.024}, {"area": "hip-hop", "weight": 0.022}, {"area": "funk", "weight": 0.022}], "sigma": 0.361, "sigma_hat": 0.093, "top_result_shown": "chiptune (3%)"}, {"prompt_id": "W067", "prompt": "laugh the forearms", "stratum": "generated / sideways-low (0.20-0.50)", "results": [{"area": "novelty", "weight": 0.134}, {"area": "disco", "weight": 0.054}, {"area": "trance", "weight": 0.033}, {"area": "chiptune", "weight": 0.028}, {"area": "neo-soul", "weight": 0.022}], "sigma": 0.556, "sigma_hat": 0.42, "top_result_shown": "novelty (13%)"}, {"prompt_id": "W068", "prompt": "delta blues but cry my cheeks", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "Delta blues", "weight": 0.375}, {"area": "blues", "weight": 0.029}, {"area": "death metal", "weight": 0.025}, {"area": "Romantic era", "weight": 0.022}, {"area": "dub", "weight": 0.02}], "sigma": 0.735, "sigma_hat": 0.69, "top_result_shown": "Delta blues (38%)"}, {"prompt_id": "W069", "prompt": "gloomy cheeks", "stratum": "generated / noise (sigma-hat < 0.20)", "results": [{"area": "grime", "weight": 0.042}, {"area": "drill", "weight": 0.034}, {"area": "highlife", "weight": 0.034}, {"area": "dream pop", "weight": 0.032}, {"area": "sludge metal", "weight": 0.03}], "sigma": 0.413, "sigma_hat": 0.189, "top_result_shown": "grime (4%)"}, {"prompt_id": "W070", "prompt": "furious forehead heavy metal", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "heavy metal", "weight": 0.205}, {"area": "thrash metal", "weight": 0.069}, {"area": "death metal", "weight": 0.04}, {"area": "free jazz", "weight": 0.035}, {"area": "power metal", "weight": 0.034}], "sigma": 0.696, "sigma_hat": 0.879, "top_result_shown": "heavy metal (20%)"}, {"prompt_id": "W071", "prompt": "tap the hips", "stratum": "generated / sideways-high (0.50-0.90)", "results": [{"area": "hip-hop", "weight": 0.107}, {"area": "alternative hip-hop", "weight": 0.059}, {"area": "new jack swing", "weight": 0.054}, {"area": "cumbia", "weight": 0.039}, {"area": "funk", "weight": 0.039}], "sigma": 0.586, "sigma_hat": 0.686, "top_result_shown": "hip-hop (11%)"}, {"prompt_id": "W072", "prompt": "stuff i remember from high school", "stratum": "mined held-out (human weirdness)", "results": [{"area": "new wave", "weight": 0.041}, {"area": "novelty", "weight": 0.031}, {"area": "salsa", "weight": 0.027}, {"area": "boom bap", "weight": 0.021}, {"area": "dubstep", "weight": 0.018}], "sigma": 0.375, "sigma_hat": 0.083, "top_result_shown": "new wave (4%)"}]</script>
+<script>
+"use strict";
+const ITEMS = JSON.parse(document.getElementById("battery").textContent);
+const STARTER_TAGS = ["puzzling", "funny", "accurate", "interesting"];
+const KEY = "musicatlas-label:v1";
+let store = {rater: "", ratings: {}};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.ratings) store = s; } catch (e) {}
+const $items = document.getElementById("items");
+const $rater = document.getElementById("rater");
+const $progress = document.getElementById("progress");
+$rater.value = store.rater || "";
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+$rater.addEventListener("input", () => { store.rater = $rater.value.trim(); save(); });
+function rating(id) { return store.ratings[id] || (store.ratings[id] = {verdict: "", tags: []}); }
+function progress() {
+  const n = ITEMS.filter(it => (store.ratings[it.prompt_id] || {}).verdict).length;
+  $progress.textContent = n + " / " + ITEMS.length + " rated";
+}
+function render() {
+  $items.innerHTML = "";
+  for (const it of ITEMS) {
+    const r = rating(it.prompt_id);
+    const div = document.createElement("section");
+    div.className = "item" + (r.verdict ? " done" : "");
+    const h = document.createElement("h2");
+    h.textContent = it.prompt_id + " — \u201C" + it.prompt + "\u201D";
+    div.appendChild(h);
+    const ul = document.createElement("ul"); ul.className = "res";
+    for (const res of it.results) {
+      const li = document.createElement("li");
+      const a = document.createElement("span"); a.textContent = res.area;
+      const w = document.createElement("span"); w.textContent = Math.round(res.weight * 100) + "%";
+      li.append(a, w); ul.appendChild(li);
+    }
+    div.appendChild(ul);
+    const sig = document.createElement("p"); sig.className = "sig";
+    sig.textContent = "\u03C3 " + it.sigma.toFixed(3) + " \u00B7 \u03C3\u0302 " + it.sigma_hat.toFixed(3);
+    div.appendChild(sig);
+    const vd = document.createElement("div"); vd.className = "verdict";
+    for (const v of ["pass", "fail"]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = v; b.textContent = v.toUpperCase();
+      b.setAttribute("aria-pressed", String(r.verdict === v));
+      b.addEventListener("click", () => { r.verdict = (r.verdict === v) ? "" : v; save(); render(); });
+      vd.appendChild(b);
+    }
+    div.appendChild(vd);
+    const tg = document.createElement("div"); tg.className = "tags";
+    const allTags = [...new Set([...STARTER_TAGS, ...r.tags])];
+    for (const t of allTags) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = t;
+      b.setAttribute("aria-pressed", String(r.tags.includes(t)));
+      b.addEventListener("click", () => {
+        r.tags = r.tags.includes(t) ? r.tags.filter(x => x !== t) : [...r.tags, t];
+        save(); render();
+      });
+      tg.appendChild(b);
+    }
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.placeholder = "+ tag"; inp.setAttribute("aria-label", "add a tag");
+    inp.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") {
+        const t = inp.value.trim().toLowerCase();
+        if (t && !r.tags.includes(t)) { r.tags = [...r.tags, t]; save(); render(); }
+      }
+    });
+    tg.appendChild(inp);
+    div.appendChild(tg);
+    $items.appendChild(div);
+  }
+  progress();
+}
+function csvCell(v) {
+  v = String(v == null ? "" : v);
+  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function exportCSV() {
+  const rows = [["prompt_id", "prompt", "top_result_shown", "sigma", "verdict", "tags", "rater"]];
+  const rater = store.rater || "anonymous";
+  for (const it of ITEMS) {
+    const r = store.ratings[it.prompt_id] || {verdict: "", tags: []};
+    rows.push([it.prompt_id, it.prompt, it.top_result_shown, it.sigma_hat.toFixed(3),
+               r.verdict || "", (r.tags || []).join(";"), rater]);
+  }
+  const text = rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
+  a.download = "musicatlas-labels-" + (store.rater || "anonymous") + ".csv";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function parseCSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = ""; rows.push(row); row = [];
+    } else cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.length > 1 || r[0] !== "");
+}
+document.getElementById("export").addEventListener("click", exportCSV);
+const $file = document.getElementById("import");
+document.getElementById("importbtn").addEventListener("click", () => $file.click());
+$file.addEventListener("change", () => {
+  const f = $file.files[0]; if (!f) return;
+  f.text().then(text => {
+    const rows = parseCSV(text);
+    const head = rows[0].map(h => h.trim());
+    const ix = Object.fromEntries(head.map((h, i) => [h, i]));
+    const known = new Set(ITEMS.map(it => it.prompt_id));
+    let n = 0;
+    for (const r of rows.slice(1)) {
+      const id = r[ix.prompt_id];
+      if (!id || !known.has(id)) continue;
+      const tags = (r[ix.tags] || "").split(";").map(s => s.trim()).filter(Boolean);
+      store.ratings[id] = {verdict: (r[ix.verdict] || "").trim().toLowerCase(), tags};
+      if (!store.rater && r[ix.rater]) { store.rater = r[ix.rater]; $rater.value = store.rater; }
+      n++;
+    }
+    save(); render();
+    $progress.textContent = "imported " + n + " rows \u00B7 " + $progress.textContent;
+  });
+});
+render();
+</script>
+</body>
+</html>
