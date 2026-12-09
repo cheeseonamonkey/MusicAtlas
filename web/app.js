@@ -1190,6 +1190,7 @@ function renderPlacement(out){
  if(out.centroid?.areas?.length)bits.push('The set’s centre leans '+out.centroid.areas.slice(0,2).map(a=>a.name+' '+Math.round(a.score*100)+'%').join(', ')+'.');
  if(out.spread!==null&&out.spread!==undefined)bits.push('Spread ±'+out.spread+'° around that centre.');
  if(out.neighbourhood)bits.push(out.neighbourhood.points?out.neighbourhood.points+(out.neighbourhood.points===1?' neighbouring point joins':' neighbouring points join')+' them on the map — the nearest artists and words to the set — and Grow widens that neighbourhood.':'No neighbouring points sit close enough to join them on the map.');
+ if(out.neighbourhood?.fillWords)bits.push(out.neighbourhood.fillWords+(out.neighbourhood.fillWords===1?' word':' words')+' of that neighbourhood come from the dictionary — language blends standing in for phrase points this snapshot does not publish, marked exploratory wherever a point’s provenance is shown.');
  panel.append(el('p',bits.join(' '),'arith-note'));
  const reqOf=it=>it.kind==='genre'?{kind:'area',name:it.name}:it.kind==='word'?{kind:'phrase',surface:it.name}:{kind:'artist',id:it.id,name:it.name};
  for(const it of out.items){
