@@ -6,7 +6,7 @@ Alexander Huso · MusicAtlas · December 2026
 
 ## Abstract
 
-What would it mean to make an artist a little more like another artist, but substantially less like a genre? That requires a space where they can be compared, an account of what movement in that space is, and some way to estimate its magnitude. I construct an artist geometry from the weighted relationships of 1,595,768 artists, using rows of the squared adjacency matrix as shared-neighbour profiles. Sparse top-128 truncation retains 7.27 of the reference space's ten nearest neighbours on average (RV = 0.863); the tested spectral representation retains 0.95 (RV = 0.183). I propose a compact family of symbolic expressions for resemblance, centred on the product of transformed personnel and genre affinities: $R\approx(1+\sqrt M)(1+G^3)-1+H$. With zero fitted parameters and $H=0$, this gives Spearman $\rho=0.890$ in the coupled experiment, despite very poor calibration. The original squared interaction and a subsequent apparent high-genre threshold do not survive independent construction of predictors and targets. The more general shape still orders well: a rational-saturation descendant achieves held-out candidate NDCG@10 of 0.286 versus 0.251 for trees. Artists are points, genres are overlapping areas, and arbitrary phrases are embedded independently rather than replaced with their nearest recognised genre. Arithmetic consists of signed, composable displacements and other explicitly defined vector operations. The browser prototype provides local 2D/3D projections and a provisional text-to-space bridge. Its semantic validity, human relevance and full-space retrieval fidelity are not established by the geometry experiments.
+What would it mean to make an artist a little more like another artist, but substantially less like a genre? I construct an artist geometry from the weighted relationships of 1,595,768 artists — rows of the squared adjacency as shared-neighbour profiles — and define arithmetic on it: signed, composable displacements between points, areas, and embedded phrases. Sparse top-128 truncation retains 7.27 of the exact space's ten nearest neighbours (RV = 0.863); the tested spectral representation retains 0.95. The resemblance law I proposed for the space, $R\approx(1+\sqrt M)(1+G^3)-1+H$, does not survive its own controls: the squared personnel × genre interaction and its apparent high-genre threshold were construction artefacts. What survives is smaller — a rational-saturation descendant that orders candidates better than trees on independent data (NDCG@10 0.286 versus 0.251) while calibrating badly. Semantic validity and human relevance are not established.
 
 **Keywords:** artist resemblance; graph embeddings; shared-neighbour profiles; symbolic arithmetic; semantic grounding; musical information retrieval; construction coupling.
 
@@ -134,9 +134,7 @@ $$
 \boxed{R\approx(1+\sqrt M)(1+G^3)-1+H.}
 $$
 
-The interesting part is not the particular exponents (which are hypotheses), but what happens when the product is expanded. There are two independent contributions and one contribution that exists only when both are present. We arrived at this form by removing a rather restrictive assumption from an earlier, even smaller expression.
-
-The initial hypothesis was
+The interesting part is not the particular exponents (which are hypotheses), but what happens when the product is expanded: two independent contributions, and one that exists only when both are present. The initial hypothesis was smaller and more restrictive:
 
 $$
 \widehat R\approx(PG)^2(\kappa+a+b+c).
@@ -151,7 +149,7 @@ $$
 \tag{8}
 $$
 
-The divisors were guesses at relative contribution, not fitted weights. The correction pool was supposed to amplify resemblance, not manufacture it. This has a rather consequential implication:
+The divisors were guesses at relative contribution, not fitted weights. The correction pool was supposed to amplify resemblance, not manufacture it — which has a consequential implication:
 
 $$
 MG=0\quad\Longrightarrow\quad\widehat R=0.
@@ -181,9 +179,7 @@ $$
 
 where $\ell_i$ is the IDF-weighted anchored phrase profile. These are zero-evidence channels when no qualifying evidence exists; absence from an incomplete corpus does not imply artistic dissimilarity. Featured and cover distinctions come from the witness-section join rather than from recovering recording roles from the category-only topology. The word feature is sparse in coverage (155,934 artists in the Test 2 feature build).
 
-### 3.2 The hypothesis was too strong
-
-Test 1 used a no-fit, four-cell contrast,
+**The hypothesis was too strong.** Test 1 used a no-fit, four-cell contrast,
 
 $$
 S=\bar R_{11}-\bar R_{10}-\bar R_{01}+\bar R_{00},
@@ -202,11 +198,9 @@ $$
 
 The original form scored held-out $R^2=0.050$ in the coupled evaluation; the fitted people exponent was approximately 0.415, not 2. An additive interaction benchmark beat the freed multiplicative form. We had not found a law of resemblance. We had found a reason to question the square.
 
-### 3.3 The product, without the veto
+### 3.2 The product, without the veto
 
-The squared product has an unfortunate property: either factor can veto the other. Why not retain the product but allow both factors to contribute independently?
-
-Let the transformed evidence be $m=\sqrt M$ and $g=G^3$. The subsequent conjecture (Test 4) was
+The squared product lets either factor veto the other. Retain the product, but allow both factors to contribute independently: with transformed evidence $m=\sqrt M$ and $g=G^3$, the subsequent conjecture (Test 4) was
 
 $$
 \begin{aligned}
@@ -225,7 +219,7 @@ $$
 \frac{\partial^2R}{\partial m\,\partial g}=1.
 $$
 
-If $M=0$, the core reduces to $G^3$; if $G=0$, it reduces to $\sqrt M$. This is quite a different proposition from Eq. (8). The additive $H$ now contributes independently; its form and placement are hypotheses too.
+If $M=0$, the core reduces to $G^3$; if $G=0$, to $\sqrt M$ — quite a different proposition from Eq. (8). The additive $H$ now contributes independently; its form and placement are hypotheses too.
 
 **Table 2. The price of giving the expression units (Test 4; the same 13,612 held-out pairs for both variants).** [4]
 
@@ -235,9 +229,9 @@ If $M=0$, the core reduces to $G^3$; if $G=0$, it reduces to $\sqrt M$. This is 
 | $a+b[(1+m)(1+g)-1]$ | 2 | 0.681 | **0.890** | 0.232 | 0.646 |
 | Additive OLS benchmark | 7 | 0.886 | — | 0.209 | — |
 
-The zero-parameter core can reach 3 whereas $R$ is in $[0,1]$. It was off by quite a bit, but a single positive scale and intercept do not change its ordering. Under the earlier partial control, those two parameters ($a\approx0.033$, $b\approx0.220$) were enough to beat the seven-parameter additive benchmark on $R^2$. No reason to complicate the expression merely to correct its units. There was reason to revisit the control.
+The zero-parameter core can reach 3 whereas $R$ is in $[0,1]$, but a single positive scale and intercept do not change its ordering: under the earlier partial control, those two parameters ($a\approx0.033$, $b\approx0.220$) were enough to beat the seven-parameter additive benchmark on $R^2$. No reason to complicate the expression merely to correct its units. There was reason to revisit the control.
 
-### 3.4 Some of the geometry was predicting itself
+### 3.3 Some of the geometry was predicting itself
 
 Let $\mathcal E_A\cap\mathcal E_B=\varnothing$ be a split of the unique unordered relationship pairs, retaining all categories of a pair together. The independent target is
 
@@ -254,9 +248,7 @@ z^B_{ij}=(M^B_{ij},G^B_{ij},F^B_{ij},C^B_{ij},W^{\rm lex}_{ij}),
 \tag{12}
 $$
 
-Crucially, area centroids and affiliations are reconstructed from $\mathbf W_B$, not from $\mathbf W_A$ or the union. The lexical feature is separately sourced. This tests relation-derived prediction, not independence from all corpus bias or from listener judgment.
-
-Earlier controls omitted the centroid restriction. The more elaborate interaction (the Test 3 hinge form) reached $R^2=0.332$ under that partially decoupled control. Test 5 rebuilt the areas within B and used a fresh artist-disjoint holdout (14,355 test pairs):
+Crucially, area centroids and affiliations are reconstructed from $\mathbf W_B$, not from $\mathbf W_A$ or the union; the lexical feature is separately sourced. This tests relation-derived prediction, not independence from all corpus bias or from listener judgment. Earlier controls omitted the centroid restriction: the more elaborate interaction (the Test 3 hinge form) reached $R^2=0.332$ under that partially decoupled control. Test 5 rebuilt the areas within B, on a fresh artist-disjoint holdout (14,355 test pairs):
 
 | Model / control | Held-out $R^2$ |
 |---|---:|
@@ -264,11 +256,9 @@ Earlier controls omitted the centroid restriction. The more elaborate interactio
 | Hinge, fully decoupled | 0.074 |
 | Tree benchmark, fully decoupled | 0.111 |
 
-The additive interaction coefficient decreased from +0.580 to +0.020 (reported interval −0.025 to +0.064). The high-$G$ cliff was substantially a consequence of how we constructed $G$. There remains evidence of a personnel effect and modest genre modulation, but the strong interaction and particular exponents are not established. Pair-bootstrap intervals from earlier tests also understate dependence among pairs sharing artists.
+The additive interaction coefficient decreased from +0.580 to +0.020 (reported interval −0.025 to +0.064). The high-$G$ cliff was substantially a consequence of how we constructed $G$. A personnel effect and modest genre modulation remain; the strong interaction and particular exponents are not established. Pair-bootstrap intervals from earlier tests also understate dependence among pairs sharing artists.
 
-### 3.5 Which part of the expression is actually important?
-
-The conjecture need not commit to a cube, and the people-alone contribution can be made smaller than the people-with-genre one. The next compact family was
+**Which part of the expression is actually important?** The conjecture need not commit to a cube, and the people-alone contribution can be made smaller than the people-with-genre one. The next compact family:
 
 $$
 \boxed{f_\phi(M,G)=\phi(G)(1+\sqrt M)+\frac{\sqrt M}{3}.}
@@ -297,13 +287,11 @@ It has the opposite curvature to $\sqrt M$: its slope increases toward 1, wherea
 
 The entire transformation search spans 0.0019 $R^2$. The complementary square root is last by explained variance and first by ordering; there is little justification for identifying the fitted power as the correct shape of genre resemblance. The intercept ($a\approx0.082$) does most of the level prediction; the core ($b\approx0.11$) contributes a small but better-ordered modulation.
 
-The assumption that genre must rise sharply before the people contribution matters was also tested explicitly. Both a power gate and a logistic gate preferred their lower boundary ($k=0.05$; threshold $\tau\approx0$). The fitted people slope rises from 0.159 to 0.344 across low-to-moderate genre bands, not at the previously suspected high-$G$ threshold. The data seem more interested in the presence of some common evidence than in the particular exponent assigned to it.
+The assumption that genre must rise sharply before the people contribution matters was also tested explicitly: both a power gate and a logistic gate preferred their lower boundary ($k=0.05$; threshold $\tau\approx0$), and the fitted people slope rises from 0.159 to 0.344 across low-to-moderate genre bands, not at the previously suspected high-$G$ threshold. The data seem more interested in the presence of some common evidence than in the particular exponent assigned to it.
 
-### 3.6 Ordering rather than explaining levels
+### 3.4 Ordering rather than explaining levels
 
-For an arithmetic interface, the task is ultimately to find artists near a point. It matters less whether an estimated resemblance is 0.63 when it ought to have been 0.67 than whether the correct artist was even retrieved.
-
-If what matters about $M$ is largely whether it is present, perhaps $\sqrt M$ is itself the wrong transformation:
+For an arithmetic interface, the task is ultimately to find artists near a point: it matters less whether an estimated resemblance is 0.63 when it ought to have been 0.67 than whether the correct artist was even retrieved. If what matters about $M$ is largely whether it is present, perhaps $\sqrt M$ is itself the wrong transformation:
 
 $$
 \boxed{\psi(M)=\frac{M}{M+\varepsilon}}
@@ -324,9 +312,7 @@ $$
 \tag{13}
 $$
 
-Unlike the original square, the saturation response admits resemblance from people alone. For positive $\varepsilon$, $\psi(0)=0$, $\psi(\varepsilon)=1/2$ and $\psi'(M)=\varepsilon/(M+\varepsilon)^2$: steep near zero without a discontinuity. In Test 6 the independently fitted $\varepsilon$ was 0.025 (versus 0.396 coupled) — a fit to a particular operationalisation, not a constant of musical resemblance. The fitted modulation is $c=0.141$, $d=0.012$, $\delta=0.0001$ (the lower bound), with $q=5.43$. Most of the personnel term is therefore independent of genre, even though the latter still contributes separately. A much narrower claim than the one we began with.
-
-The three compact shapes have a useful continuity: a product with a veto, a product with independent main effects, and a softly saturating contribution. The experiments do not establish a universal functional form — only a reason to keep investigating small, inspectable expressions rather than treating each disappointing fit as a request for more parameters.
+Unlike the original square, the saturation response admits resemblance from people alone. For positive $\varepsilon$, $\psi(0)=0$, $\psi(\varepsilon)=1/2$ and $\psi'(M)=\varepsilon/(M+\varepsilon)^2$: steep near zero without a discontinuity. In Test 6 the independently fitted $\varepsilon$ was 0.025 (versus 0.396 coupled) — a fit to a particular operationalisation, not a constant of musical resemblance. The fitted modulation is $c=0.141$, $d=0.012$, $\delta=0.0001$ (the lower bound), with $q=5.43$. Most of the personnel term is therefore independent of genre, even though the latter still contributes separately. A much narrower claim than the one we began with. The three compact shapes have a useful continuity — a product with a veto, a product with independent main effects, and a softly saturating contribution — but the experiments do not establish a universal functional form, only a reason to keep investigating small, inspectable expressions rather than treating each disappointing fit as a request for more parameters.
 
 Test 6 uses a new relationship split, a new artist split, 66,129 training pairs, and 1,050 held-out query artists with 73,137 candidate pairs. [4]
 
@@ -364,9 +350,7 @@ The coefficient is signed and need not be in $[-1,1]$. It specifies relative dis
 
 The difference vector $B-A$ depends on both operands. A target can be canonical without its direction being canonical.
 
-### 4.1 Composition
-
-For a sentence with $m$ ordered movements,
+**Composition.** For a sentence with $m$ ordered movements,
 
 $$
 \begin{aligned}
@@ -389,9 +373,7 @@ $$
 
 For example, explicitly moving an artist 25% toward $B$ and then 50% away from $C$ gives $1.125A+0.375B-0.5C$. Moving twice from the original point and adding the displacement vectors is another operation altogether. The current compiler does not implement the latter instruction by pretending that it is sequential.
 
-### 4.2 The symbols are overloaded in ordinary language, not in the evaluator
-
-The symbolic surface currently distinguishes the following operations:
+**The symbols are overloaded in ordinary language, not in the evaluator.** The symbolic surface currently distinguishes the following operations:
 
 | Surface | Vector operation |
 |---|---|
@@ -422,9 +404,7 @@ where $\mathcal X$ is the artist arithmetic space. Nearby meanings should ordina
 
 
 
-### 5.1 Evidence for such a mapping
-
-The word harvest contains 10,258,016 phrase-to-anchor records spanning 665,311 distinct phrases. Each record retains source, licence and distribution fence (891,740 ship; 9,116,417 research; 249,859 reference). Track-derived words are provisionally weighted by
+**Evidence for such a mapping.** The word harvest contains 10,258,016 phrase-to-anchor records spanning 665,311 distinct phrases. Each record retains source, licence and distribution fence (891,740 ship; 9,116,417 research; 249,859 reference). Track-derived words are provisionally weighted by
 
 $$
 w_{\rm track}=w_{\rm attribution}\cdot w_{\rm popularity}\cdot 0.85.
@@ -436,9 +416,7 @@ These are explicit reweightable priors, not properties of musical truth. An arti
 A leave-one-out area-centroid retrieval experiment (436 queries, approximate exact-profile norm estimates) ranked held-out exemplars among all 1,595,768 artists: median rank 1,976, Recall@50 12.4%, versus spectral median rank 356,656 and Recall@50 1.1%. The folk-word anchor-average baseline reached Recall@50 18.6% in a different candidate universe. These experiments suggest a means of anchoring words; none evaluates arbitrary text-to-artist prediction.
 
 
-### 5.2 A provisional bridge
-
-The current browser implementation uses MinishLab Potion-base-2M, with a 29,528-row, 64-dimensional token table quantised to signed 8-bit values and per-row scales. The entire phrase is tokenised and the non-unknown token embeddings pooled and normalised:
+**A provisional bridge.** The current browser implementation uses MinishLab Potion-base-2M, with a 29,528-row, 64-dimensional token table quantised to signed 8-bit values and per-row scales. The entire phrase is tokenised and the non-unknown token embeddings pooled and normalised:
 
 $$
 e(s)=\operatorname{unit}\left(\sum_{j\in T(s)}u_j\right).
