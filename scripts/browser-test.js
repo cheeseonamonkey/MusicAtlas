@@ -610,24 +610,41 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   cpage.on('pageerror',e=>cerrors.push(e.message));
   cpage.setDefaultTimeout(WAIT);
   const corigin='http://127.0.0.1:'+server.address().port;
-  const driveExplore=async()=>{
-   await cpage.locator('[data-mode=explore]').click();
-   await cpage.locator('#from').fill('Tom Morello');
-   await cpage.locator('#from-options button').first().click({timeout:WAIT});
-   await cpage.locator('#submit').click();
-   await cpage.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
+  const driveExplore=async(p=cpage)=>{
+   await p.locator('[data-mode=explore]').click();
+   await p.locator('#from').fill('Tom Morello');
+   await p.locator('#from-options button').first().click({timeout:WAIT});
+   await p.locator('#submit').click();
+   await p.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
   };
   await cpage.goto(corigin+'/');
   const snapID=await cpage.evaluate(async()=>(await (await fetch('api/v1/manifest.json')).json()).snapshot);
   const snapCache='musicatlas-ranges-range-v1-'+snapID;
   const cacheKeys=()=>cpage.evaluate(async name=>{const c=await caches.open(name);return (await c.keys()).map(k=>k.url)},snapCache);
-  // Warm-up starts on open, before any query: the snapshot cache
-  // appears and gains the section indexes on its own.
-  await cpage.waitForFunction(async name=>{if(!(await caches.keys()).includes(name))return false;const c=await caches.open(name);return (await c.keys()).some(k=>k.url.includes('.index.json.gz'))},snapCache,{timeout:WAIT,polling:200});
+  // (a) Page open warms NOTHING: across a settle window the server
+  // sees zero range (data-pack) requests beyond the baseline taken
+  // before this page loaded, and the snapshot cache -- if load
+  // created it at all -- holds no entries. No section index, no
+  // directory, no block is fetched before the user's first action.
+  const rangesAtLoad=metrics().rangeRequests;
+  await cpage.waitForTimeout(2500);
+  assert.equal(metrics().rangeRequests,rangesAtLoad,'page open issues no data-pack requests');
+  assert.deepEqual(await cacheKeys().catch(()=>[]),[],'page open populates no snapshot cache entries');
+  // (b) The deferred warm-up opens on the first completed compute:
+  // it caches the section structures (the profile_embedding index is
+  // proof -- the explore compute never touches that section) and
+  // popularity blocks (a profile_embedding range key), and the whole
+  // post-load transfer -- the compute's own first-run fetches plus
+  // the warm-up -- stays within the ~5 MB warm cap plus the small
+  // seed compute (the seed's warmable set is far below the cap; the
+  // cap arithmetic and the link tiers are pinned in client-test).
+  const bytesAfterLoad=metrics().transferred;
+  await driveExplore();
+  await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
   // Let warm-up settle (key count stable across polls) so the
   // reload fixtures start from a fully warmed cache.
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const n=(await c.keys()).length;const w=window.__warmSettle||(window.__warmSettle={n:-1,c:0});if(w.n===n)w.c++;else{w.n=n;w.c=0}return w.c>=2},snapCache,{timeout:WAIT,polling:400});
-  await driveExplore();
+  assert.ok(metrics().transferred-bytesAfterLoad<=6*1024*1024,'the first compute plus the deferred warm-up stay within the warm cap, moved '+(metrics().transferred-bytesAfterLoad)+' bytes');
   // (ii) Same-version reload: nothing is purged -- the snapshot
   // cache keeps its entries and a stored result survives.
   await cpage.evaluate(()=>localStorage.setItem('musicatlas-arith:v1:fixture',JSON.stringify({storedAt:Date.now(),snapshot:'x',version:'2',payload:{}})));
@@ -659,6 +676,32 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   assert.equal(dataRequests,0,'a repeated query after reload issues no snapshot-data requests');
   assert.equal(metrics().rangeRequests,rangesBefore,'a repeated query after reload fetches no ranges from the server');
   assert.deepEqual(cerrors,[]);
+  // (c) Slow link: under an emulated 3G-class connection the
+  // deferred warm-up shrinks to the structures alone -- the section
+  // indexes land (profile_embedding's index proves the structures
+  // phase ran) but no popularity blocks are warmed (a
+  // profile_embedding range key could only be warm-up's; the
+  // explore compute never touches that section) and no ranking file
+  // is fetched. If this environment does not surface the emulated
+  // class through navigator.connection, the tier logic itself is
+  // pinned in client-test instead.
+  const spage=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark'}),serrors=[];
+  spage.on('pageerror',e=>serrors.push(e.message));
+  spage.setDefaultTimeout(WAIT);
+  const scdp=await spage.context().newCDPSession(spage);
+  await scdp.send('Network.emulateNetworkConditions',{offline:false,latency:250,downloadThroughput:Math.floor(500*1024/8),uploadThroughput:Math.floor(500*1024/8)});
+  await spage.goto(corigin+'/');
+  const effType=await spage.evaluate(()=>navigator.connection&&navigator.connection.effectiveType);
+  if(effType==='3g'||effType==='2g'||effType==='slow-2g'){
+   await driveExplore(spage);
+   await spage.waitForFunction(async name=>{if(!(await caches.keys()).includes(name))return false;const c=await caches.open(name);return (await c.keys()).some(k=>k.url.includes('profile_embedding')&&k.url.includes('.index.json.gz'))},snapCache,{timeout:WAIT,polling:200});
+   await spage.waitForTimeout(2500);
+   const skeys=await spage.evaluate(async name=>{const c=await caches.open(name);return (await c.keys()).map(k=>k.url)},snapCache);
+   assert.ok(!skeys.some(u=>u.includes('profile_embedding')&&u.includes('?range=')),'a slow link warms no popularity blocks');
+   assert.ok(!skeys.some(u=>u.includes('ranking')),'a slow link warms no ranking file');
+   assert.deepEqual(serrors,[]);
+  }else console.log('slow-link stub unavailable (effectiveType='+effType+'); link tiers pinned in client-test');
+  await spage.close();
   await cpage.close();
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
