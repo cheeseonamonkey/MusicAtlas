@@ -1283,7 +1283,7 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   const nb=placed.projection.filter(p=>p.role==='neighbor');
   assert.deepEqual(nb.map(p=>p.name),['Beta','Gamma','Delta']);
   assert.ok(nb.every(p=>p.kind==='artist'&&p.tier===0&&placed.items.some(it=>it.id===p.near)),nb);
-  assert.deepEqual(placed.neighbourhood,{artists:3,words:0,points:3});
+  assert.deepEqual(placed.neighbourhood,{artists:3,words:0,fillWords:0,points:3});
   // Bare items are language even when they name a genre
   // exactly: 'metal' places as a WORD via the grounder blend
   // (the fixture grounder blends metal/jazz evenly), not as
