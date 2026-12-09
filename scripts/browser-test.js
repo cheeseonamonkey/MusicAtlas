@@ -407,6 +407,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     const fillWordsMax=Number(await wordsSlider.getAttribute('max'));
     assert.ok(fillWordsMax>=1,'the Words slider ranges over the fill words, max '+fillWordsMax);
     await setSlider('word',fillWordsMax);
+    console.log('fill state after slider raise:',await page.evaluate(()=>JSON.stringify({growth:arithProjGrowth,cap:arithProjCaps.word,payload:(arithCurrentView?.out?.projection||[]).filter(p=>p.kind==='word').map(p=>({id:p.id,role:p.role,tier:p.tier,score:p.score,exploratory:p.exploratory})),nodes:[...model.nodes.values()].filter(n=>n.kind==='word').map(n=>n.id)})),'errors so far:',errors.join(' | ')||'none');
     await page.waitForFunction(()=>[...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')&&n.exploratory===true),null,{timeout:WAIT});
     assert.match(await page.locator('#arith-result').textContent(),/dictionary/,'the panel discloses the dictionary fill');
     // Fill cost, measured on a cold page (fresh worker): the
