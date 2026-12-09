@@ -7,10 +7,24 @@
 // snapshot and the range-v1 layout. Later sessions -- and later queries in
 // this one -- are served from disk instead of the network. The cache is an
 // accelerator only: a miss, an eviction or a cache error always falls back
-// to the network, and cold behaviour is unchanged. A background warm-up
-// starts the moment the client is constructed (page open), fills idle
-// bandwidth only, and pre-caches the structures and popularity-ordered
-// blocks most likely to serve the first queries, under a hard byte cap.
+// to the network, and cold behaviour is unchanged. Page open itself
+// fetches nothing but the manifest: a small background warm-up runs only
+// after the first user operation completes, is capped at ~5 MB, shrinks
+// to the section structures alone on a slow link, and always yields the
+// scheduler to user-initiated fetches.
+// Warm-up link tiers, from a navigator.connection-shaped object:
+// 'skip' under saveData (the platform contract is that background
+// bytes are unwanted there), 'slow' on 2g/3g-class links or a
+// downlink estimate under ~2 Mbps, 'normal' otherwise -- including
+// when no signal is exposed at all.
+function warmLinkTier(connection){
+ if(!connection)return 'normal';
+ if(connection.saveData)return 'skip';
+ const et=connection.effectiveType;
+ if(et==='slow-2g'||et==='2g'||et==='3g')return 'slow';
+ if(typeof connection.downlink==='number'&&connection.downlink<2)return 'slow';
+ return 'normal';
+}
 async function graphClient(manifestURL){
  const read=async(url,options={})=>{
   const immutable=new URL(url).pathname.includes('/data/');
@@ -71,17 +85,18 @@ async function graphClient(manifestURL){
   return bytes;
  }
  const indexes=new Map(),directories=new Map(),cache=new Map(),pending=new Map(),queue=[];
- let running=0,weight=0,userRunning=0,warmRunning=0;
+ let running=0,weight=0,userRunning=0,warmRunning=0,warmMax=2;
  const schedule=(fn,warm=false)=>new Promise((resolve,reject)=>{queue.push({fn,resolve,reject,warm});pump()});
  function pump(){
-  // Warm jobs are background-only: at most two run at once, and one starts
-  // only while no user job is running or queued, so user-initiated fetches
-  // always win the scheduler and warm-up fills idle capacity alone. (A
-  // warm fetch already in flight is a single bounded range or file and
-  // finishes on its own; user jobs still get the other slots at once.)
+  // Warm jobs are background-only: at most warmMax run at once (two, or
+  // one on a slow link), and one starts only while no user job is
+  // running or queued, so user-initiated fetches always win the
+  // scheduler and warm-up fills idle capacity alone. (A warm fetch
+  // already in flight is a single bounded range or file and finishes
+  // on its own; user jobs still get the other slots at once.)
   for(let i=0;running<8&&i<queue.length;){
    const t=queue[i];
-   if(t.warm&&(warmRunning>=2||userRunning>0||queue.some(q=>!q.warm))){i++;continue}
+   if(t.warm&&(warmRunning>=warmMax||userRunning>0||queue.some(q=>!q.warm))){i++;continue}
    queue.splice(i,1);running++;if(t.warm)warmRunning++;else userRunning++;
    Promise.resolve().then(t.fn).then(t.resolve,t.reject).finally(()=>{running--;if(t.warm)warmRunning--;else userRunning--;pump()});
   }
@@ -159,24 +174,34 @@ async function graphClient(manifestURL){
   const keys=ids.map(i=>Math.floor(i/n)),data=await blocks(section,keys);
   return ids.map((i,j)=>data[j][i%n]);
  }
- // Background warm-up (see header). Order is deliberate: section indexes
- // and directories first (every query needs them, ~1.2 MB in total), then
- // the ranking file (the snapshot's own popularity signal: ListenBrainz
- // chart ranks plus per-artist graph degree), then blocks for artists in
- // popularity order -- chart rank first, degree as the hub tiebreak --
- // across the sections a first query touches (neighbourhoods, details,
- // arithmetic). Evidence sections (fact/witness/incidence) and the search
- // term blocks are left to opportunistic caching: they serve deliberate
- // follow-up clicks, not first queries. The cap counts wire bytes from
- // the section indexes; phases 1-2 are charged a flat 2.5 MB allowance
- // (measured ~2.2 MB against the live snapshot).
- const WARM_CAP=24*1024*1024;
+ // Deferred warm-up (see header). The dispatcher at the bottom calls
+ // warmUp() exactly once, after the first user operation completes --
+ // page open itself warms nothing. Order is deliberate: section indexes
+ // and directories first (every query needs them, ~1.2 MB in total),
+ // then the ranking file (the snapshot's own popularity signal:
+ // ListenBrainz chart ranks plus per-artist graph degree), then blocks
+ // for artists in popularity order -- chart rank first, degree as the
+ // hub tiebreak -- across the sections a first query touches
+ // (neighbourhoods, details, arithmetic). Evidence sections
+ // (fact/witness/incidence) and the search term blocks are left to
+ // opportunistic caching: they serve deliberate follow-up clicks, not
+ // first queries. The cap counts wire bytes from the section indexes;
+ // phases 1-2 are charged a flat 2.5 MB allowance (measured ~2.2 MB
+ // against the live snapshot), leaving ~2.5 MB for blocks. On a slow
+ // link (warmLinkTier) the warm-up stops after the structures -- no
+ // ranking, no blocks -- and runs one fetch at a time; under saveData
+ // it does not run at all.
+ const WARM_CAP=5*1024*1024;
  async function warmUp(){
   if(!await diskCache())return; // no Cache Storage (Node, private mode): nothing to warm into
-  try{if(typeof navigator!=='undefined'&&navigator.connection&&navigator.connection.saveData)return}catch{}
+  let tier='normal';
+  try{tier=warmLinkTier(typeof navigator!=='undefined'?navigator.connection:null)}catch{}
+  if(tier==='skip')return;
   try{
+   warmMax=tier==='slow'?1:2;
    for(const name of Object.keys(manifest.sections))await index(name,true).catch(()=>{});
    for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,true).catch(()=>{});
+   if(tier==='slow')return;
    let rank=null;
    if(manifest.ranking)rank=await resource(manifest.ranking,true).catch(()=>null);
    if(!rank||!Array.isArray(rank.degree))return;
@@ -211,7 +236,6 @@ async function graphClient(manifestURL){
    }
   }catch{}
  }
- warmUp();
  let catalog;
  const conceptCatalog=()=>catalog??=(read(url('../../directions.json')).then(r=>r.json()).then(d=>Object.fromEntries(d.directions.map(a=>[a.name,{...a,aliases:[...(a.aliases||[]),...(a.phrase?[a.phrase]:[])]}]))).catch(e=>{catalog=null;throw e}));
  const hasConcept=node=>node?.base?.kind==='concept'||(node?.ops||[]).some(o=>o.kind==='concept'||(o.kind==='expr'&&hasConcept(o.target)));
@@ -220,7 +244,7 @@ async function graphClient(manifestURL){
   return {metadata,weights};
  });
  const graph=createGraph({manifest,blocks,rows,directory,resource,groundConcept});
- return async(path,params={},progress)=>{
+ const dispatch=async(path,params={},progress)=>{
   switch(path){
    case '/api/stats':return graph.stats();
    case '/api/categories':return manifest.categories||null;
@@ -239,5 +263,16 @@ async function graphClient(manifestURL){
    default:throw Error('Unknown graph operation');
   }
  };
+ // The warm-up gate: it opens on the first COMPLETED user operation --
+ // a search, a compute, a browse -- and never on the app's own
+ // load-time calls (/api/stats, /api/categories) or its typing
+ // prefetches (/api/arith-context, /api/warm). One-shot per client.
+ const USER_OPS=new Set(['/api/artists','/api/profile','/api/path','/api/neighbors','/api/generate','/api/arithmetic','/api/inspect','/api/placement','/api/map-links','/api/evidence']);
+ let warmGate=false;
+ return async(path,params={},progress)=>{
+  const value=await dispatch(path,params,progress);
+  if(!warmGate&&USER_OPS.has(path)){warmGate=true;warmUp()}
+  return value;
+ };
 }
-if(typeof module!=='undefined'){globalThis.createGraph=require('./graph.js').createGraph;globalThis.Grounding=require('./grounding.js');Object.assign(globalThis,require('./relationships.js'));module.exports={graphClient}}
+if(typeof module!=='undefined'){globalThis.createGraph=require('./graph.js').createGraph;globalThis.Grounding=require('./grounding.js');Object.assign(globalThis,require('./relationships.js'));module.exports={graphClient,warmLinkTier}}
