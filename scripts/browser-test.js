@@ -306,6 +306,20 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.equal(await page.locator('#arith-result').innerHTML(),listHTML,'the Words slider leaves the list untouched');
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'a slider move never recomputes');
     assert.equal(await cacheCount(),storedBeforeSliders,'a slider move writes no cache entry');
+    // Word fill in a computed view: the seed snapshot
+    // publishes no phrase points, so the projection's word
+    // neighbourhood is dictionary blends -- present in the
+    // payload marked exploratory, on the graph when the
+    // Words slider allows, and gone at 0 like every word
+    // point. (The blend build's cost is measured on a cold
+    // page in the placement fixtures below.)
+    assert.ok(await page.evaluate(()=>arithLastRender.out.projection.some(p=>p.id.startsWith('nb-phrase:')&&p.kind==='word'&&p.exploratory===true)),'the computed projection carries dictionary fill words');
+    const fillWordMax=Number(await wordsSlider.getAttribute('max'));
+    assert.ok(fillWordMax>1,'the Words slider ranges over the concept point and the fill words, max '+fillWordMax);
+    await setSlider('word',fillWordMax);
+    await page.waitForFunction(()=>[...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
+    await setSlider('word',0);
+    await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
     // Members on the graph, still excluded from the list: the
     // Tool compute replays (cache or fresh, both reset the
     // sliders), member points start off the graph, and raising
@@ -385,6 +399,26 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await setSlider('word',0);
     await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
     assert.ok(await page.evaluate(()=>model.nodes.has('placed-phrase:annoying')&&model.nodes.has('placed-phrase:shrill')),'the Words slider at 0 leaves the placed words');
+    // Word fill around a placed set: this snapshot publishes
+    // no phrase points, so the set's word neighbourhood is
+    // dictionary blends. Raising the Words slider brings the
+    // tier-0 fill word in, the payload marks it exploratory,
+    // and the panel says the words came from the dictionary.
+    const fillWordsMax=Number(await wordsSlider.getAttribute('max'));
+    assert.ok(fillWordsMax>=1,'the Words slider ranges over the fill words, max '+fillWordsMax);
+    await setSlider('word',fillWordsMax);
+    await page.waitForFunction(()=>[...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')&&n.exploratory===true),null,{timeout:WAIT});
+    assert.match(await page.locator('#arith-result').textContent(),/dictionary/,'the panel discloses the dictionary fill');
+    // Fill cost, measured on a cold page (fresh worker): the
+    // first placement pays the one-time blend build over the
+    // whole descriptor inventory; the second reuses it.
+    // Harness numbers on the seed snapshot, not a budget.
+    const coldPage=await browser.newPage({viewport});
+    await coldPage.goto(origin+'/');
+    const coldMs=await coldPage.evaluate(async()=>{const t0=performance.now();await api('/api/placement',{items:['annoying']});return Math.round(performance.now()-t0)});
+    const warmMs=await coldPage.evaluate(async()=>{const t0=performance.now();await api('/api/placement',{items:['shrill']});return Math.round(performance.now()-t0)});
+    console.log('word fill cost (seed harness): cold placement '+coldMs+'ms, warm placement '+warmMs+'ms');
+    await coldPage.close();
     // Settings ranges: the shared visual controls reach several
     // times their old spans in the directions the renderers
     // honour. The startup values are unchanged in effect: the
