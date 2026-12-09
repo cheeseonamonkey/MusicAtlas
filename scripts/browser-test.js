@@ -306,13 +306,15 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.equal(await page.locator('#arith-result').innerHTML(),listHTML,'the Words slider leaves the list untouched');
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'a slider move never recomputes');
     assert.equal(await cacheCount(),storedBeforeSliders,'a slider move writes no cache entry');
-    // Word fill in a computed view: the seed snapshot
-    // publishes no phrase points, so the projection's word
-    // neighbourhood is dictionary blends -- present in the
-    // payload marked exploratory, on the graph when the
-    // Words slider allows, and gone at 0 like every word
-    // point. (The blend build's cost is measured on a cold
-    // page in the placement fixtures below.)
+    // Word fill in a computed view: a computed projection
+    // carries no published phrase points (those serve the
+    // results list), so its word neighbourhood is the
+    // dictionary fill -- descriptors with no published
+    // point, as blends marked exploratory in the payload,
+    // on the graph when the Words slider allows, and gone
+    // at 0 like every word point. (The blend build's cost
+    // is measured on a cold page in the placement fixtures
+    // below.)
     assert.ok(await page.evaluate(()=>arithLastRender.out.projection.some(p=>p.id.startsWith('nb-phrase:')&&p.kind==='word'&&p.exploratory===true)),'the computed projection carries dictionary fill words');
     const fillWordMax=Number(await wordsSlider.getAttribute('max'));
     assert.ok(fillWordMax>1,'the Words slider ranges over the concept point and the fill words, max '+fillWordMax);
@@ -399,17 +401,22 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await setSlider('word',0);
     await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
     assert.ok(await page.evaluate(()=>model.nodes.has('placed-phrase:annoying')&&model.nodes.has('placed-phrase:shrill')),'the Words slider at 0 leaves the placed words');
-    // Word fill around a placed set: this snapshot publishes
-    // no phrase points, so the set's word neighbourhood is
-    // dictionary blends. Raising the Words slider brings the
-    // tier-0 fill word in, the payload marks it exploratory,
-    // and the panel says the words came from the dictionary.
-    const fillWordsMax=Number(await wordsSlider.getAttribute('max'));
-    assert.ok(fillWordsMax>=1,'the Words slider ranges over the fill words, max '+fillWordsMax);
-    await setSlider('word',fillWordsMax);
-    console.log('fill state after slider raise:',await page.evaluate(()=>JSON.stringify({growth:arithProjGrowth,cap:arithProjCaps.word,payload:(arithCurrentView?.out?.projection||[]).filter(p=>p.kind==='word').map(p=>({id:p.id,role:p.role,tier:p.tier,score:p.score,exploratory:p.exploratory})),nodes:[...model.nodes.values()].filter(n=>n.kind==='word').map(n=>n.id)})),'errors so far:',errors.join(' | ')||'none');
-    await page.waitForFunction(()=>[...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')&&n.exploratory===true),null,{timeout:WAIT});
-    assert.match(await page.locator('#arith-result').textContent(),/dictionary/,'the panel discloses the dictionary fill');
+    // Word provenance around a placed set: the seed build
+    // DOES publish phrase points for its direction surfaces
+    // (the live snapshot publishes none), so published words
+    // take the word tiers first and dictionary fill tops up
+    // only what they leave -- on this set they leave no
+    // slots. Either way every word neighbour's provenance
+    // is marked: anchors for a published point, exploratory
+    // for a blend, never neither and never both. The top-up
+    // mechanics themselves are pinned exactly in
+    // arithmetic-test, where the store is controlled, and
+    // fill on the graph is pinned in the computed-view
+    // block above.
+    const wordState=await page.evaluate(()=>({words:(arithCurrentView?.out?.projection||[]).filter(p=>p.kind==='word'&&p.role==='neighbor'),fillWords:arithCurrentView?.out?.neighbourhood?.fillWords}));
+    assert.ok(wordState.words.length>=1,'the placed set has word neighbours');
+    assert.ok(wordState.words.every(p=>(p.anchors!==undefined)!==(p.exploratory===true)),'every word neighbour is marked published or exploratory: '+JSON.stringify(wordState.words.map(p=>p.id)));
+    if(wordState.fillWords>0)assert.match(await page.locator('#arith-result').textContent(),/dictionary/,'the panel discloses the dictionary fill');
     // Fill cost, measured on a cold page (fresh worker): the
     // first placement pays the one-time blend build over the
     // whole descriptor inventory; the second reuses it.
