@@ -1317,6 +1317,63 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
   assert.equal(dup.items.length,1);
   assert.deepEqual(dup.duplicates,['artist:'+uuid(0)]);
   console.log('placement fixtures passed');
+
+  // Word fill: the lexicon's descriptors as disclosed blends
+  // fill the word class of projections whose snapshot
+  // publishes no phrase points (the live condition), scored
+  // against the focus and governed as neighbourhood, never
+  // as operands. With the fixture grounder every descriptor
+  // blends metal/jazz evenly, so all four fixture descriptors
+  // share one blend point and one score (~0.7454 against
+  // Alpha) and ties break by key. Published points win: on
+  // the phrases store, 'blorp' and 'zap' are served by their
+  // published points and never appear as blends.
+  const fillDirs={metal:{seeds:[uuid(1)],descriptors:['angular','blorp','zap']},jazz:{seeds:[uuid(3)],descriptors:['smooth']}};
+  const fillWordsOf=o=>o.projection.filter(p=>p.role==='neighbor'&&p.kind==='word');
+  const fillOut=await graph.arithmetic({base:ref(0),ops:[]},fillDirs);
+  assert.deepEqual(fillWordsOf(fillOut).map(p=>p.name),['angular','blorp','smooth','zap']);
+  assert.ok(fillWordsOf(fillOut).every(p=>p.exploratory===true&&p.anchorSimilarity===1&&p.weakAnchor===false&&p.score>0.7&&p.score<0.8),fillWordsOf(fillOut));
+  // The results list is untouched by fill: identical to the
+  // same compute over directions carrying no descriptors,
+  // whose projection has no fill words at all.
+  const bareOut=await graph.arithmetic({base:ref(0),ops:[]},{metal:{seeds:[uuid(1)]},jazz:{seeds:[uuid(3)]}});
+  assert.deepEqual(fillOut.results,bareOut.results);
+  assert.deepEqual(fillWordsOf(bareOut),[]);
+  // An operand word is an input, not fill: 'angular' as a
+  // concept operand appears as the concept point only.
+  const opOut=await graph.arithmetic({base:ref(0),ops:[
+   {sign:1,kind:'concept',target:'angular',relation:'toward',magnitude:0}]},fillDirs);
+  assert.ok(opOut.projection.some(p=>p.role==='concept'),'the concept operand is on the graph');
+  assert.ok(!fillWordsOf(opOut).some(p=>p.name==='angular'),fillWordsOf(opOut));
+  // Published points win on the phrases store: computed fill
+  // keeps only the descriptors with no published point.
+  const pubFillOut=await phraseGraph.arithmetic({base:ref(0),ops:[]},fillDirs);
+  assert.deepEqual(fillWordsOf(pubFillOut).map(p=>p.name),['angular','smooth']);
+  console.log('computed word fill fixtures passed');
+
+  // Placement word fill: with no phrases section the word
+  // tiers fill from the dictionary instead of staying empty;
+  // with one, published words keep their ranks and fill tops
+  // up behind them, never duplicating a key. 'blorp' is
+  // orthogonal to the placed set and earns no published slot;
+  // 'zap' sits on Beta's column at cosine ~0.8944 to Alpha.
+  const fillPlaced=await graph.placement(['artist:'+uuid(0)],fillDirs);
+  const fillNb=fillPlaced.projection.filter(p=>p.role==='neighbor'&&p.kind==='word');
+  assert.deepEqual(fillNb.map(p=>p.name),['angular','blorp','smooth','zap']);
+  assert.deepEqual(fillNb.map(p=>p.tier),[0,1,1,1]);
+  assert.ok(fillNb.every(p=>p.exploratory===true&&p.anchorSimilarity===1&&p.near===uuid(0)),fillNb);
+  assert.equal(fillPlaced.neighbourhood.words,4);
+  assert.equal(fillPlaced.neighbourhood.fillWords,4);
+  const pubPlaced=await phraseGraph.placement(['artist:'+uuid(0)],fillDirs);
+  const pubNb=pubPlaced.projection.filter(p=>p.role==='neighbor'&&p.kind==='word');
+  assert.deepEqual(pubNb.map(p=>p.name),['zap','angular','smooth']);
+  assert.deepEqual(pubNb.map(p=>p.tier),[0,1,1]);
+  assert.equal(pubNb[0].anchors,3);
+  assert.equal(pubNb[0].exploratory,undefined);
+  assert.ok(pubNb.slice(1).every(p=>p.exploratory===true));
+  assert.equal(pubPlaced.neighbourhood.words,3);
+  assert.equal(pubPlaced.neighbourhood.fillWords,2);
+  console.log('placement word fill fixtures passed');
   // Item 5 instrumentation: the payload carries the phase split
   // (finite rounded milliseconds; the in-memory fixture store
   // makes them ~0 -- they are structural here, not a benchmark),
