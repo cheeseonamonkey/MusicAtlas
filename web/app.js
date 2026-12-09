@@ -278,7 +278,16 @@ function selectNode(id){
  const n=model.nodes.get(id);if(!n)return;selectedID=id;viewer.select(id);inspect();
  const panel=$('detail');panel.replaceChildren(el('strong',n.name));
  if(n.type||n.disambiguation)panel.append(el('small',[n.type,n.disambiguation].filter(x=>x&&x!=='Unknown').join(' · ')));
- if(n.virtual){panel.append(el('p',n.role==='result'?'Computed expression point, not an artist.':'Embedded semantic target, not an artist.'));return}
+ if(n.virtual){
+  panel.append(el('p',n.role==='result'?'Computed expression point, not an artist.':'Embedded semantic target, not an artist.'));
+  // A word or area point selected on the graph inspects like
+  // the same point in the results list -- the differential is
+  // one tap away, not a dead end. The result point is the
+  // expression itself and has no differential to show.
+  if(model.projection&&n.kind==='genre')panel.append(button('Inspect',()=>openInspector({kind:'area',name:n.name})));
+  else if(model.projection&&(n.kind==='word'||n.role==='concept'))panel.append(button('Inspect',()=>openInspector({kind:'phrase',surface:n.name})));
+  return;
+ }
  if(model.projection){
   panel.append(listen(n.name),button('Explore artist',()=>searchArtist(n)));
   if(!n.virtual)panel.append(button('Embed neighbourhood',()=>embedNeighbourhood(n)));
@@ -815,7 +824,10 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  // toggle on they are listed, and the line goes away -- the
  // pressed toggle is the disclosure.
  const members=visible.filter(a=>memberIds.has(a.id)),listed=arithMemberFilter?visible:visible.filter(a=>!memberIds.has(a.id));
- if(!listed.length)panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the classes currently shown.'));
+ // When members explain the empty list on their own, the
+ // members line below is the whole story -- a generic "No
+ // neighbours found" above it would contradict it.
+ if(!listed.length&&!(members.length&&!arithMemberFilter))panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the classes currently shown.'));
  // Relevance floor: anything under a quarter of the top score is
  // the sparse tail, not a neighbour -- set it apart so a low score
  // does not read as a finding next to a high one.
