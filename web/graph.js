@@ -919,6 +919,26 @@ function createGraph(store){
    ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
    {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
+  // Word fill (see descriptorFillPoints above): the word
+  // class of the projection's neighbourhood. Descriptor
+  // blends scored against the result with the same joint
+  // cosine as everything else here, positive only, capped at
+  // FILL_WORD_CAP, the expression's own operands excluded
+  // exactly as the mixed-class merge below excludes them.
+  // Tierless, like the computed neighbourhood's artists --
+  // the Words density slider governs them. The results list
+  // is untouched: fill lives in the projection only.
+  {
+   const exclude=new Set([...operandPhrases,...[...operandAreas].map(phraseNorm)]);
+   const fillScored=[];
+   for(const f of await fillWordPoints(directions,exclude)){
+    const s=cosOf(v,f.point);
+    if(s>0)fillScored.push([f,s]);
+   }
+   fillScored.sort((a,b)=>b[1]-a[1]||(a[0].key<b[0].key?-1:1));
+   for(const [f,s] of fillScored.slice(0,FILL_WORD_CAP))
+    points.push({id:'nb-phrase:'+f.key,name:f.key,role:'neighbor',kind:'word',virtual:true,score:Math.round(s*10000)/10000,exploratory:true,anchorSimilarity:Math.round(f.similarity*10000)/10000,weakAnchor:f.weakAnchor,vector:f.point});
+  }
   // Area affiliation for the projection: each displayed point's
   // strongest area, by the same joint cosine used everywhere else,
   // over the direction centroids (areaCentroid caches them; the
@@ -1158,7 +1178,9 @@ function createGraph(store){
  // any placed point or the centroid, kept positive-only, and
  // dealt into growth tiers by rank: artists 4 / +6 / +30
  // (cumulative 4, 10, 40), words 1 / +3 / +8 (cumulative 1, 4,
- // 12) when a phrases section is published.
+ // 12) -- published phrase points first, topped up with
+ // descriptor blends (see descriptorFillPoints) when the
+ // published words run short or no phrases section exists.
  const PLACEMENT_NB_TIERS=[4,10,40],PLACEMENT_NB_WORD_TIERS=[1,4,12];
  const nbTier=(rank,caps)=>rank<caps[0]?0:rank<caps[1]?1:2;
  // The grounder blend as a POINT for placement: the same report
@@ -1192,6 +1214,58 @@ function createGraph(store){
   const point={idx:acc.idx,val:acc.val,sig};
   if(!hnorm(point))return null;
   return {point,similarity,weakAnchor:weakAnchorFor(similarity),areas:used};
+ }
+ // --- Descriptor word fill ---
+ // The dictionary the snapshot may not publish: a build with
+ // no phrases section carries no word points at all, so
+ // projections fill with artists alone and the word class is
+ // empty on the map. The lexicon's descriptor inventory --
+ // the directions' descriptor lists, 454 distinct surfaces in
+ // the shipped catalog -- is already client-side (the worker's
+ // concept catalog), and every descriptor can be given the
+ // placement blend treatment above: a grounder blend over
+ // area centroids, disclosed as exploratory with its anchor
+ // similarity, never posing as a published point. The blends
+ // are deterministic per directions catalog, so they are
+ // built once and cached in the closure (keyed by a signature
+ // of the catalog's seeds and descriptors); scoring them
+ // against a projection's focus is then one sparse cosine
+ // each. Published phrase points WIN: a descriptor whose
+ // normalised key has a published point is never filled --
+ // the published point serves it, exactly as before.
+ const FILL_WORD_CAP=12;
+ let fillCache=null;
+ function descriptorInventory(directions){
+  const byKey=new Map();
+  for(const dir of Object.values(directions||{}))
+   for(const surface of dir?.descriptors||[]){
+    const key=phraseNorm(surface);
+    if(key&&!byKey.has(key))byKey.set(key,surface);
+   }
+  return byKey;
+ }
+ async function descriptorFillPoints(directions){
+  const inventory=descriptorInventory(directions);
+  if(!inventory.size)return [];
+  const signature=JSON.stringify(Object.keys(directions||{}).sort().map(name=>[name,directions[name]?.seeds||[],directions[name]?.descriptors||[]]));
+  if(fillCache?.signature===signature)return fillCache.points;
+  const points=[];
+  for(const [key,surface] of inventory){
+   const blend=await placementBlend(surface,directions);
+   if(blend)points.push({key,point:blend.point,similarity:blend.similarity,weakAnchor:blend.weakAnchor});
+  }
+  fillCache={signature,points};
+  return points;
+ }
+ // The fill candidates for one projection: every descriptor
+ // blend minus the words a published point already serves
+ // (dedupe by normalised key) and minus the caller's
+ // exclusions (operands, placed points -- inputs, not fill).
+ async function fillWordPoints(directions,exclude){
+  const published=await inspectPhrases();
+  const publishedKeys=published?new Set(published.map(p=>p.key)):null;
+  const all=await descriptorFillPoints(directions);
+  return all.filter(f=>!(publishedKeys&&publishedKeys.has(f.key))&&!exclude.has(f.key));
  }
  async function placement(values,directions={},progress=()=>{}){
   const profileSection=manifest.sections.profile_embedding;
@@ -1331,6 +1405,17 @@ function createGraph(store){
     nbPoints.push(p);
    });
    const phrases=await inspectPhrases();
+   // The word neighbourhood, published first: published
+   // phrase points keep the ranks their scores earn, exactly
+   // as before, and descriptor word fill (see
+   // descriptorFillPoints) tops up the slots of the same
+   // growth tiers they leave -- so a snapshot with no phrases
+   // section still gets its 1 / 4 / 12 words, as disclosed
+   // blends, and a snapshot with one behaves as it always
+   // did unless its published words run short. Fill is
+   // scored like the published words: best joint cosine to
+   // any placed point, positive only.
+   const wordNb=[];
    if(phrases){
     const scoredP=[];
     for(const p of phrases){
@@ -1340,10 +1425,22 @@ function createGraph(store){
      if(best>0&&near)scoredP.push({key:p.key,score:best,near,point:p.point,anchors:p.anchors});
     }
     scoredP.sort((a,b)=>b.score-a.score);
-    scoredP.slice(0,PLACEMENT_NB_WORD_TIERS[2]).forEach((e,i)=>{
-     nbPoints.push({id:'nb-phrase:'+e.key,name:e.key,role:'neighbor',kind:'word',virtual:true,score:round(e.score),tier:nbTier(i,PLACEMENT_NB_WORD_TIERS),near:e.near,anchors:e.anchors,vector:hclone(e.point)});
-    });
+    for(const e of scoredP)
+     wordNb.push({id:'nb-phrase:'+e.key,name:e.key,role:'neighbor',kind:'word',virtual:true,score:round(e.score),near:e.near,anchors:e.anchors,vector:hclone(e.point)});
    }
+   {
+    const exclude=new Set([...placedKeys,...items.map(it=>phraseNorm(it.name))]);
+    const scoredF=[];
+    for(const f of await fillWordPoints(directions,exclude)){
+     let best=0,near=null;
+     for(const it of items){const s=cosOf(f.point,it.point.vector);if(s>best){best=s;near=it.point.id}}
+     if(best>0&&near)scoredF.push({key:f.key,score:best,near,point:f.point,similarity:f.similarity,weakAnchor:f.weakAnchor});
+    }
+    scoredF.sort((a,b)=>b.score-a.score||(a.key<b.key?-1:1));
+    for(const e of scoredF)
+     wordNb.push({id:'nb-phrase:'+e.key,name:e.key,role:'neighbor',kind:'word',virtual:true,score:round(e.score),near:e.near,exploratory:true,anchorSimilarity:round(e.similarity),weakAnchor:e.weakAnchor,vector:hclone(e.point)});
+   }
+   wordNb.slice(0,PLACEMENT_NB_WORD_TIERS[2]).forEach((p,i)=>{p.tier=nbTier(i,PLACEMENT_NB_WORD_TIERS);nbPoints.push(p)});
    // Neighbourhood points carry area affiliations like placed
    // points, so the area shading treats them as citizens.
    for(const p of nbPoints){
@@ -1352,7 +1449,7 @@ function createGraph(store){
     if(top&&top.score>.05){p.area=top.name;p.areaScore=round(top.score)}
    }
   }
-  const neighbourhood={artists:nbPoints.filter(p=>p.kind==='artist').length,words:nbPoints.filter(p=>p.kind==='word').length,points:nbPoints.length};
+  const neighbourhood={artists:nbPoints.filter(p=>p.kind==='artist').length,words:nbPoints.filter(p=>p.kind==='word').length,fillWords:nbPoints.filter(p=>p.kind==='word'&&p.exploratory).length,points:nbPoints.length};
   const projection=projectPoints([...items.map(it=>it.point),...nbPoints]);
   return {available:true,placement:true,items:items.map(({point,aff,ordinal,...rest})=>({...rest,id:point.id})),unresolved,duplicates,pairs,links,comparisons,centroid,spread,neighbourhood,projection};
  }
