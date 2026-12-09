@@ -320,6 +320,21 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(fillWordMax>1,'the Words slider ranges over the concept point and the fill words, max '+fillWordMax);
     await setSlider('word',fillWordMax);
     await page.waitForFunction(()=>[...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
+    // A word point selected on the graph is not a dead end:
+    // its detail panel offers the same inspector the list
+    // rows open, and the inspector names the word and shows
+    // its differential. A fill word has no published point,
+    // so it lands on the exploratory blend, disclosed as one.
+    const fillID=await page.evaluate(()=>[...model.nodes.values()].find(n=>n.id.startsWith('nb-phrase:')).id);
+    await page.evaluate(id=>selectNode(id),fillID);
+    const inspectBtn=page.locator('#detail').getByRole('button',{name:'Inspect',exact:true});
+    await inspectBtn.waitFor({timeout:WAIT});
+    await inspectBtn.click();
+    await page.waitForFunction(()=>{const d=document.querySelector('#inspector');return d.open&&!document.querySelector('#inspector-body').textContent.includes('Computing the differential')},null,{timeout:WAIT});
+    assert.match(await page.locator('#inspector-title').textContent(),/^Word: /,'the inspector names the selected word');
+    assert.match(await page.locator('#inspector-body').textContent(),/exploratory/i,'a fill word inspects as the exploratory blend it is');
+    await page.locator('#inspector').getByRole('button',{name:'Close',exact:true}).click();
+    assert.equal(await page.evaluate(()=>document.querySelector('#inspector').open),false,'the inspector closes');
     await setSlider('word',0);
     await page.waitForFunction(()=>![...model.nodes.values()].some(n=>n.id.startsWith('nb-phrase:')),null,{timeout:WAIT});
     // Members on the graph, still excluded from the list: the
