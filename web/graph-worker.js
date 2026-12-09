@@ -1,8 +1,11 @@
 importScripts(...['relationships.js','grounding.js','graph.js','graph-client.js'].map(p=>p+self.location.search));
 // Construct the client at worker start (page open), not at the first
-// query: the manifest fetch, the snapshot cache sweep and the background
-// warm-up all begin immediately. A failed construction still retries
-// lazily on the next message via the ||= below.
+// query. Its only load-time fetch is the manifest -- the app's own
+// stats call would construct it at load anyway -- and the snapshot
+// cache sweep is local storage only. The background warm-up does NOT
+// start here: the client gates it on the first completed user
+// operation. A failed construction still retries lazily on the next
+// message via the ||= below.
 let client=graphClient(new URL('api/v1/manifest.json',self.location.href)).catch(e=>{client=undefined;throw e});
 const active=new Map();
 self.onmessage=async ({data:{id,path,params,cancel}})=>{
