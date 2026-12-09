@@ -149,6 +149,9 @@ function exportCSV() {
   a.href = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
   a.download = "musicatlas-labels-" + (store.rater || "anonymous") + ".csv";
   a.click(); URL.revokeObjectURL(a.href);
+  if (window.goatcounter && window.goatcounter.count) {
+    window.goatcounter.count({path: 'label-export', title: 'Label CSV exported', event: true});
+  }
 }
 function parseCSV(text) {
   const rows = []; let row = [], cur = "", q = false;
