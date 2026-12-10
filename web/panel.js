@@ -61,7 +61,7 @@ function persistPrefs(){
 }
 window.MASearchPrefs=()=>Object.freeze({expansion:prefs.expansion,rescore:prefs.rescore});
 window.MAPreloadMB=()=>prefs.preloadMB;
-window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+if(document.querySelector('meta[name="static-graph"]'))window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
 function syncPrefControls(){
  if($('pref-expansion'))$('pref-expansion').value=String(prefs.expansion);
  if($('pref-rescore'))$('pref-rescore').value=String(prefs.rescore);
@@ -87,7 +87,7 @@ function bindPref(id,key,parse){
  el.addEventListener('change',()=>{
   prefs[key]=parse(el.value);
   const saved=persistPrefs();
-  if(key==='preloadMB')window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+  if(key==='preloadMB')if(document.querySelector('meta[name="static-graph"]'))window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
   log('prefs',key+' = '+prefs[key]+(saved?'':' (session only)'));
   ctlFeedback(el,saved?'saved':'session only');
  });
