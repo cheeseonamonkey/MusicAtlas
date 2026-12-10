@@ -634,34 +634,52 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    await p.locator('#submit').click();
    await p.locator('#result h2').getByText('Tom Morello',{exact:true}).waitFor({timeout:WAIT});
   };
+  const rangesBeforeOpen=metrics().rangeRequests;
   await cpage.goto(corigin+'/');
   const snapID=await cpage.evaluate(async()=>(await (await fetch('api/v1/manifest.json')).json()).snapshot);
   const snapCache='musicatlas-ranges-range-v1-'+snapID;
   const cacheKeys=()=>cpage.evaluate(async name=>{const c=await caches.open(name);return (await c.keys()).map(k=>k.url)},snapCache);
-  // (a) Page open warms NOTHING: across a settle window the server
-  // sees zero range (data-pack) requests beyond the baseline taken
-  // before this page loaded, and the snapshot cache -- if load
-  // created it at all -- holds no entries. No section index, no
-  // directory, no block is fetched before the user's first action.
-  const rangesAtLoad=metrics().rangeRequests;
+  // (a) Page open starts the first-open index preload (user
+  // decision, 2026-12-09, revised): with no user action at all,
+  // the preload populates the snapshot cache -- the section
+  // structures, then profile_embedding/signals block pairs in
+  // popularity order -- and records its progress in the
+  // ma-preload.json sentinel the page polls for the status line.
+  // The preload is one-time per snapshot: once the sentinel
+  // reads done, a reload issues no further data-pack requests.
+  const preloadSentinel=()=>cpage.evaluate(async name=>{
+   const c=await caches.open(name);
+   const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));
+   if(!key)return null;
+   const hit=await c.match(key);
+   return hit?await hit.json():null;
+  },snapCache);
+  await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('ma-preload.json'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))&&ks.some(u=>u.includes('signals')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
+  await cpage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true},snapCache,{timeout:WAIT,polling:200});
+  const sentinel=await preloadSentinel();
+  assert.equal(sentinel.snapshot,snapID,'the preload sentinel is keyed to this snapshot');
+  assert.equal(sentinel.target,48*1024*1024,'the preload target is the shipped default size');
+  const rangesAfterPreload=metrics().rangeRequests;
+  assert.ok(rangesAfterPreload>rangesBeforeOpen,'page open issues data-pack requests for the preload');
+  await cpage.reload();
   await cpage.waitForTimeout(2500);
-  assert.equal(metrics().rangeRequests,rangesAtLoad,'page open issues no data-pack requests');
-  assert.deepEqual(await cacheKeys().catch(()=>[]),[],'page open populates no snapshot cache entries');
-  // (b) The deferred warm-up opens on the first completed compute:
-  // it caches the section structures (the profile_embedding index is
-  // proof -- the explore compute never touches that section) and
-  // popularity blocks (a profile_embedding range key), and the whole
-  // post-load transfer -- the compute's own first-run fetches plus
-  // the warm-up -- stays within the ~5 MB warm cap plus the small
-  // seed compute (the seed's warmable set is far below the cap; the
-  // cap arithmetic and the link tiers are pinned in client-test).
+  assert.equal(metrics().rangeRequests,rangesAfterPreload,'a completed preload does not re-run on reload');
+  assert.equal((await preloadSentinel()).done,true,'the preload sentinel survives the reload, still done');
+  // (b) The first compute reuses the preloaded index: the section
+  // structures (the profile_embedding index is proof -- the explore
+  // compute never touches that section) and popularity blocks (a
+  // profile_embedding range key) are already in the cache from the
+  // page-open preload, and the compute's own post-load transfer
+  // stays within the ~6 MB bound the old deferred warm-up was
+  // capped at -- now bounding what a first compute still fetches
+  // for itself on top of the preload.
   const bytesAfterLoad=metrics().transferred;
   await driveExplore();
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
-  // Let warm-up settle (key count stable across polls) so the
+  // Let the cache settle (key count stable across polls) so the
   // reload fixtures start from a fully warmed cache.
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const n=(await c.keys()).length;const w=window.__warmSettle||(window.__warmSettle={n:-1,c:0});if(w.n===n)w.c++;else{w.n=n;w.c=0}return w.c>=2},snapCache,{timeout:WAIT,polling:400});
-  assert.ok(metrics().transferred-bytesAfterLoad<=6*1024*1024,'the first compute plus the deferred warm-up stay within the warm cap, moved '+(metrics().transferred-bytesAfterLoad)+' bytes');
+  assert.ok(metrics().transferred-bytesAfterLoad<=6*1024*1024,'the first compute, reusing the preloaded index, stays within the transfer bound, moved '+(metrics().transferred-bytesAfterLoad)+' bytes');
   // (ii) Same-version reload: nothing is purged -- the snapshot
   // cache keeps its entries and a stored result survives.
   await cpage.evaluate(()=>localStorage.setItem('musicatlas-arith:v1:fixture',JSON.stringify({storedAt:Date.now(),snapshot:'x',version:'2',payload:{}})));
@@ -694,30 +712,25 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   assert.equal(metrics().rangeRequests,rangesBefore,'a repeated query after reload fetches no ranges from the server');
   assert.deepEqual(cerrors,[]);
   // (c) Slow link: under an emulated 3G-class connection the
-  // deferred warm-up shrinks to the structures alone -- the section
-  // indexes land (profile_embedding's index proves the structures
-  // phase ran) but no popularity blocks are warmed (a
-  // profile_embedding range key could only be warm-up's; the
-  // explore compute never touches that section) and no ranking file
-  // is fetched. If this environment does not surface the emulated
-  // class through navigator.connection, the tier logic itself is
-  // pinned in client-test instead.
+  // preload does NOT shrink -- the chosen size is the size on
+  // every link (user decision, 2026-12-09: only up, never down;
+  // slow links are handled by the progress display and by
+  // resumability). The structures land AND the popularity blocks
+  // land (a profile_embedding range key could only be the
+  // preload's; the explore compute never touches that section),
+  // and the sentinel records the full default target. The
+  // assertions hold whether or not this environment surfaces the
+  // emulated class through navigator.connection, because the
+  // tier no longer changes the size.
   const spage=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark'}),serrors=[];
   spage.on('pageerror',e=>serrors.push(e.message));
   spage.setDefaultTimeout(WAIT);
   const scdp=await spage.context().newCDPSession(spage);
   await scdp.send('Network.emulateNetworkConditions',{offline:false,latency:250,downloadThroughput:Math.floor(500*1024/8),uploadThroughput:Math.floor(500*1024/8)});
   await spage.goto(corigin+'/');
-  const effType=await spage.evaluate(()=>navigator.connection&&navigator.connection.effectiveType);
-  if(effType==='3g'||effType==='2g'||effType==='slow-2g'){
-   await driveExplore(spage);
-   await spage.waitForFunction(async name=>{if(!(await caches.keys()).includes(name))return false;const c=await caches.open(name);return (await c.keys()).some(k=>k.url.includes('profile_embedding')&&k.url.includes('.index.json.gz'))},snapCache,{timeout:WAIT,polling:200});
-   await spage.waitForTimeout(2500);
-   const skeys=await spage.evaluate(async name=>{const c=await caches.open(name);return (await c.keys()).map(k=>k.url)},snapCache);
-   assert.ok(!skeys.some(u=>u.includes('profile_embedding')&&u.includes('?range=')),'a slow link warms no popularity blocks');
-   assert.ok(!skeys.some(u=>u.includes('ranking')),'a slow link warms no ranking file');
-   assert.deepEqual(serrors,[]);
-  }else console.log('slow-link stub unavailable (effectiveType='+effType+'); link tiers pinned in client-test');
+  await spage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
+  await spage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true&&s.target===48*1024*1024},snapCache,{timeout:WAIT,polling:200});
+  assert.deepEqual(serrors,[]);
   await spage.close();
   await cpage.close();
  }finally{await browser.close();server.close()}
