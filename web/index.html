@@ -41,7 +41,7 @@
 <section id="arith-result" aria-live="polite"></section>
 </section>
 <section id="result" aria-live="polite"></section>
-<div class="status-line"><div id="status" role="status" aria-live="polite"></div><span id="preload-status" class="prog" aria-live="polite"></span><label class="fast-inline" id="fast-slot" hidden title="Approximate mode: a smaller candidate pool, one-seed genre areas, no word fill. Measured on the live snapshot (cold first run): about 3x fewer bytes -- 3.9 MB against 13.0 MB -- and the top 10 matched the exact search 8 times out of 10 on the reference query."><input id="fast-mode" type="checkbox"> Fast <small>(less to download, slightly less exact)</small></label></div>
+<div class="status-line"><div id="status" role="status" aria-live="polite"></div><span id="preload-status" class="prog" aria-live="polite"></span></div>
 <div id="map-tools" hidden>
 <div id="dimension" role="group" aria-label="Map dimension"><button type="button" data-dimension="2D" aria-pressed="true">2D</button><button type="button" data-dimension="3D" aria-pressed="false">3D</button></div>
 <span id="proj-legend" hidden><span class="proj-chip area-chip" id="proj-area-chip">Genre area</span><span class="proj-chip member-chip" id="proj-member-chip">Member of the base</span></span>
@@ -84,19 +84,18 @@
 <label>Label size <input id="label-size" type="range" min="0.3" max="4" step="0.1" value="1"></label>
 </div></details>
 </details>
-<details id="perf-settings"><summary>Performance</summary>
+<details id="perf-settings"><summary>Performance <small id="perf-summary"></small></summary>
 <div>
-<label title="Profile rows are truncated to this many entries once, as they download into the shared index. Exact and Fast score against the same index; Fast never uses lower-fidelity data. Data already stored stays full-fidelity, so raising this later needs no re-download; lowering it applies as blocks load, fully on the next visit.">Index profile width <select id="pref-quant"><option value="0">Full</option><option value="128">128</option><option value="96">96</option><option value="64">64</option><option value="48">48</option><option value="32">32</option></select></label>
-<small id="quant-note" class="settings-note"></small>
+<label class="fast-inline" id="fast-slot" hidden title="Less to download, slightly less exact: Fast searches less hard over the same index -- a narrower candidate funnel and a shallower re-score -- never lower-fidelity data."><input id="fast-mode" type="checkbox"> Fast <small>(less to download, slightly less exact)</small></label>
 <small class="settings-note">Fast mode uses this same index. It saves by searching less -- a narrower candidate funnel and a shallower exact re-score -- never by scoring against lower-fidelity data.</small>
-<label title="How much of the snapshot index the page downloads once, in the background, the first time it opens. Progress shows on the status line; a computation you start always takes priority, and later visits reuse the download.">First-open index download <select id="pref-preload"><option value="0">Off</option><option value="16">~16 MB</option><option value="24" selected>~24 MB</option><option value="40">~40 MB</option></select></label>
+<label title="How much of the snapshot index the page downloads once, in the background, the first time it opens. The size is the size on every link; progress shows on the status line, a computation you start always takes priority, and later visits reuse the download.">First-open index download <select id="pref-preload"><option value="0">Off</option><option value="32">~32 MB</option><option value="48" selected>~48 MB</option><option value="100">~100 MB</option></select></label>
 </div>
 <details id="perf-advanced"><summary>Performance Advanced</summary><div>
 <label title="Scales the candidate pool: support columns, topology origins and the block budget. Search effort only -- the data scored against is unchanged.">Candidate expansion <select id="pref-expansion"><option value="0.5">Compact (x0.5)</option><option value="1" selected>Standard (x1)</option><option value="1.5">Wide (x1.5)</option></select></label>
 <label title="Fast mode only: how many coarse-pass candidates earn an exact re-score. Reported scores are always the re-score's true cosines.">Fast re-score depth <select id="pref-rescore"><option value="60">60</option><option value="120" selected>120</option><option value="240">240</option></select></label>
 </div></details>
 </details>
-<details id="data-settings"><summary>Data</summary>
+<details id="data-settings"><summary>Data <small id="data-summary"></small></summary>
 <div>
 <p id="preload-detail" class="settings-note">Index: checking what is stored on this device...</p>
 <div class="knobs"><button id="download-more" type="button">Download more of the index</button><button id="clear-data" type="button">Clear cache &amp; site data</button></div>
