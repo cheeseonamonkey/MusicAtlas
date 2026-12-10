@@ -41,7 +41,7 @@ The notation distinguishes evidence, geometry and the language compiler. In part
 
 The graph tells us that two artists participated in a relationship. It does not tell us that every relationship is equally informative of resemblance. A cover can be evidence of regard without being good evidence of stylistic proximity.
 
-For the snapshot described in [1], let
+For the snapshot described in [1] — the relationships are those of the deposited MusicAtlas dataset [9] — let
 
 $$
 W_{ij}=\max\big(\{w_c:(i,j)\in E_c\}\cup\{0\}\big),
@@ -314,11 +314,11 @@ $$
 
 Unlike the original square, the saturation response admits resemblance from people alone. For positive $\varepsilon$, $\psi(0)=0$, $\psi(\varepsilon)=1/2$ and $\psi'(M)=\varepsilon/(M+\varepsilon)^2$: steep near zero without a discontinuity. In Test 6 the independently fitted $\varepsilon$ was 0.025 (versus 0.396 coupled) — a fit to a particular operationalisation, not a constant of musical resemblance. The fitted modulation is $c=0.141$, $d=0.012$, $\delta=0.0001$ (the lower bound), with $q=5.43$. Most of the personnel term is therefore independent of genre, even though the latter still contributes separately. A much narrower claim than the one we began with. The three compact shapes have a useful continuity — a product with a veto, a product with independent main effects, and a softly saturating contribution — but the experiments do not establish a universal functional form, only a reason to keep investigating small, inspectable expressions rather than treating each disappointing fit as a request for more parameters.
 
-Test 6 uses a new relationship split, a new artist split, 66,129 training pairs, and 1,050 held-out query artists with 73,137 candidate pairs. [4]
+Test 6 uses a new relationship split, a new artist split, 66,129 fitting pairs, and 1,050 held-out query artists with 73,137 candidate pairs. [4]
 
-**Table 4. Per-artist ordering versus independent level prediction.** NDCG uses profile cosine as relevance; the independent $R^2$ column is on the enriched training pairs, not the retrieval panel.
+**Table 4. Per-artist ordering versus independent level prediction.** NDCG uses profile cosine as relevance; the independent $R^2$ column is on the enriched fitting pairs, not the retrieval panel.
 
-| Model | Coupled NDCG@10 | Independent $R^2$ (train) | Independent NDCG@10 |
+| Model | Coupled NDCG@10 | Independent $R^2$ (fit split) | Independent NDCG@10 |
 |---|---:|---:|---:|
 | Rational saturation | **0.748** | 0.073 | **0.286** |
 | Ratio ($G^3$) | 0.716 | 0.050 | 0.281 |
@@ -436,7 +436,7 @@ t(s)&=\frac{\sum_{g\in J_{\rm valid}(s)}\omega_g(s)\mu_g}
 \tag{19}
 $$
 
-A coverage mass below 0.5 causes abstention. The five-area cap, temperature 8 and coverage threshold are implementation choices. These weights are not probabilities that the phrase belongs to the genres, and coverage is not semantic confidence. Distinct text vectors can still project to the same musical point; bag-of-token pooling cannot adequately distinguish all changes in order, scope or negation. Eq. (19) supplies a small working bridge, not a finished geometry. A jointly trained, evidence-anchored mapping over artists, people, words and areas remains an open research task; adding more synonyms to a fixed catalogue is not equivalent to learning it.
+A coverage mass below 0.5 causes abstention. The five-area cap, temperature 8 and coverage threshold are implementation choices. These weights are not probabilities that the phrase belongs to the genres, and coverage is not semantic confidence. Distinct text vectors can still project to the same musical point; bag-of-token pooling cannot adequately distinguish all changes in order, scope or negation. Eq. (19) supplies a small working bridge, not a finished geometry. No single evidence-anchored map over artists, people, words and areas exists yet; adding more synonyms to a fixed catalogue is not a substitute for building one.
 
 ## 6. Point and dose
 
@@ -450,7 +450,7 @@ $$
 
 where $o$ identifies the origin span, $r_j$ the relation, $\tau_j$ the target span, $\widehat\alpha_j$ an estimated dose and $\eta_j$ its provenance or abstention state. Grounding subsequently resolves the spans to points. Plain descriptive clauses are embedded as phrases rather than resolved as artist names; explicit likeness and symbolic artist operands permit artist resolution. Hinges such as “but,” “if” and “except” help establish roles, but need not introduce a vector operation themselves.
 
-The proposed Lucero compiler separates span tagging, relation prediction, signed magnitude and abstention. Its synthetic corpus v1 contains 150,000 train, 15,000 development and 15,000 test records, plus 846 grounding records, with explicit artist, concept-family and template holdouts. [6] The browser currently uses a grammar-guided parser, not the experimental trained compiler. In the compact compiler experiments, a 112,236-parameter candidate achieved exact span accuracy of 0.99125 on synthetic development data but end-to-end graph accuracy at 0.1 dose tolerance of only 0.5025; explicit slot-local numeric evidence reduced exact-dose MAE from 0.15861 to 0.0000125 on completely extracted graphs — the deterministic evidence beat the tested learned gate. These are inspected synthetic sets, not natural-query or human-dose validation. A fixture replay compiled 5,046 supported sequential graphs exactly and abstained on 954 unsupported common-origin sums. [6]
+The proposed Lucero compiler separates span tagging, relation prediction, signed magnitude and abstention. Its synthetic corpus v1 is split 150,000 / 15,000 / 15,000 across its three partitions, plus 846 grounding records, with explicit artist, concept-family and template holdouts. [6] The browser currently uses a grammar-guided parser, not the experimental candidate compiler. In the compact compiler experiments, a 112,236-parameter candidate achieved exact span accuracy of 0.99125 on synthetic development data but end-to-end graph accuracy at 0.1 dose tolerance of only 0.5025; explicit slot-local numeric evidence reduced exact-dose MAE from 0.15861 to 0.0000125 on completely extracted graphs — the deterministic evidence beat the candidate's gate. These are inspected synthetic sets, not natural-query or human-dose validation. A fixture replay compiled 5,046 supported sequential graphs exactly and abstained on 954 unsupported common-origin sums. [6]
 
 ### 6.1 Thirty percent of what?
 
@@ -469,7 +469,7 @@ $$
 
 Here $\operatorname{sgn}(r)$ is the direction sign, $\alpha_0$ the lexical prior, and $[l,h]$ its admissible heuristic band. The adjustment is applied only to eligible lexical/default doses with valid bands and prior magnitude between zero and one. Exact numeric and reference doses bypass it. For equal-norm orthogonal points $d=1$; closer points allow more relative movement within the band. The actual displacement still tends to zero as $B$ approaches $A$.
 
-The coefficients and intervals are priors, not measurements of what a particular speaker means by “slightly.” The eventual learned magnitude could depend on the origin, target, predicate and context. That is a model to test, not an excuse to adapt explicitly supplied numbers.
+The coefficients and intervals are priors, not measurements of what a particular speaker means by “slightly.” Whether the right magnitude depends on the origin, target, predicate and context is a model to test, not an excuse to adapt explicitly supplied numbers.
 
 The interface consequently preserves the phrase. A clean-looking “+30% gospel” can misrepresent both layers of the estimation.
 
@@ -498,7 +498,7 @@ The browser approximates the first three components of this centered Gram matrix
 
 ### 7.1 A fitted lexical projection
 
-The provisional bridge in §5 is not itself a learned map into the music coordinates. A subsequent [coordinate-fitting experiment](../grounding/GEOMETRY-FIT.md) fit a ridge regression and a retrieval-supervised projection into the span of the actual artist vectors (430 hybrid artist points, 670 authored phrases), rather than classifying genre names. Across three artist- and stem-family-disjoint splits, mean artist-retrieval MRR was 0.155 for the existing bridge, 0.132 for ridge, and 0.133 for the contrastive model. The fitted models therefore do not replace the current runtime. (In an all-sample diagnostic, the musical cosine of gospel and church music decreased from 0.964 to 0.817 under ridge, while happy and joyful increased from 0.543 to 0.789 — geometric distinctions, not independent evidence of semantic correctness.)
+The provisional bridge in §5 is not itself a map fitted into the music coordinates. A subsequent [coordinate-fitting experiment](../grounding/GEOMETRY-FIT.md) fitted a ridge regression and a contrastive projection into the span of the actual artist vectors (430 hybrid artist points, 670 authored phrases), rather than classifying genre names. Across three artist- and stem-family-disjoint splits, mean artist-retrieval MRR was 0.155 for the existing bridge, 0.132 for ridge, and 0.133 for the contrastive model. The fitted models therefore do not replace the current runtime. (In an all-sample diagnostic, the musical cosine of gospel and church music decreased from 0.964 to 0.817 under ridge, while happy and joyful increased from 0.543 to 0.789 — geometric distinctions, not independent evidence of semantic correctness.)
 
 ## 8. What has been established (and what hasn't)
 
@@ -518,13 +518,14 @@ The next evaluation needs phrase- and artist-disjoint grounding, hard semantic c
 
 ## References and experimental record
 
-1. [No Path Found Is Not One Thing](CHAINS.md). Companion graph paper; snapshot 834dc70ca1852cf5fd6b.
+1. [No Path Found Is Not One Thing](CHAINS.md). Companion graph paper; snapshot 834dc70ca1852cf5fd6b. DOI: 10.5281/zenodo.24993111.
 2. [Geometry Validation](../geometry/GEOMETRY-VALIDATION.md). Exact profile, spectral controls, area reconstruction and exemplar retrieval.
 3. [Sparse Migration Design](../geometry/SPARSE-MIGRATION-DESIGN.md). Top-96 comparisons, encoding and algebra decisions; see also the [dense-profile checks](../geometry/DENSE-FIX-CHECK.md).
 4. [Personnel–Genre research record, Tests 1–6](../person-genre/README.md), especially [Test 4](../person-genre/PERSON-GENRE-TEST4-ELEGANT.md), [Test 5](../person-genre/PERSON-GENRE-TEST5-DECOUPLED.md) and [Test 6](../person-genre/PERSON-GENRE-TEST6-RANKING.md). Full parameterisations, seeds, sampling and uncertainty are reported there.
 5. [Word harvest and provenance](../grounding/WORDS.md); [lexicon design](../lexicon/LEXICON-DESIGN.md).
-6. [Lucero training and compiler research](../lucero/LUCERO-SFT-GUIDE.md); [structural holdouts](../lucero/SPLITS.md).
+6. [Lucero compiler research](../lucero/LUCERO-SFT-GUIDE.md); [structural holdouts](../lucero/SPLITS.md).
 7. MinishLab, [Potion-base-2M model card](https://huggingface.co/minishlab/potion-base-2M) (MIT).
 8. MusicAtlas implementation: [geometry builder](../../scripts/embeddings.py), [arithmetic evaluator](../../web/graph.js), [parser](../../web/arithmetic.js), [text bridge](../../scripts/grounding-entry.js), [evaluator fixtures](../../scripts/arithmetic-test.js).
+9. Huso, A. *MusicAtlas — music relationship ontology and dataset*. Zenodo, December 2026. DOI: 10.5281/zenodo.24992618.
 
 Original research scripts and some large intermediate artifacts still require archival recovery. The results above are consolidated from the linked experiment records, not newly rerun for this revision. No assertion of peer review or independent end-to-end replication is made.
