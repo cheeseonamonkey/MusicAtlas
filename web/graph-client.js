@@ -7,22 +7,32 @@
 // snapshot and the range-v1 layout. Later sessions -- and later queries in
 // this one -- are served from disk instead of the network. The cache is an
 // accelerator only: a miss, an eviction or a cache error always falls back
-// to the network, and cold behaviour is unchanged. Page open itself
-// fetches nothing but the manifest: a small background warm-up runs only
-// after the first user operation completes, is capped at ~5 MB, shrinks
-// to the section structures alone on a slow link, and always yields the
-// scheduler to user-initiated fetches.
-// Warm-up link tiers, from a navigator.connection-shaped object:
-// 'skip' under saveData (the platform contract is that background
-// bytes are unwanted there), 'slow' on 2g/3g-class links or a
-// downlink estimate under ~2 Mbps, 'normal' otherwise -- including
-// when no signal is exposed at all.
+// to the network, and cold behaviour is unchanged.
+// First-open index preload (user decision, 2026-12-09, revised): page
+// open now downloads a core index ONCE -- the section structures, then
+// profile_embedding+signals block pairs in popularity order, to a target
+// size from the page's Performance prefs (24 MB shipped) -- under four
+// conditions: progress is written to a sentinel entry in the snapshot
+// cache where the page polls it for the status line; the download is
+// one-time per snapshot and persistently cached; it runs on the warm
+// scheduler lane, so a user-started computation always takes priority;
+// and blocks already on disk are cache hits, so an interrupted preload
+// resumes instead of restarting. saveData still skips it (the platform
+// contract is that background bytes are unwanted there) and a 2g-class
+// link gets the structures alone. Quantisation (the Performance pref)
+// is applied HERE, once, as profile blocks land in the in-memory
+// cache: the downloaded index IS the quantised index, exact and fast
+// modes score against the same blocks, and the disk keeps the full
+// original bytes, so raising the width later needs no re-download.
+// Link tiers, from a navigator.connection-shaped object: 'skip' under
+// saveData, 'slow' on 2g-class links or a very low downlink estimate,
+// 'normal' otherwise -- including when no signal is exposed at all.
 function warmLinkTier(connection){
  if(!connection)return 'normal';
  if(connection.saveData)return 'skip';
  const et=connection.effectiveType;
- if(et==='slow-2g'||et==='2g'||et==='3g')return 'slow';
- if(typeof connection.downlink==='number'&&connection.downlink<2)return 'slow';
+ if(et==='slow-2g'||et==='2g')return 'slow';
+ if(typeof connection.downlink==='number'&&connection.downlink<0.5)return 'slow';
  return 'normal';
 }
 async function graphClient(manifestURL){
@@ -54,6 +64,70 @@ async function graphClient(manifestURL){
  if(manifest.layout!=='range-v1')throw Error('The lazy graph index is not deployed yet.');
  const url=p=>new URL(p,manifestURL);
  const unzip=async bytes=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ // Page prefs (the Performance panel), shared with the page through a
+ // tiny dedicated Cache Storage entry -- the one store both the page
+ // and this worker can read and write. Every default IS the shipped
+ // behaviour, and any failure to read yields the defaults, so the
+ // prefs can only ever change what the user explicitly set. quant and
+ // preloadMB are read ONCE here, at client construction: they are
+ // properties of the downloaded index, not of any single search.
+ // expansion and rescore are search-effort knobs and are re-read per
+ // arithmetic dispatch (see dispatch below).
+ const PREFS_DEFAULTS={quant:0,expansion:1,rescore:120,preloadMB:24};
+ async function readPrefs(){
+  try{
+   if(typeof caches==='undefined')return {...PREFS_DEFAULTS};
+   const store=await caches.open('musicatlas-prefs-v1');
+   const hit=await store.match(new URL('ma-prefs.json',manifestURL));
+   if(!hit)return {...PREFS_DEFAULTS};
+   const p=await hit.json();
+   return {
+    quant:[0,32,48,64,96,128].includes(p.quant)?p.quant:0,
+    expansion:[.5,1,1.5].includes(p.expansion)?p.expansion:1,
+    rescore:[60,120,240].includes(p.rescore)?p.rescore:120,
+    preloadMB:[0,16,24,40].includes(p.preloadMB)?p.preloadMB:24
+   };
+  }catch{return {...PREFS_DEFAULTS}}
+ }
+ const prefsReady=readPrefs();
+ // Index-level quantisation of a sparse profile block: keep each
+ // row's W strongest entries (by |value|; a row's scale is uniform,
+ // so raw int8 magnitudes compare directly), support re-sorted
+ // ascending, counts rewritten. Applied once per block as it lands
+ // in the in-memory cache (see blocks()), so every consumer -- exact
+ // arithmetic, fast arithmetic, placement, inspection -- reads the
+ // same quantised index. The disk cache keeps the original fetched
+ // bytes untouched: nothing already downloaded is ever re-quantised
+ // downward, and raising the width re-derives from the full rows.
+ const b64dec=s=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
+ const b64enc=u=>{let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(bin)};
+ function quantizeSparseBlock(block,w){
+  if(!w||!block||!Array.isArray(block.counts)||typeof block.indices!=='string'||typeof block.values!=='string')return block;
+  if(!block.counts.some(c=>c>w))return block;
+  const ib=b64dec(block.indices),vb=b64dec(block.values),iv=new DataView(ib.buffer,ib.byteOffset,ib.byteLength);
+  const outI=[],outV=[],counts=new Array(block.counts.length);
+  let off=0;
+  for(let r=0;r<block.counts.length;r++){
+   const c=block.counts[r];
+   if(c<=w){counts[r]=c;for(let k=0;k<c;k++){outI.push(iv.getInt32((off+k)*4,true));outV.push(vb[off+k])}}
+   else{
+    const entries=[];
+    for(let k=0;k<c;k++){const raw=vb[off+k];entries.push([iv.getInt32((off+k)*4,true),raw,Math.abs(raw>127?raw-256:raw)])}
+    entries.sort((a,b)=>b[2]-a[2]);
+    const kept=entries.slice(0,w).sort((a,b)=>a[0]-b[0]);
+    counts[r]=kept.length;for(const e of kept){outI.push(e[0]);outV.push(e[1])}
+   }
+   off+=c;
+  }
+  const ni=new Uint8Array(outI.length*4),dv=new DataView(ni.buffer);
+  outI.forEach((col,k)=>dv.setInt32(k*4,col,true));
+  return {...block,counts,indices:b64enc(ni),values:b64enc(Uint8Array.from(outV))};
+ }
+ async function maybeQuantize(section,data){
+  if(section!=='profile_embedding')return data;
+  const prefs=await prefsReady;
+  return prefs.quant?quantizeSparseBlock(data,prefs.quant):data;
+ }
  // The manifest itself is never disk-cached: it is the freshness anchor
  // that names the current snapshot. Everything under data/<snapshot>/ is
  // immutable, so once the snapshot id is known its bytes can be cached
@@ -90,7 +164,7 @@ async function graphClient(manifestURL){
   if(trimBusy)return;trimBusy=true;
   try{
    const ranges=(await disk.keys()).filter(k=>k.url.includes('?range='));
-   for(const k of ranges.slice(0,Math.max(0,ranges.length-2048)))await disk.delete(k);
+   for(const k of ranges.slice(0,Math.max(0,ranges.length-8192)))await disk.delete(k);
   }catch{}
   trimBusy=false;
  }
@@ -175,7 +249,7 @@ async function graphClient(manifestURL){
     throw error;
    },warm);
    for(const f of g.members){
-    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>{remember(f.key,data,f.size);return data}).catch(async e=>{
+    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>maybeQuantize(section,data)).then(data=>{remember(f.key,data,f.size);return data}).catch(async e=>{
      // Bytes that fail to decompress are a poisoned cache entry (H3): evict
      // the range so the next visit refetches instead of failing on the same
      // entry until the snapshot rotates.
@@ -193,68 +267,87 @@ async function graphClient(manifestURL){
   const keys=ids.map(i=>Math.floor(i/n)),data=await blocks(section,keys);
   return ids.map((i,j)=>data[j][i%n]);
  }
- // Deferred warm-up (see header). The dispatcher at the bottom calls
- // warmUp() exactly once, after the first user operation completes --
- // page open itself warms nothing. Order is deliberate: section indexes
- // and directories first (every query needs them, ~1.2 MB in total),
- // then the ranking file (the snapshot's own popularity signal:
- // ListenBrainz chart ranks plus per-artist graph degree), then blocks
- // for artists in popularity order -- chart rank first, degree as the
- // hub tiebreak -- across the sections a first query touches
- // (neighbourhoods, details, arithmetic). Evidence sections
- // (fact/witness/incidence) and the search term blocks are left to
- // opportunistic caching: they serve deliberate follow-up clicks, not
- // first queries. The cap counts wire bytes from the section indexes;
- // phases 1-2 are charged a flat 2.5 MB allowance (measured ~2.2 MB
- // against the live snapshot), leaving ~2.5 MB for blocks. On a slow
- // link (warmLinkTier) the warm-up stops after the structures -- no
- // ranking, no blocks -- and runs one fetch at a time; under saveData
- // it does not run at all.
- const WARM_CAP=5*1024*1024;
- async function warmUp(){
-  if(!await diskCache())return; // no Cache Storage (Node, private mode): nothing to warm into
+ // First-open index preload (see header). Structures first (every
+ // query needs them), then profile_embedding+signals block pairs in
+ // popularity order -- chart rank first, degree as the hub tiebreak.
+ // The pair is the joint vector every arithmetic score reads, and
+ // the two sections share block numbering, so one walk covers both.
+ // Evidence sections (fact/witness/incidence), the search blocks and
+ // the topology rows stay on-demand: they serve deliberate follow-up
+ // clicks and per-query operands, not the shared scoring index.
+ // Progress is charged in wire bytes from the section indexes; the
+ // structures phase is charged a flat allowance (measured ~2.2 MB
+ // against the live snapshot: ~0.95 MB of section indexes plus the
+ // ranking and directory files).
+ const PRELOAD_STRUCTURE_BYTES=2.5*1024*1024;
+ const PRELOAD_MORE_BYTES=140*1024*1024;
+ const preloadKey=()=>url('ma-preload.json');
+ async function writeSentinel(state){
+  const disk=await diskCache();if(!disk)return;
+  try{await disk.put(preloadKey(),new Response(JSON.stringify({snapshot:manifest.snapshot,...state,updated:Date.now()}),{headers:{'content-type':'application/json'}}))}catch{}
+ }
+ async function readSentinel(){
+  const disk=await diskCache();if(!disk)return null;
+  try{const hit=await disk.match(preloadKey());return hit?await hit.json():null}catch{return null}
+ }
+ async function popularityWalk(targetBytes,progress,warm=true){
+  for(const name of Object.keys(manifest.sections))await index(name,warm).catch(()=>{});
+  for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,warm).catch(()=>{});
+  let rank=null;
+  if(manifest.ranking)rank=await resource(manifest.ranking,warm).catch(()=>null);
+  let fetched=PRELOAD_STRUCTURE_BYTES;
+  const note=async done=>{await writeSentinel({target:targetBytes,bytes:fetched,done});progress?.({phase:'preload',message:done?'Index ready':'Downloading the index',visited:fetched,total:targetBytes})};
+  await note(false);
+  const pe=manifest.sections.profile_embedding,sg=manifest.sections.signals;
+  if(!rank||!Array.isArray(rank.degree)||!pe||!sg||targetBytes<=fetched){await note(true);return fetched}
+  const [peIdx,sgIdx]=await Promise.all([index('profile_embedding',warm),index('signals',warm)]);
+  const queued=new Set(),work=[];
+  let planned=fetched;
+  const walk=ids=>{
+   for(const id of ids){
+    if(planned>=targetBytes)return false;
+    const b=Math.floor(id/pe.block_size);
+    if(queued.has(b))continue;queued.add(b);
+    const r1=peIdx[b],r2=sgIdx[b];if(!r1||!r2)continue;
+    planned+=r1[2]+r2[2];work.push([b,r1[2]+r2[2]]);
+   }
+   return true;
+  };
+  const popular=rank.popular||{};
+  const charted=Object.keys(popular).map(Number).sort((a,b)=>popular[a]-popular[b]);
+  if(walk(charted)&&planned<targetBytes){
+   const byDegree=[];
+   for(let i=0;i<rank.degree.length;i++)if(rank.degree[i]>0)byDegree.push(i);
+   byDegree.sort((a,b)=>rank.degree[b]-rank.degree[a]);
+   walk(byDegree);
+  }
+  for(let i=0;i<work.length;i+=48){
+   const chunk=work.slice(i,i+48);
+   await blocks('profile_embedding',chunk.map(([b])=>b),warm).catch(()=>{});
+   await blocks('signals',chunk.map(([b])=>b),warm).catch(()=>{});
+   for(const [,n] of chunk)fetched+=n;
+   await note(false);
+  }
+  await note(true);
+  return fetched;
+ }
+ let preloadStarted=false;
+ async function preload(){
+  if(!await diskCache())return; // no Cache Storage (Node, private mode): nothing to preload into
+  const prefs=await prefsReady;
+  if(!prefs.preloadMB)return;
   let tier='normal';
   try{tier=warmLinkTier(typeof navigator!=='undefined'?navigator.connection:null)}catch{}
   if(tier==='skip')return;
+  warmMax=tier==='slow'?1:2;
+  const target=tier==='slow'?PRELOAD_STRUCTURE_BYTES:prefs.preloadMB*1024*1024;
   try{
-   warmMax=tier==='slow'?1:2;
-   for(const name of Object.keys(manifest.sections))await index(name,true).catch(()=>{});
-   for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,true).catch(()=>{});
-   if(tier==='slow')return;
-   let rank=null;
-   if(manifest.ranking)rank=await resource(manifest.ranking,true).catch(()=>null);
-   if(!rank||!Array.isArray(rank.degree))return;
-   const sections=['topology','artist','profile_embedding','neighbors','signals','profile'].filter(s=>manifest.sections[s]&&manifest.sections[s].block_size);
-   if(!sections.length)return;
-   const queued=new Set(),work=new Map(sections.map(s=>[s,[]]));
-   let bytes=2.5*1024*1024;
-   const walk=async ids=>{
-    for(const id of ids){
-     if(bytes>=WARM_CAP)return false;
-     for(const s of sections){
-      const b=Math.floor(id/manifest.sections[s].block_size),key=s+':'+b;
-      if(queued.has(key))continue;queued.add(key);
-      const rec=(await index(s,true).catch(()=>null))?.[b];
-      if(!rec)continue;
-      bytes+=rec[2];work.get(s).push(b);
-     }
-    }
-    return true;
-   };
-   const popular=rank.popular||{};
-   const charted=Object.keys(popular).map(Number).sort((a,b)=>popular[a]-popular[b]);
-   if(await walk(charted)&&bytes<WARM_CAP){
-    const byDegree=[];
-    for(let i=0;i<rank.degree.length;i++)if(rank.degree[i]>0)byDegree.push(i);
-    byDegree.sort((a,b)=>rank.degree[b]-rank.degree[a]);
-    await walk(byDegree);
-   }
-   for(const s of sections){
-    const list=work.get(s);
-    for(let i=0;i<list.length;i+=48)await blocks(s,list.slice(i,i+48),true).catch(()=>{});
-   }
+   const prior=await readSentinel();
+   if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
+   await popularityWalk(target,null,true);
   }catch{}
  }
+ function ensurePreload(){if(!preloadStarted){preloadStarted=true;preload()}}
  let catalog;
  const conceptCatalog=()=>catalog??=(read(url('../../directions.json')).then(r=>r.json()).then(d=>Object.fromEntries(d.directions.map(a=>[a.name,{...a,aliases:[...(a.aliases||[]),...(a.phrase?[a.phrase]:[])]}]))).catch(e=>{catalog=null;throw e}));
  const hasConcept=node=>node?.base?.kind==='concept'||(node?.ops||[]).some(o=>o.kind==='concept'||(o.kind==='expr'&&hasConcept(o.target)));
@@ -272,7 +365,8 @@ async function graphClient(manifestURL){
    case '/api/path':return graph.path(params.from,params.to,relationshipMask(params),progress,params.limit??1);
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
-   case '/api/arithmetic':return graph.arithmetic(params.ast,await conceptCatalog(),progress,params.fast?{fast:true}:undefined);
+   case '/api/arithmetic':{const prefs=await readPrefs();return graph.arithmetic(params.ast,await conceptCatalog(),progress,{fast:!!params.fast,expansion:prefs.expansion,rescore:prefs.rescore})}
+   case '/api/preload-more':{const bytes=await popularityWalk(PRELOAD_MORE_BYTES,progress,false);return {ok:true,bytes}}
    case '/api/arith-context':return graph.arithContext(params.base,await conceptCatalog());
    case '/api/inspect':return graph.inspect(params.req,await conceptCatalog(),progress);
    case '/api/placement':return graph.placement(params.items,await conceptCatalog(),progress);
@@ -282,15 +376,16 @@ async function graphClient(manifestURL){
    default:throw Error('Unknown graph operation');
   }
  };
- // The warm-up gate: it opens on the first COMPLETED user operation --
- // a search, a compute, a browse -- and never on the app's own
- // load-time calls (/api/stats, /api/categories) or its typing
- // prefetches (/api/arith-context, /api/warm). One-shot per client.
+ // The preload starts at construction (page open). The first
+ // completed user operation re-checks it as a safety net, in case
+ // construction raced a storage hiccup; ensurePreload is one-shot,
+ // and a completed preload is skipped by its sentinel, so the net
+ // costs nothing when the preload already ran.
  const USER_OPS=new Set(['/api/artists','/api/profile','/api/path','/api/neighbors','/api/generate','/api/arithmetic','/api/inspect','/api/placement','/api/map-links','/api/evidence']);
- let warmGate=false;
+ ensurePreload();
  return async(path,params={},progress)=>{
   const value=await dispatch(path,params,progress);
-  if(!warmGate&&USER_OPS.has(path)){warmGate=true;warmUp()}
+  if(USER_OPS.has(path))ensurePreload();
   return value;
  };
 }
