@@ -473,7 +473,7 @@ $('search').onsubmit=e=>{e.preventDefault();submit()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode)setMode(b.dataset.mode)};
 $('reset').onclick=()=>{
  setMode('path');arithResultClear();for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
- $('search').reset();for(const e of $('settings').querySelectorAll('input,select')){if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue}for(const id of ['growth-amount','discovery'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();saveGraphPrefs();$('from').focus()
+ $('search').reset();for(const e of $('settings').querySelectorAll('input,select')){if(e.type==='checkbox')e.checked=e.defaultChecked;else if(e.tagName==='SELECT'){const d=[...e.options].find(o=>o.defaultSelected);if(d)e.value=d.value}else e.value=e.defaultValue}for(const id of ['growth-amount','discovery'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();saveGraphPrefs();$('from').focus()
 };
 let bundle,dimensionRequest=0;
 $('dimension').onclick=async e=>{
@@ -549,7 +549,7 @@ function restoreGraphPrefs(){
  restoringPrefs=true;
  for(const id of graphPrefIds){
   if(!(id in saved))continue;const e=$(id);if(!e)continue;
-  if(e.type==='checkbox')e.checked=!!saved[id];else e.value=saved[id];
+  if(e.type==='checkbox')e.checked=!!saved[id];else if(e.tagName==='SELECT'&&![...e.options].some(o=>o.value===String(saved[id])))continue;else e.value=saved[id];
   // Refresh the range readouts; appearance controls re-apply
   // themselves through the settings input listener.
   e.dispatchEvent(new Event('input'));
