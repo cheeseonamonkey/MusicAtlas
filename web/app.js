@@ -235,29 +235,22 @@ function applyURL(){
  if(from){fillArtistInput('from',from);const to=state('to');if(to)fillArtistInput('to',to);submit()}
 }
 window.addEventListener('popstate',applyURL);
-let settingsHome=null;
 function setMode(next,clear=true){
  if(clear){operation?.abort();closeOptions.forEach(fn=>fn());clearMap();status();$('submit').disabled=false;$('grow').disabled=false}
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
  $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
  const fastSlot=$('fast-slot');if(fastSlot)fastSlot.hidden=next!=='arithmetic';
- // The visual controls (layout, spread, labels, node and label
- // sizes) live in the search form's Settings panel, which the
- // arithmetic tab hides wholesale -- so in arithmetic mode the
- // panel itself moves into the tab, its generation sections
- // hidden, and the projection gets the same controls the other
- // graph views use. The element keeps its listeners; only its
- // parent changes, and it moves back on the way out.
- settingsHome??={parent:$('settings').parentNode,next:$('settings').nextSibling};
- const settingsEl=$('settings'),settingsNote=settingsEl.querySelector('.settings-note');
+ // Graph settings live below the graph now, outside the search
+ // form the arithmetic tab hides, so the panel stays in one place
+ // on every tab and no longer moves. What still changes per tab
+ // is relevance: the generation sections don't apply to
+ // arithmetic, whose projection uses the layout controls alone,
+ // so they hide there exactly as they did when the panel moved.
+ const settingsNote=$('settings').querySelector('.settings-note');
  if(next==='arithmetic'){
-  if(settingsEl.parentNode!==$('arithmetic'))$('arithmetic').append(settingsEl);
   $('generation-settings').hidden=true;$('advanced-generation').hidden=true;if(settingsNote)settingsNote.hidden=true;
- }else{
-  if(settingsEl.parentNode!==settingsHome.parent)settingsHome.parent.insertBefore(settingsEl,settingsHome.next);
-  if(settingsNote)settingsNote.hidden=false;
- }
+ }else if(settingsNote)settingsNote.hidden=false;
  if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
@@ -481,7 +474,7 @@ $('search').onsubmit=e=>{e.preventDefault();submit()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode)setMode(b.dataset.mode)};
 $('reset').onclick=()=>{
  setMode('path');arithResultClear();for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
- $('search').reset();for(const id of ['growth-amount','discovery','spread'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();$('from').focus()
+ $('search').reset();for(const e of $('settings').querySelectorAll('input,select')){if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue}for(const id of ['growth-amount','discovery','spread'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();$('from').focus()
 };
 let bundle,dimensionRequest=0;
 $('dimension').onclick=async e=>{
