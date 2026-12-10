@@ -1096,6 +1096,34 @@ function arithResultSet(key,payload){
  }catch{/* Storage full or unavailable: caching is best-effort. */}
 }
 function arithResultClear(){for(const k of arithCacheKeys())try{localStorage.removeItem(k)}catch{}}
+// --- Provisional snapshot store ---
+// The latest provisional snapshot of a run in flight, kept apart
+// from the result cache (its own prefix, its own shorter TTL):
+// a refresh mid-run restores these early results AS PROVISIONAL
+// and re-runs the scan over the persistent block cache, instead
+// of facing a bare spinner and a cold start. It is never read as
+// a result and restoring it fires no completion event -- the
+// result cache above stays completion-gated exactly as before.
+// The completion path clears the entry for its key.
+const ARITH_PARTIAL_PREFIX='musicatlas-arith-partial:v1:',ARITH_PARTIAL_TTL=24*60*60*1000;
+function arithPartialValid(p){
+ if(!p||typeof p!=='object')return false;
+ if(!Array.isArray(p.results)||p.results.some(a=>!a||typeof a.id!=='string'||typeof a.name!=='string'||typeof a.score!=='number'||!Number.isFinite(a.score)))return false;
+ if(!Array.isArray(p.projection)||p.projection.some(pt=>!pt||typeof pt.id!=='string'||!Array.isArray(pt.position)||pt.position.length!==3||pt.position.some(v=>typeof v!=='number'||!Number.isFinite(v))))return false;
+ return true;
+}
+function arithPartialStore(key,snap){
+ try{localStorage.setItem(ARITH_PARTIAL_PREFIX+key,JSON.stringify({storedAt:Date.now(),snapshot:arithSnapshotID,results:snap.results,projection:snap.projection,total:snap.total}))}catch{}
+}
+function arithPartialLoad(key){
+ try{
+  const raw=localStorage.getItem(ARITH_PARTIAL_PREFIX+key);if(!raw)return null;
+  const entry=JSON.parse(raw);
+  if(!entry||entry.snapshot!==arithSnapshotID||Date.now()-entry.storedAt>ARITH_PARTIAL_TTL||!arithPartialValid(entry)){localStorage.removeItem(ARITH_PARTIAL_PREFIX+key);return null}
+  return entry;
+ }catch{return null}
+}
+function arithPartialClear(key){try{localStorage.removeItem(ARITH_PARTIAL_PREFIX+key)}catch{}}
 // --- Update invalidation ---
 // On every load the published manifest is re-read no-store -- it is
 // small, and it is the one document that must never be served stale
@@ -1542,7 +1570,7 @@ function backToExpression(){
 // runArith's completion path, untouched, and the final payload
 // re-renders panel and map exactly as before, which is also what
 // clears the provisional marking.
-let arithPartial=null;
+let arithPartial=null,arithPartialStoreKey=null;
 function partialRow(a){
  const r=el('div',undefined,'artist'),s=el('span',' '+Math.round(a.score*100)+'%','arith-score');
  s.title='cosine '+a.score.toFixed(3);
@@ -1571,6 +1599,10 @@ function renderPartialArith(p,text,run,opt){
   arithPartial.list.append(row);
  }
  for(const [id,row] of [...arithPartial.rows])if(!seen.has(id)){row.remove();arithPartial.rows.delete(id)}
+ // Keep the newest snapshot for a mid-run refresh to restore
+ // from (see the provisional store above); the worker's own
+ // snapshot cadence bounds how often this writes.
+ if(arithPartialStoreKey)arithPartialStore(arithPartialStoreKey,p);
  if(!p.projection?.length)return;
  if(!arithPartial.out){
   const out={available:true,provisional:true,pool:p.total,results:p.results,projection:p.projection,warnings:[],doseAdjustments:[],groundings:[]};
@@ -1619,6 +1651,15 @@ async function runArith(){
  const rawProgress=opt.progress;
  arithProgressAt=Date.now();
  opt.progress=p=>{arithProgressAt=Date.now();if(p.partial)renderPartialArith(p,text,run,opt);rawProgress?.(p)};
+ arithPartialStoreKey=key;
+ // A refresh mid-run left a provisional snapshot under this
+ // exact key: put it back on screen (still marked provisional)
+ // before the re-run starts, so the wait resumes from the early
+ // results instead of a blank spinner. The scan itself re-runs
+ // -- the engine has no resume -- but over the persistent block
+ // cache, so it re-downloads next to nothing.
+ const savedPartial=key?arithPartialLoad(key):null;
+ if(savedPartial)renderPartialArith({partial:true,results:savedPartial.results,projection:savedPartial.projection,total:savedPartial.total},text,run,opt);
  try{
   const out=await api('/api/arithmetic',{ast:result.ast,...(arithFast?{fast:true}:{})},opt);
   if(opt.signal.aborted)return;
@@ -1636,6 +1677,16 @@ async function runArith(){
   }
   let edges=null;
   renderArithComputed(out,memberIds,baseName,null);
+  // The scan is complete and its result is on screen: persist
+  // it (and the restore URL) NOW. The map-links fetch below is
+  // finish-phase decoration, and a run killed there -- a
+  // backgrounded tab, a refresh while the links load -- used to
+  // lose the completed result entirely: nothing cached, a full
+  // re-scan on the next visit. The entry is rewritten with the
+  // edges once they land; the provisional snapshot for the key
+  // is cleared here, its job done.
+  if(key){arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});arithPartialClear(key)}
+  writeArithParams(text);
   if(out.projection?.length){
    const keep=projectionFetchKeep(out);
    const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
@@ -1650,9 +1701,8 @@ async function runArith(){
    // fetched for a point the sliders currently hide (a member
    // at cap 0) would otherwise put that point back on the map.
    appendLinks(filterEdges(edges,projectionKeep(out,memberIds)));pruneDanglingLinks();draw(true);
+   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   }
-  if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
-  writeArithParams(text);
   noteSearchCompleted(arithFast,text);
   finish(opt);
  }catch(e){if(document.hidden||arithHiddenFlight?.text===text)arithFailedAway=text;fail(opt,e.message,opt.phase)}
@@ -1662,7 +1712,7 @@ async function runArith(){
   // the search is still running. On success the completion render
   // has already replaced the panel, so this touches nothing.
   if(arithPartial&&arithPartial.list.isConnected)arithPartial.note.textContent='Early results — the search stopped before finishing, so this list is partial.';
-  arithPartial=null;
+  arithPartial=null;arithPartialStoreKey=null;
   if(arithRun===run)arithRun=null;
  }
 }
