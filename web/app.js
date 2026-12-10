@@ -79,10 +79,16 @@ function begin(text){
  const fmt=n=>n.toLocaleString();
  const render=()=>{
   if(!prog||signal.aborted)return;
+  // One line, counters first: the phase's n-of-max counter and
+  // the block total are the readout; the ETA follows; elapsed
+  // seconds come last and only alongside a real counter -- a
+  // bare seconds tick is not information about what is going
+  // on. The line never wraps (see .prog/.loading in style.css):
+  // overflow truncates from the right, dropping the secondary
+  // details first.
   const parts=[];
   if(state.visited!=null)parts.push((state.unit?state.unit+' ':'')+fmt(state.visited)+(state.total!=null?'/'+fmt(state.total):''));
   if(state.blocks!=null)parts.push('blocks '+fmt(state.blocks));
-  parts.push(Math.round((Date.now()-state.t0)/1000)+'s');
   const s=state.samples;
   if(state.total!=null&&s.length>=4){
    // ETA only from a demonstrably steady rate: the retained
@@ -99,7 +105,8 @@ function begin(text){
     if(eta>0.5&&eta<900)parts.push('~'+Math.max(1,Math.round(eta))+'s left in this step');
    }
   }
-  prog.textContent=' · '+parts.join(' · ');
+  if(parts.length)parts.push(Math.round((Date.now()-state.t0)/1000)+'s');
+  prog.textContent=parts.length?' · '+parts.join(' · '):'';
  };
  readoutClock=setInterval(render,500);
  const opt={signal,phase:'',progress:p=>{
