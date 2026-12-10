@@ -1123,7 +1123,12 @@ let arithMemberFilter=false;
 // mechanism and its measured trade). A device preference, persisted
 // like the rest of the tab's state; it is NOT written to the URL --
 // a shared link must not impose the approximation on its reader.
-let arithFast=false;try{arithFast=localStorage.getItem('musicatlas-fast')==='1'}catch{}
+// Fast is per-visit, never a stored preference (the user's
+// rule): it starts OFF on every page load and resets to OFF
+// whenever the page returns to visible -- see the
+// visibilitychange handler below. A stale stored value from
+// the shipped persistence is removed once and never read.
+let arithFast=false;try{localStorage.removeItem('musicatlas-fast')}catch{}
 let arithLastRender=null,arithProjMemberCount=0;
 // The projection does NOT mirror the results list's filters.
 // The list is a ranking to read; the graph is a space to look
@@ -1573,7 +1578,7 @@ document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
 const fastToggle=$('fast-mode');
-if(fastToggle){fastToggle.checked=arithFast;fastToggle.addEventListener('change',()=>{arithFast=fastToggle.checked;try{localStorage.setItem('musicatlas-fast',arithFast?'1':'0')}catch{}})}
+if(fastToggle){fastToggle.checked=false;fastToggle.addEventListener('change',()=>{arithFast=fastToggle.checked})}
 // Background resilience (Item 6): a discarded tab resurrects
 // through the URL -- applyURL refills the query and auto-runs, and
 // runArith answers from the result cache before computing, so a
@@ -1594,6 +1599,11 @@ document.addEventListener('visibilitychange',()=>{
  }
  const flight=arithHiddenFlight;arithHiddenFlight=null;
  const failed=arithFailedAway;arithFailedAway=null;
+ // Fast resets to OFF on every return to the page (the user's
+ // rule): the toggle is re-armed only by hand, for the next
+ // run -- a computation already in flight read the flag when
+ // it started and is unaffected.
+ arithFast=false;if(fastToggle)fastToggle.checked=false;
  if(operation&&!operation.signal.aborted)holdWakeLock();
  if(!flight&&!failed)return;
  setTimeout(()=>{
