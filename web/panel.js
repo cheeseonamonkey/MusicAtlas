@@ -1,7 +1,7 @@
 // Settings panel: Performance prefs, Data actions, the debug log,
 // the suggestion deck's hide/show state, and the first-open index
 // preload's progress display. Everything here is main-thread UI; the
-// worker-side behaviour it controls (quantisation, pool expansion,
+// worker-side behaviour it controls (pool expansion,
 // re-score depth, preload target) is carried to the worker through
 // the prefs entry in Cache Storage -- the one store both sides can
 // reach (see graph-client.js readPrefs). Defaults everywhere are the
@@ -46,10 +46,10 @@ window.fetch=async(...args)=>{
 
 // ---------- Prefs ----------
 const PREFS_KEY='ma-prefs';
-const PREFS_DEFAULTS={quant:0,expansion:1,rescore:120,preloadMB:24};
+const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:48};
 function loadPrefs(){
- try{return {...PREFS_DEFAULTS,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')}}catch{return {...PREFS_DEFAULTS}}
-}
+ try{const p={...PREFS_DEFAULTS,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')};delete p.quant;return p}catch{return {...PREFS_DEFAULTS}}
+} // delete p.quant: the removed width pref is dropped from stored prefs, not carried
 async function storePrefs(p){
  try{localStorage.setItem(PREFS_KEY,JSON.stringify(p))}catch{}
  try{
@@ -65,10 +65,24 @@ function clearArithResults(){
 }
 const prefs=loadPrefs();
 function syncPrefControls(){
- if($('pref-quant'))$('pref-quant').value=String(prefs.quant);
  if($('pref-expansion'))$('pref-expansion').value=String(prefs.expansion);
  if($('pref-rescore'))$('pref-rescore').value=String(prefs.rescore);
  if($('pref-preload'))$('pref-preload').value=String(prefs.preloadMB);
+}
+// Control feedback: a control that starts work acknowledges it --
+// dimmed and disabled while the change is applied, a brief note in
+// its section's summary line when done, then back to rest. No
+// control that triggers work sits silent while the work runs.
+function ctlFeedback(el,note){
+ if(!el)return;
+ const area=el.closest('details');
+ const sum=area?area.querySelector('summary small'):null;
+ el.classList.add('ctl-working');el.disabled=true;
+ if(sum)sum.textContent=' \u00b7 working\u2026';
+ setTimeout(()=>{
+  el.classList.remove('ctl-working');el.disabled=false;
+  if(sum){sum.textContent=' \u00b7 '+note;setTimeout(()=>{if(sum.textContent===' \u00b7 '+note)sum.textContent=''},3000)}
+ },450);
 }
 function bindPref(id,key,parse){
  const el=$(id);if(!el)return;
@@ -76,9 +90,9 @@ function bindPref(id,key,parse){
   prefs[key]=parse(el.value);
   storePrefs(prefs);clearArithResults();
   log('prefs',key+' = '+prefs[key]+' (stored results cleared so the change takes effect)');
+  ctlFeedback(el,'saved');
  });
 }
-bindPref('pref-quant','quant',v=>Number(v));
 bindPref('pref-expansion','expansion',v=>Number(v));
 bindPref('pref-rescore','rescore',v=>Number(v));
 bindPref('pref-preload','preloadMB',v=>Number(v));
@@ -124,9 +138,6 @@ let preloadTimer=null,preloadLastLog=0,preloadDone=false;
 async function pollPreload(){
  try{
   const m=await (await rawFetch('api/v1/manifest.json',{cache:'no-store'})).json();
-  const width=m.sections?.profile_embedding?.width;
-  const qn=$('quant-note');
-  if(qn&&width)qn.textContent='This snapshot\u2019s profile rows are '+width+' entries wide; the width applies once, as blocks download into the shared index.';
   if(preloadDone)return;
   const cacheName='musicatlas-ranges-'+(m.layout||'range-v1')+'-'+m.snapshot;
   const store=await caches.open(cacheName);
@@ -177,6 +188,9 @@ if($('download-more'))$('download-more').addEventListener('click',()=>{
 if($('clear-data'))$('clear-data').addEventListener('click',async()=>{
  if(!confirm('Clear all MusicAtlas data stored in this browser?\n\nThis removes the downloaded index, cached results and saved settings for this site, then reloads the page.'))return;
  log('data','clearing all site data');
+ const btn=$('clear-data'),sum=$('data-summary');
+ if(btn){btn.disabled=true;btn.textContent='Clearing\u2026'}
+ if(sum)sum.textContent=' \u00b7 clearing\u2026';
  try{moreWorker?.terminate()}catch{}
  try{for(const k of await caches.keys())await caches.delete(k)}catch{}
  try{localStorage.clear()}catch{}
