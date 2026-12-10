@@ -247,6 +247,27 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     });
     console.log('rendered spread:',JSON.stringify(renderedSpread));
     assert.ok(renderedSpread.frac>=0.4,'the rendered projection fills the map width (fraction='+renderedSpread.frac.toFixed(3)+', n='+renderedSpread.n+')');
+    // Scroll-recovery wiring: a pure scroll fires neither the
+    // ResizeObserver (no size change) nor -- for a canvas taller
+    // than the scroll excursion -- an IntersectionObserver state
+    // change, the two gaps that left a browser-discarded canvas
+    // blank on the live page. The viewer re-measures on scroll
+    // settle, so after a scroll round trip the projection must
+    // still be framed. Headless Chrome does not discard canvas
+    // backing stores, so this guards the recovery trigger, not
+    // the bitmap; the live browser check owns the bitmap verdict.
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await page.waitForTimeout(500);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await settle(page);
+    const spreadAfterScroll=await page.evaluate(()=>{
+     const ids=new Set([...model.nodes.keys()]);
+     const ps=viewer.cy.nodes().filter(n=>ids.has(n.id())).map(n=>n.renderedPosition());
+     const w=document.querySelector('#network').clientWidth;
+     return {frac:(Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x)))/w,n:ps.length};
+    });
+    console.log('rendered spread after scroll:',JSON.stringify(spreadAfterScroll));
+    assert.ok(spreadAfterScroll.frac>=0.4,'the projection is still framed after a scroll round trip (fraction='+spreadAfterScroll.frac.toFixed(3)+', n='+spreadAfterScroll.n+')');
     // A reload restores the finished view with identical text:
     // same list markup, same visible mirror text, same set of
     // graph labels at the fitted zoom.
