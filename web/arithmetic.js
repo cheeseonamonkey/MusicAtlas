@@ -1347,8 +1347,9 @@ function closeArtistNames(name,exemplars){
 // Completion events (GoatCounter): fired by app.js's runArith when
 // a computation COMPLETES -- never on start, keystroke, prefetch or
 // cache replay (the site's rule: nothing counts until a calculation
-// has finished). Counts and mode only: no query text, no operands --
-// literal-query logging is a separate decision, not made here. The
+// has finished). The event path carries the expression as typed
+// (the user's explicit decision: the dashboard shows the real
+// queries), whitespace-collapsed and capped at 500 chars. The
 // guard and the try/catch are load-bearing: an adblocker that eats
 // the analytics script must never break a computation.
 function noteSearchCompleted(fast,expression){
