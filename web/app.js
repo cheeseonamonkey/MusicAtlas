@@ -1639,9 +1639,11 @@ $('arith-input').addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','Home
 document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))closeArithSuggestions()});
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
-for(const id of ['pref-expansion','pref-rescore']){
- $(id)?.addEventListener('change',()=>{if(arithRun){arithRun.abort();status('Search settings changed. Compute again.');arithRun=null}});
+function invalidateRunningArithmetic(){
+ if(arithRun){arithRun.abort();status('Search settings changed. Compute again.');arithRun=null}
 }
+for(const id of ['pref-expansion','pref-rescore'])$(id)?.addEventListener('change',invalidateRunningArithmetic);
+document.addEventListener('musicatlas-search-prefs-changed',invalidateRunningArithmetic);
 const fastToggle=$('fast-mode');
 if(fastToggle){fastToggle.checked=false;fastToggle.addEventListener('change',()=>{arithFast=fastToggle.checked})}
 // Background resilience (Item 6): a discarded tab resurrects

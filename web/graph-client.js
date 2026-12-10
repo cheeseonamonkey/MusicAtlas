@@ -96,7 +96,7 @@ async function graphClient(manifestURL){
  let cacheChain=Promise.resolve(),trimBusy=false,trimAgain=false,trimBudget=false;
  function cacheOperation(fn){
   const run=()=>typeof navigator!=='undefined'&&navigator.locks?.request
-   ?navigator.locks.request(cacheName+'-mutate',fn):fn();
+   ?navigator.locks.request(cacheName+'-trim',fn):fn();
   const job=cacheChain.then(run,run);
   cacheChain=job.catch(()=>{});
   return job;

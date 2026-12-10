@@ -61,7 +61,11 @@ function persistPrefs(){
 }
 window.MASearchPrefs=()=>Object.freeze({expansion:prefs.expansion,rescore:prefs.rescore});
 window.MAPreloadMB=()=>prefs.preloadMB;
-if(document.querySelector('meta[name="static-graph"]'))window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+function configurePreload(){
+ if(document.querySelector('meta[name="static-graph"]'))
+  window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+}
+configurePreload();
 function syncPrefControls(){
  if($('pref-expansion'))$('pref-expansion').value=String(prefs.expansion);
  if($('pref-rescore'))$('pref-rescore').value=String(prefs.rescore);
@@ -87,7 +91,7 @@ function bindPref(id,key,parse){
  el.addEventListener('change',()=>{
   prefs[key]=parse(el.value);
   const saved=persistPrefs();
-  if(key==='preloadMB')if(document.querySelector('meta[name="static-graph"]'))window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+  if(key==='preloadMB')configurePreload();
   log('prefs',key+' = '+prefs[key]+(saved?'':' (session only)'));
   ctlFeedback(el,saved?'saved':'session only');
  });
@@ -96,6 +100,14 @@ bindPref('pref-expansion','expansion',v=>Number(v));
 bindPref('pref-rescore','rescore',v=>Number(v));
 bindPref('pref-preload','preloadMB',v=>Number(v));
 syncPrefControls();
+window.addEventListener('storage',e=>{
+ if(e.key!==PREFS_KEY)return;
+ const old=window.MASearchPrefs(),oldPreload=prefs.preloadMB;
+ Object.assign(prefs,loadPrefs());syncPrefControls();
+ if(oldPreload!==prefs.preloadMB)configurePreload();
+ if(old.expansion!==prefs.expansion||old.rescore!==prefs.rescore)
+  document.dispatchEvent(new Event('musicatlas-search-prefs-changed'));
+});
 // Search prefs are passed directly to the worker; no mirror store.
 
 // ---------- Suggestion deck: one row, hide forever ----------

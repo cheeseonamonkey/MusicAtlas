@@ -807,6 +807,12 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    stored:{expansion:1.5,rescore:240,preloadMB:16},
    legacy:'undefined'
   },'request preferences capture each validated change without an asynchronous worker mirror');
+  const crossTab=await cpage.evaluate(()=>{
+   localStorage.setItem('ma-prefs',JSON.stringify({expansion:0.5,rescore:60,preloadMB:0}));
+   window.dispatchEvent(new StorageEvent('storage',{key:'ma-prefs'}));
+   return {prefs:window.MASearchPrefs(),preload:window.MAPreloadMB(),control:$('pref-rescore').value};
+  });
+  assert.deepEqual(crossTab,{prefs:{expansion:0.5,rescore:60},preload:0,control:'60'},'other-tab preference updates synchronize the active tab');
   // Clear Data must not erase unrelated origin storage.
   await cpage.evaluate(async()=>{
    localStorage.setItem('foreign-app-setting','keep');
