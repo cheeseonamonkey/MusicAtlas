@@ -554,7 +554,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    const edges=()=>page.evaluate(()=>[...model.links.keys()].sort());
    const original=await edges();
    assert.equal(await page.locator('#advanced').getAttribute('open'),null);
-   assert.equal(await page.locator('#layout-mode').inputValue(),'interesting');
+   assert.equal(await page.locator('#layout-mode').inputValue(),'interesting','layout-mode default; saved prefs: '+await page.evaluate(()=>localStorage.getItem('ma-graph-settings-v1'))+' | select: '+await page.evaluate(()=>{const s=document.querySelector('#layout-mode');return s?('idx='+s.selectedIndex+' opts='+[...s.options].map(o=>o.value).join(',')):''}));
    for(const layout of ['radial','cluster','force','interesting']){
     await page.locator('#layout-mode').selectOption(layout);
     await page.waitForFunction(()=>!viewer.layoutWorker,null,{timeout:WAIT});
