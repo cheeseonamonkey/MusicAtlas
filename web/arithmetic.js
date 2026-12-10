@@ -1344,5 +1344,15 @@ function closeArtistNames(name,exemplars){
   .sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,4).map(([n])=>n);
 }
 
+// Completion events (GoatCounter): fired by app.js's runArith when
+// a computation COMPLETES -- never on start, keystroke, prefetch or
+// cache replay (the site's rule: nothing counts until a calculation
+// has finished). Counts and mode only: no query text, no operands --
+// literal-query logging is a separate decision, not made here. The
+// guard and the try/catch are load-bearing: an adblocker that eats
+// the analytics script must never break a computation.
+function noteSearchCompleted(fast){
+ try{window.goatcounter&&window.goatcounter.count({path:fast?'search-completed-fast':'search-completed',title:fast?'Search completed (fast)':'Search completed',event:true})}catch{}
+}
 const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,MEMBERSHIP_POOL,DOSE_BANDS,ADJECTIVE_POOL,ARRAY_PHRASES,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
