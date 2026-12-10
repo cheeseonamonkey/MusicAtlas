@@ -148,7 +148,21 @@ async function graphClient(manifestURL){
  }
  const indexes=new Map(),directories=new Map(),cache=new Map(),pending=new Map(),queue=[];
  let running=0,weight=0,userRunning=0,warmRunning=0,warmMax=2;
- const schedule=(fn,warm=false)=>new Promise((resolve,reject)=>{queue.push({fn,resolve,reject,warm});pump()});
+ const promote=new WeakMap();
+ const schedule=(fn,warm=false)=>{
+  let task;
+  const promise=new Promise((resolve,reject)=>{task={fn,resolve,reject,warm};queue.push(task)});
+  promote.set(promise,()=>{if(queue.includes(task)){task.warm=false;pump()}});
+  pump();return promise;
+ };
+ function foreground(p,warm){if(!warm)promote.get(p)?.();return p}
+ function shared(map,key,fn,warm){
+  if(!map.has(key)){
+   const request=schedule(fn,warm),job=request.catch(e=>{map.delete(key);throw e});
+   promote.set(job,promote.get(request));map.set(key,job);
+  }
+  return foreground(map.get(key),warm);
+ }
  function pump(){
   // Warm jobs are background-only: at most warmMax run at once (two, or
   // one on a slow link), and one starts only while no user job is
@@ -164,17 +178,13 @@ async function graphClient(manifestURL){
   }
  }
  function resource(path,warm=false){
-  if(!directories.has(path))directories.set(path,schedule(async()=>unzip(await cachedBytes(url(path))),warm).catch(e=>{directories.delete(path);throw e}));
-  return directories.get(path);
+  return shared(directories,path,async()=>unzip(await cachedBytes(url(path))),warm);
  }
  function directory(name,warm=false){const d=manifest[name];return typeof d==='string'?resource(d,warm):Promise.resolve(d)}
  function index(section,warm=false){
-  if(!indexes.has(section)){
-   const d=manifest.sections[section];
-   if(!d)throw Error('Unknown data section');
-   indexes.set(section,schedule(async()=>unzip(await cachedBytes(url(d.index))),warm).catch(e=>{indexes.delete(section);throw e}));
-  }
-  return indexes.get(section);
+  const d=manifest.sections[section];
+  if(!d)throw Error('Unknown data section');
+  return shared(indexes,section,async()=>unzip(await cachedBytes(url(d.index))),warm);
  }
  function remember(key,data,bytes){
   if(cache.has(key))weight-=cache.get(key).bytes;
@@ -187,7 +197,7 @@ async function graphClient(manifestURL){
   for(const i of new Set(ids)){
    const key=section+':'+i;
    if(cache.has(key)){const v=cache.get(key);cache.delete(key);cache.set(key,v);jobs.set(i,Promise.resolve(v.data));continue}
-   if(pending.has(key)){jobs.set(i,pending.get(key));continue}
+   if(pending.has(key)){jobs.set(i,foreground(pending.get(key),warm));continue}
    const record=idx[i];if(!record)throw Error('Invalid graph block '+key);
    fresh.push({i,key,pack:record[0],start:record[1],size:record[2]});
   }
@@ -226,7 +236,7 @@ async function graphClient(manifestURL){
      const disk=await diskCache();if(disk){try{await disk.delete(key)}catch{}}
      throw e;
     }).finally(()=>pending.delete(f.key));
-    pending.set(f.key,job);jobs.set(f.i,job);
+    promote.set(job,promote.get(request));pending.set(f.key,job);jobs.set(f.i,job);
    }
   }
   return Promise.all(ids.map(i=>jobs.get(i)));
