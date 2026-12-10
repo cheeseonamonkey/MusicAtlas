@@ -1,6 +1,14 @@
 // Graph algorithms operate on a storage adapter. No transport or eager graph load.
 function createGraph(store){
- const {manifest,rows,blocks,directory,resource,groundConcept}=store;
+ const {manifest,rows,directory,resource,groundConcept}=store;
+ // Block-read counting for progress readouts: arithmetic() arms
+ // ioBlocks for the length of a run and the wrapped blocks() counts
+ // every block the run reads through the store. The client below
+ // this layer coalesces ranges and serves caches, so the count is
+ // blocks the engine asked for -- the honest unit it knows -- not
+ // wire requests.
+ let ioBlocks=null;
+ const blocks=(...a)=>{if(ioBlocks&&Array.isArray(a[1]))ioBlocks.blocks+=a[1].length;return store.blocks(...a)};
  const rawNorm=s=>s.normalize('NFKC').toLowerCase().trim();
  const norm=s=>{const raw=rawNorm(s);return manifest.search_normalization==='dash-v1'?(raw.replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim()||raw):raw};
  const excluded=new Set(manifest.excluded_artists||[]),excludedOrdinals=new Set(manifest.excluded_ordinals||[]);
@@ -555,6 +563,23 @@ function createGraph(store){
   // against the exact path's 13.0 MB and ~1,520; the fast top 10
   // held 8 of the exact top 10, the top 20 held 13 of 20.
   const fast=!!options.fast;
+  const io={blocks:0};ioBlocks=io;
+  // Progress for this run, stamped by the wrapper: every event
+  // carries the run's current stage (unless it names its own), the
+  // counter it reports -- unit, visited, and a total where a real
+  // total exists -- and the running block count, so the page can
+  // render plain n-of-max counters instead of a bare spinner.
+  let stage='operands';
+  const prog=p=>progress({...p,phase:p.phase||stage,blocks:io.blocks});
+  // The seed universe the grounding counter is read against:
+  // distinct seed artists, since the counter (seedIDs) is a set --
+  // the catalog's 470 seed slots name 430 distinct artists, and a
+  // max the counter can never reach would be a lie. Fast mode
+  // loads at most the first seed per area, so there the max is
+  // the number of distinct first seeds.
+  const seedTotal=fast
+   ?new Set(Object.values(directions||{}).map(d=>d?.seeds?.[0]).filter(Boolean)).size
+   :new Set(Object.values(directions||{}).flatMap(d=>d?.seeds||[])).size;
   // Phase timings ride the payload so a first-time compute can say
   // where its time went: operands (resolve + apply the expression),
   // pool (candidate block fetches), scoring (the batched cosine
@@ -596,7 +621,7 @@ function createGraph(store){
   // blended over (operandAreas), and concept surfaces that
   // resolved to phrase points (operandPhrases, phraseNorm keys).
   const operandAreas=new Set(),operandPhrases=new Set();
-  const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,resolve(key,progress));return resolved.get(key)};
+  const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,resolve(key,prog));return resolved.get(key)};
   const seedCentroid=async name=>{
    const seeds=(directions[name]?.seeds||[]).slice(0,fast?1:undefined);if(!seeds.length)return null;
    let acc=null;const sig=new Float32Array(sigDim);let used=0;
@@ -610,7 +635,7 @@ function createGraph(store){
     seedIDs.add(id);acc=acc?spUnion(acc,v,(x,y)=>x+y):v;
     for(let k=0;k<sigDim;k++)sig[k]+=v.sig[k];used++;
    }
-   progress({message:'Grounding musical target',visited:seedIDs.size});
+   prog({message:'Grounding the target',unit:'seeds',visited:seedIDs.size,total:seedTotal});
    if(!used)return null;
    for(let k=0;k<acc.val.length;k++)acc.val[k]/=used;
    for(let k=0;k<sigDim;k++)sig[k]/=used;
@@ -853,10 +878,10 @@ function createGraph(store){
   // evaluation's batched joint vectors.
   const neighbourhoodScale=(id,vec)=>neighbourhoodScaleWith(ids=>jointMany(ids),id,vec);
   const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
-  if(!hnorm(baseVec))return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']};
+  if(!hnorm(baseVec)){ioBlocks=null;return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']}}
   rhoA=await neighbourhoodScale(baseID,baseVec);
   const origin=hclone(baseVec),v=await applyOps(baseVec,ast.ops||[]);
-  phase('operands');
+  phase('operands');stage='pool';
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
   // that is the geometry, not a bug. (The full matrix stays an optional
@@ -897,21 +922,23 @@ function createGraph(store){
   }
   phase('pool');
   const exclude=new Set([...sources,...seedIDs]),cand=[...pool].filter(id=>!exclude.has(id)),rn=hnorm(v);
-  if(!rn)return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']};
+  prog({message:'Gathering candidates',unit:'artists',visited:cand.length});
+  if(!rn){ioBlocks=null;return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']}}
   const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
   const scored=[];
   // One batch per group of 48 rows, with progress/cancellation between
   // groups. Batch block calls let the transport exploit its concurrency
   // and range coalescing instead of issuing a request per artist.
-  const scoreWith=async(unitVec,ids,out)=>{
+  const scoreWith=async(unitVec,ids,out,label='Scoring candidates')=>{
    for(let i=0;i<ids.length;i+=48){
-    progress({message:'Scoring neighbours',visited:i});
+    prog({message:label,unit:'artists',visited:i,total:ids.length});
     const batch=await jointMany(ids.slice(i,i+48));
     for(let j=0;j<batch.length;j++){
      const cv=batch[j],cn=hnorm(cv);if(cn)out.push([ids[i+j],hdot(unitVec,cv)/cn]);
     }
    }
   };
+  stage='scoring';
   if(fast){
    // Coarse pass: the result vector truncated to its 48 strongest
    // profile entries (the signals part rides whole -- it is 17
@@ -920,11 +947,11 @@ function createGraph(store){
    const keep=[...unit.idx.keys()].sort((a,b)=>Math.abs(unit.val[b])-Math.abs(unit.val[a])).slice(0,48)
     .map(k=>[unit.idx[k],unit.val[k]]).sort((a,b)=>a[0]-b[0]);
    const coarseUnit={idx:Uint32Array.from(keep.map(p=>p[0])),val:Float32Array.from(keep.map(p=>p[1])),sig:unit.sig};
-   const coarse=[];await scoreWith(coarseUnit,cand,coarse);
+   const coarse=[];await scoreWith(coarseUnit,cand,coarse,'Scoring candidates (rough pass)');
    coarse.sort((a,b)=>b[1]-a[1]);
-   await scoreWith(unit,coarse.slice(0,120).map(([id])=>id),scored);
+   await scoreWith(unit,coarse.slice(0,120).map(([id])=>id),scored,'Scoring candidates (final pass)');
   }else await scoreWith(unit,cand,scored);
-  phase('scoring');
+  phase('scoring');stage='finish';prog({message:'Finishing the map'});
   scored.sort((a,b)=>b[1]-a[1]);
   // Neighbourhood dispersion of the result, in the full space: the
   // RMS angle between the result direction and its closest
@@ -958,10 +985,11 @@ function createGraph(store){
   // Tierless, like the computed neighbourhood's artists --
   // the Words density slider governs them. The results list
   // is untouched: fill lives in the projection only.
+  stage='words';
   if(!fast){
    const exclude=new Set([...operandPhrases,...[...operandAreas].map(phraseNorm)]);
    const fillScored=[];
-   for(const f of await fillWordPoints(directions,exclude)){
+   for(const f of await fillWordPoints(directions,exclude,prog)){
     const s=cosOf(v,f.point);
     if(s>0)fillScored.push([f,s]);
    }
@@ -977,6 +1005,7 @@ function createGraph(store){
   // GEOMETRY-VALIDATION): a point under it belongs to no area the
   // map should shade. The evaluator attaches the label only --
   // renderers decide how (or whether) to draw it.
+  stage='areas';
   const areaNames=Object.keys(directions);
   if(areaNames.length){
    const cents=await Promise.all(areaNames.map(async name=>[name,await areaCentroid(name)]));
@@ -1000,7 +1029,10 @@ function createGraph(store){
   // blended over are inputs, not answers.
   const round4=x=>Math.round(x*10000)/10000;
   const merged=people.map((a,i)=>({...a,kind:'artist',score:round4(top[i][1])}));
-  for(const name of Object.keys(directions)){
+  const areaList=Object.keys(directions);
+  for(let ai=0;ai<areaList.length;ai++){
+   if(ai%8===0)prog({message:'Building genre areas',unit:'areas',visited:ai,total:areaList.length});
+   const name=areaList[ai];
    if(operandAreas.has(name))continue;
    const c=await areaCentroid(name),cn=c?hnorm(c):0;
    if(cn)merged.push({kind:'genre',name,score:round4(hdot(unit,c)/cn)});
@@ -1015,7 +1047,7 @@ function createGraph(store){
    }
   }
   merged.sort((a,b)=>b.score-a.score);
-  phase('finish');
+  phase('finish');stage='finish';prog({message:'Finishing the map'});ioBlocks=null;
   return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,...(fast?{approximate:true}:{}),warnings,doseAdjustments,groundings,projection,dispersion,timing};
  }
  // Disclosure floor for grounder blends, shared by arithmetic()'s
@@ -1274,13 +1306,15 @@ function createGraph(store){
    }
   return byKey;
  }
- async function descriptorFillPoints(directions){
+ async function descriptorFillPoints(directions,progress){
   const inventory=descriptorInventory(directions);
   if(!inventory.size)return [];
   const signature=JSON.stringify(Object.keys(directions||{}).sort().map(name=>[name,directions[name]?.seeds||[],directions[name]?.descriptors||[]]));
   if(fillCache?.signature===signature)return fillCache.points;
-  const points=[];
+  const points=[];let wi=0;
   for(const [key,surface] of inventory){
+   if(progress&&wi%24===0)progress({message:'Placing words',unit:'words',visited:wi,total:inventory.size});
+   wi++;
    const blend=await placementBlend(surface,directions);
    if(blend)points.push({key,point:blend.point,similarity:blend.similarity,weakAnchor:blend.weakAnchor});
   }
@@ -1291,10 +1325,10 @@ function createGraph(store){
  // blend minus the words a published point already serves
  // (dedupe by normalised key) and minus the caller's
  // exclusions (operands, placed points -- inputs, not fill).
- async function fillWordPoints(directions,exclude){
+ async function fillWordPoints(directions,exclude,progress){
   const published=await inspectPhrases();
   const publishedKeys=published?new Set(published.map(p=>p.key)):null;
-  const all=await descriptorFillPoints(directions);
+  const all=await descriptorFillPoints(directions,progress);
   return all.filter(f=>!(publishedKeys&&publishedKeys.has(f.key))&&!exclude.has(f.key));
  }
  async function placement(values,directions={},progress=()=>{}){
