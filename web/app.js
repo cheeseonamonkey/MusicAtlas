@@ -47,11 +47,12 @@ function applyKnob(id){
 let readoutClock=null,wakeLock=null;
 const PHASE_LABELS={pool:'Gathering candidates',words:'Placing words',areas:'Building genre areas',finish:'Finishing the map'};
 function holdWakeLock(){
+ if(!operation||operation.signal.aborted||!readoutClock||document.hidden)return;
  // Optional and harmless where unsupported: keep the screen
  // awake during a computation (the screen-sleep half of the
  // backgrounded-tab problem). Chrome drops the lock when the
  // tab hides; begin() and the visibility handler re-acquire it.
- try{const p=navigator.wakeLock?.request('screen');if(p)p.then(w=>{wakeLock=w;w.addEventListener?.('release',()=>{if(wakeLock===w)wakeLock=null})},()=>{})}catch{}
+ try{const p=navigator.wakeLock?.request('screen');if(p)p.then(w=>{if(!operation||operation.signal.aborted||!readoutClock||document.hidden){w.release();return}wakeLock=w;w.addEventListener?.('release',()=>{if(wakeLock===w)wakeLock=null})},()=>{})}catch{}
 }
 function dropWakeLock(){const w=wakeLock;wakeLock=null;try{w?.release()}catch{}}
 function status(text='',busy=false,cls){if(readoutClock){clearInterval(readoutClock);readoutClock=null}dropWakeLock();$('status').replaceChildren(...(text?[busy?spinner(text):el('span',text,cls)]:[]))}
@@ -119,7 +120,7 @@ function begin(text){
   if(p.blocks!=null)state.blocks=p.blocks;
   render();
  }};
- $('status').append(button('Cancel',()=>{operation.abort();$('submit').disabled=false;$('grow').disabled=false;status(opt.phase?'Stopped during '+opt.phase:'Cancelled')}));
+ $('status').append(button('Cancel',()=>{if(operation?.signal!==signal)return;operation.abort();$('submit').disabled=false;$('grow').disabled=false;status(opt.phase?'Stopped during '+opt.phase:'Cancelled')}));
  $('submit').disabled=true;$('grow').disabled=true;
  return opt;
 }
@@ -251,6 +252,7 @@ function setMode(next,clear=true){
   $('generation-settings').hidden=true;$('advanced-generation').hidden=true;if(settingsNote)settingsNote.hidden=true;
  }else if(settingsNote)settingsNote.hidden=false;
  if(next==='arithmetic'){$('arith-input').focus();dealSuggestions()}
+ else{arithHiddenFlight=null;arithFailedAway=null}
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));
 }
 function appendLinks(links){
@@ -1346,6 +1348,7 @@ function renderPlacement(out){
  drawProjection(out,new Set(),null);
 }
 async function runPlacement(text,items){
+ if(mode!=='arithmetic'||text!==$('arith-input').value)return;
  const opt=begin('Placing points…'),run=operation;
  arithRun=run;
  const rawProgress=opt.progress;
@@ -1535,13 +1538,15 @@ async function runArith(){
  const panel=$('arith-result');
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
  closeArithSuggestions();clearTimeout(arithTimer);
- const text=$('arith-input').value;
+ const text=$('arith-input').value,runMode=mode;
  const placedItems=placementList(text);
  if(placedItems){await runPlacement(text,placedItems);return}
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
- if(text!==$('arith-input').value)return;
+ if(text!==$('arith-input').value||mode!==runMode)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
- const rawKey=await arithResultKey(text,result.ast),key=rawKey&&arithFast?rawKey+'\nfast':rawKey,hit=key?arithResultGet(key):null;
+ const fast=arithFast,rawKey=await arithResultKey(text,result.ast);
+ if(text!==$('arith-input').value||mode!==runMode)return;
+ const key=rawKey&&fast?rawKey+'\nfast':rawKey,hit=key?arithResultGet(key):null;
  if(hit){
   try{operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
   catch{try{localStorage.removeItem(ARITH_CACHE_PREFIX+key)}catch{}/* A stored record the current renderer cannot replay is a miss, not a wedge: evict it and compute fresh below, so a refresh self-heals instead of breaking the same way every time. */}
@@ -1639,7 +1644,7 @@ if(fastToggle){fastToggle.checked=false;fastToggle.addEventListener('change',()=
 // arithFailedAway) is resumed once on return the same way.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
-  if(arithRun)arithHiddenFlight={text:$('arith-input').value,at:Date.now()};
+  if(arithRun)arithHiddenFlight={text:$('arith-input').value,at:Date.now(),run:arithRun};
   return;
  }
  const flight=arithHiddenFlight;arithHiddenFlight=null;
@@ -1649,15 +1654,15 @@ document.addEventListener('visibilitychange',()=>{
  // run -- a computation already in flight read the flag when
  // it started and is unaffected.
  arithFast=false;if(fastToggle)fastToggle.checked=false;
- if(operation&&!operation.signal.aborted)holdWakeLock();
+ if(operation&&!operation.signal.aborted&&readoutClock)holdWakeLock();
  if(!flight&&!failed)return;
  setTimeout(()=>{
   const target=flight?.text??failed;
-  if($('arith-input').value!==target||arithRetriedFor===target)return;
+  if(document.hidden||mode!=='arithmetic'||$('arith-input').value!==target||arithRetriedFor===target)return;
   if(arithRun){
    // Still in flight: restart only if it made no progress at
    // all while hidden (the pre-existing stall rule).
-   if(!flight||arithProgressAt>flight.at)return;
+   if(!flight||arithRun!==flight.run||arithProgressAt>flight.at)return;
    arithRetriedFor=target;
    arithRun.abort();
    runArith();

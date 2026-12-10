@@ -177,7 +177,8 @@ async function graphClient(manifestURL){
   return indexes.get(section);
  }
  function remember(key,data,bytes){
-  cache.set(key,{data,bytes});weight+=bytes;
+  if(cache.has(key))weight-=cache.get(key).bytes;
+  cache.delete(key);cache.set(key,{data,bytes});weight+=bytes;
   while(weight>8*1024*1024&&cache.size>1){const [k,v]=cache.entries().next().value;cache.delete(k);weight-=v.bytes}
  }
  async function blocks(section,ids,warm=false){

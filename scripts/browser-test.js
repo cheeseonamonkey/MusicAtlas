@@ -191,6 +191,20 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await page.waitForFunction(v=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));return !!k&&JSON.parse(localStorage.getItem(k)).version===v},semanticsVersion,{timeout:WAIT});
     await page.locator('#reset').click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('musicatlas-arith:'))),[],'Reset clears the result cache');
+    // Cache lookup may complete after switching away; it must not redraw the old map.
+    await page.locator('[data-mode=arithmetic]').click();
+    await editor.fill('Tom Morello but more like David Bowie');
+    await page.evaluate(()=>{
+     window.__originalKey=arithResultKey;
+     arithResultKey=async(...args)=>{await new Promise(r=>setTimeout(r,200));return window.__originalKey(...args)};
+    });
+    await page.locator('#arith-run').click();
+    await page.locator('[data-mode=path]').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-mode=path]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#network').isVisible(),false,'stale arithmetic must not restore a graph after navigation');
+    await page.evaluate(()=>{arithResultKey=window.__originalKey;delete window.__originalKey});
+
     // Refresh discipline: nothing persists until a calculation
     // has FINISHED, a restore honours only a complete,
     // well-formed record, and a restored view renders its text
@@ -783,8 +797,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    await foreign.put('/foreign-cache-entry',new Response('keep'));
   });
   cpage.once('dialog',dialog=>dialog.accept());
-  await cpage.locator('#clear-data').evaluate(el=>el.click());
-  await cpage.waitForLoadState('load');
+  await Promise.all([cpage.waitForNavigation({waitUntil:'load'}),cpage.locator('#clear-data').click({force:true})]);
   assert.deepEqual(await cpage.evaluate(async()=>({
    local:localStorage.getItem('foreign-app-setting'),
    session:sessionStorage.getItem('foreign-app-session'),
