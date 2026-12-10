@@ -687,7 +687,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true},snapCache,{timeout:WAIT,polling:200});
   const sentinel=await preloadSentinel();
   assert.equal(sentinel.snapshot,snapID,'the preload sentinel is keyed to this snapshot');
-  assert.equal(sentinel.target,48*1024*1024,'the preload target is the shipped default size');
+  assert.equal(sentinel.target,32*1024*1024,'the preload target is the shipped default size');
   const rangesAfterPreload=metrics().rangeRequests;
   assert.ok(rangesAfterPreload>rangesBeforeOpen,'page open issues data-pack requests for the preload');
   await cpage.reload();
