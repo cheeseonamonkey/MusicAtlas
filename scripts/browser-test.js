@@ -798,9 +798,12 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    let entered,release;
    const first=new Promise(r=>{entered=r});
    const gate=new Promise(r=>{release=r});
-   let writes=0;
+   let writes=0;const captured=[];
    Cache.prototype.put=async function(request,response){
-    if((request.url||String(request))===target.href&&++writes===1){entered();await gate}
+    if((request.url||String(request))===target.href){
+     captured.push((await response.clone().json()).expansion);
+     if(++writes===1){entered();await gate}
+    }
     return original.call(this,request,response);
    };
    try{
@@ -811,12 +814,12 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     release();
     await window.MAPrefsReady;
     const remote=await cache.match(target);
-    return {value:(await remote.json()).expansion,local:JSON.parse(localStorage.getItem('ma-prefs')).expansion};
+    return {value:(await remote.json()).expansion,local:JSON.parse(localStorage.getItem('ma-prefs')).expansion,captured,ready:typeof window.MAPrefsReady?.then==='function'};
    }finally{
     release?.();Cache.prototype.put=original;
    }
   });
-  assert.deepEqual(prefRace,{value:1.5,local:1.5},'racing preference writes preserve the newest value');
+  assert.deepEqual(prefRace,{value:1.5,local:1.5,captured:[0.5,1.5],ready:true},'racing preference writes preserve their snapshots and the newest worker-visible value');
   // Clear Data must not erase unrelated origin storage.
   await cpage.evaluate(async()=>{
    localStorage.setItem('foreign-app-setting','keep');
