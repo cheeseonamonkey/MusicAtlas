@@ -165,6 +165,15 @@ class MapViewer {
  measure(){
   if(this.three&&this.el.clientWidth&&this.el.clientHeight)this.three.width(this.el.clientWidth).height(this.el.clientHeight);
   this.cy?.resize();
+  // A resize redraws the scene but preserves pan/zoom, which is
+  // the right recovery for a laid-out map -- and the wrong one for
+  // a projection, whose positions are locked and whose framing IS
+  // the fit: a container measured before layout, or a canvas whose
+  // backing store was discarded while scrolled away, keeps the
+  // wrong frame until something refits. Refit projections here so
+  // every lifecycle path (resize, return to view) restores the
+  // framed picture, not just a repaint of the broken one.
+  if(this.cy&&this.model?.projection)this.fit();
  }
  destroy(){
   this.clearHover();this.el.onpointerleave=null;
@@ -303,7 +312,19 @@ class MapViewer {
      for(const e of els)if(parentOf.has(e.data.id))e.data.parent=parentOf.get(e.data.id);
     }
     this.cy.json({elements:els.concat(links.map(e=>({data:e})))});
-    this.cy.style().update();if(reset)this.fit();
+    this.cy.style().update();
+    if(reset){
+     // Fit on the next frame, after a resize: at this point in the
+     // update the container may not have its final layout size yet
+     // (the results pane is still opening around it), and a fit
+     // computed against that size frames the whole projection in a
+     // small central patch that no later lifecycle path corrected
+     // (measured live: 14% x 10.5% of the canvas, while a manual
+     // Fit -- computed after layout -- spread the same points
+     // across 47.9% x 88.8%).
+     this.cy.resize();
+     requestAnimationFrame(()=>{if(this.model===model)this.fit()});
+    }
    }
    return;
   }
