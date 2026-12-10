@@ -605,11 +605,10 @@ function createGraph(store){
   // the client's dispatch; every default IS the shipped behaviour, so
   // an absent or unreadable prefs store changes nothing): expansion
   // scales the candidate-pool constants and rescore is the fast
-  // path's exact re-score depth -- both are SEARCH-EFFORT knobs. The
-  // profile-width quantisation is deliberately NOT here: it is
-  // applied once, in the client, as profile blocks land in the
-  // shared cache, so exact and fast score against the same single
-  // index and neither ever re-quantises data at compute time.
+  // path's exact re-score depth -- both are SEARCH-EFFORT knobs.
+  // Profile rows are always full width -- there is no quantisation
+  // anywhere in the pipeline -- so exact and fast score against
+  // the same single full-fidelity index.
   const expX=Math.min(2,Math.max(.25,Number(options.expansion)||1));
   const rescoreN=Math.max(1,Math.floor(Number(options.rescore)||120));
   const supN=Math.max(1,Math.round((fast?48:96)*expX)),orgN=Math.max(1,Math.round((fast?6:16)*expX));
