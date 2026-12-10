@@ -62,8 +62,14 @@
 <small id="generation-summary" aria-live="polite"></small>
 </div>
 <small class="settings-note">Main sliders coordinate advanced values. Advanced edits override them.</small>
+<!-- Spread (a coordinating slider over spacing, repulsion, node size
+and degree influence) was removed as a control: nobody could tell
+what it meant. Its mid-position values are now simply the defaults
+of the controls it drove (spacing 78, repulsion 1.4, degree 0.6). -->
 <div id="layout-settings">
-<div class="knobs"><label>Layout <select id="layout-mode"><option value="interesting" selected>Interesting</option><option value="force">Force-directed</option><option value="cluster">Relationship type</option><option value="radial">Radial</option></select></label><label title="Coordinates spacing, repulsion and node scale">Spread <input id="spread" type="range" min="0" max="200" value="50"></label>
+<div class="knobs"><label>Layout <select id="layout-mode"><option value="interesting" selected>Interesting</option><option value="force">Force-directed</option><option value="cluster">Relationship type</option><option value="radial">Radial</option></select></label>
+<label>Node size <input id="node-size" type="range" min="0.2" max="6" step="0.1" value="1.35"></label>
+<label>Label size <input id="label-size" type="range" min="0.3" max="4" step="0.1" value="1.3"></label>
 <label><input id="labels" type="checkbox" checked> Labels</label><label title="Show the generated suggestion cards by the arithmetic box"><input id="show-suggestions" type="checkbox" checked> Suggestions</label></div>
 
 </div>
@@ -77,11 +83,9 @@
 <label>Variation <input id="variation" type="range" min="0" max="1" step="0.01" value="0.12"></label>
 </div><div id="advanced-layout">
 
-<label>Spacing <input id="spacing" type="range" min="10" max="400" value="65"></label>
-<label>Node size <input id="node-size" type="range" min="0.2" max="6" step="0.1" value="1"></label>
+<label>Spacing <input id="spacing" type="range" min="10" max="400" value="78"></label>
 <label>Degree influence <input id="degree-size" type="range" min="0" max="6" step="0.1" value="0.6"></label>
 <label>Repulsion <input id="repulsion" type="range" min="0.1" max="10" step="0.1" value="1.4"></label>
-<label>Label size <input id="label-size" type="range" min="0.3" max="4" step="0.1" value="1"></label>
 </div></details>
 </details>
 <details id="perf-settings"><summary>Performance <small id="perf-summary"></small></summary>
