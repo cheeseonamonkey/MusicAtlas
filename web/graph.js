@@ -1,6 +1,8 @@
 // Graph algorithms operate on a storage adapter. No transport or eager graph load.
 function createGraph(store){
  const {manifest,rows,directory,resource,groundConcept}=store;
+ // Yield a macrotask so the worker can receive cancel messages.
+ const yieldControl=()=>new Promise(resolve=>setTimeout(resolve,0));
  // Block-read counting for progress readouts: arithmetic() arms
  // ioBlocks for the length of a run and the wrapped blocks() counts
  // every block the run reads through the store. The client below
@@ -133,6 +135,7 @@ function createGraph(store){
   const total=uniqueNeighbors((await rows('topology',[root]))[0],filter).size;
   let frontier=[...new Set(sources)];
   for(let depth=0;depth<o.depth&&frontier.length&&chosen.length<o.maxConnections;depth++){
+   await yieldControl();progress({message:'Reading branches',visited:visited.size});
    const next=[],queues=[],decay=o.decay**depth;
    if(o.fraction===0||decay===0)break;
    // Load the whole frontier before allocating edges: no first-artist monopoly.
@@ -291,6 +294,7 @@ function createGraph(store){
    // Scan the whole layer even when limit===1: meetings sit at varying depths
    // in the other frontier, so the first one found need not be the shortest.
    for(let pos=0;pos<keys.length;pos+=24){
+    await yieldControl();
     progress({message:'Searching connections',visited:left.prev.size+right.prev.size,blocks:pos,total:keys.length});
     const batch=keys.slice(pos,pos+24),data=await blocks('topology',batch);
     for(let j=0;j<batch.length;j++)for(const i of groups.get(batch[j])){
@@ -942,6 +946,7 @@ function createGraph(store){
   // and range coalescing instead of issuing a request per artist.
   const scoreWith=async(unitVec,ids,out,label='Scoring candidates')=>{
    for(let i=0;i<ids.length;i+=48){
+    await yieldControl();
     prog({message:label,unit:'artists',visited:i,total:ids.length});
     const batch=await jointMany(ids.slice(i,i+48));
     for(let j=0;j<batch.length;j++){
@@ -1046,7 +1051,7 @@ function createGraph(store){
   const merged=people.map((a,i)=>({...a,kind:'artist',score:round4(top[i][1])}));
   const areaList=Object.keys(directions);
   for(let ai=0;ai<areaList.length;ai++){
-   if(ai%8===0)prog({message:'Building genre areas',unit:'areas',visited:ai,total:areaList.length});
+   if(ai%8===0){await yieldControl();prog({message:'Building genre areas',unit:'areas',visited:ai,total:areaList.length})}
    const name=areaList[ai];
    if(operandAreas.has(name))continue;
    const c=await areaCentroid(name),cn=c?hnorm(c):0;

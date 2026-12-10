@@ -6,7 +6,7 @@ const listen=(...terms)=>link(spotifySearch(...terms),'Spotify ↗');
 const spinner=text=>{const n=el('span',undefined,'loading');n.append(el('span',undefined,'spinner'),el('span',text,'loading-text'));return n};
 const staticMode=!!document.querySelector('meta[name="static-graph"]');
 const assetVersion=new URL(document.currentScript.src).search;
-let worker;const pending=new Map();let requestID=0;
+let worker,workerStopped=false;const pending=new Map();let requestID=0;
 function ensureWorker(){
  if(worker)return worker;
  worker=new Worker('graph-worker.js'+assetVersion);
@@ -17,8 +17,8 @@ function ensureWorker(){
 async function api(path,params={},options={}){
  const {signal,progress}=options;
  if(!staticMode){const r=await fetch(path+'?'+new URLSearchParams(params),{signal});const v=await r.json();if(!r.ok)throw Error(v.error||'Request failed');return v}
- if(path==='/api/arithmetic'&&window.MAPrefsReady)await window.MAPrefsReady;
- if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+ if(path==='/api/arithmetic'&&window.MASearchPrefs)params={...params,prefs:params.prefs||window.MASearchPrefs()};
+ if(signal?.aborted||workerStopped)throw new DOMException('Aborted','AbortError');
  ensureWorker();
  return new Promise((resolve,reject)=>{
   const id=++requestID,clean=()=>signal?.removeEventListener('abort',abort);
@@ -27,6 +27,27 @@ async function api(path,params={},options={}){
  });
 }
 
+const cacheResetChannel=staticMode&&typeof BroadcastChannel==='function'
+ ?new BroadcastChannel('musicatlas-cache-clear'):null;
+window.MAWorker={
+ get stopped(){return workerStopped},
+ send:(path,params)=>api(path,params),
+ broadcastClear(){
+  cacheResetChannel?.postMessage({type:'clear'});
+  this.stop();
+ },
+ stop(){
+  workerStopped=true;worker?.terminate();worker=null;
+  for(const p of pending.values()){p.clean();p.reject(new DOMException('Aborted','AbortError'))}
+  pending.clear();
+ }
+};
+cacheResetChannel?.addEventListener('message',e=>{
+ if(e.data?.type==='clear'){
+  window.MAWorker.stop();
+  window.MAWorker.onClear?.();
+ }
+});
 const model=new AtlasMap(),pages=new Map();
 const growth=new Map(),spent=new Set();
 let mode='path',dimension='2D',operation,inspection,routeSet=[],routeIndex=0,seed=0,rootID=null,rootTotal=0,selectedID=null,refreshTimer;
@@ -1540,16 +1561,17 @@ async function runArith(){
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
  closeArithSuggestions();clearTimeout(arithTimer);
  const text=$('arith-input').value,runMode=mode;
+ const searchPrefs=window.MASearchPrefs?.()||{expansion:1,rescore:120};
+ const prefsCurrent=()=>JSON.stringify(window.MASearchPrefs?.()||{expansion:1,rescore:120})===JSON.stringify(searchPrefs);
  const placedItems=placementList(text);
  if(placedItems){await runPlacement(text,placedItems);return}
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value||mode!==runMode)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
- if(window.MAPrefsReady)await window.MAPrefsReady;
- if(text!==$('arith-input').value||mode!==runMode)return;
+ if(text!==$('arith-input').value||mode!==runMode||!prefsCurrent())return;
  const fast=arithFast,rawKey=await arithResultKey(text,result.ast);
- if(text!==$('arith-input').value||mode!==runMode)return;
- const key=rawKey&&fast?rawKey+'\nfast':rawKey,hit=key?arithResultGet(key):null;
+ if(text!==$('arith-input').value||mode!==runMode||!prefsCurrent())return;
+ const key=rawKey?rawKey+'\nprefs:'+JSON.stringify(searchPrefs)+(fast?'\nfast':''):null,hit=key?arithResultGet(key):null;
  if(hit){
   try{operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
   catch{try{localStorage.removeItem(ARITH_CACHE_PREFIX+key)}catch{}/* A stored record the current renderer cannot replay is a miss, not a wedge: evict it and compute fresh below, so a refresh self-heals instead of breaking the same way every time. */}
@@ -1563,9 +1585,9 @@ async function runArith(){
  arithProgressAt=Date.now();
  opt.progress=p=>{arithProgressAt=Date.now();rawProgress?.(p)};
  try{
-  const out=await api('/api/arithmetic',{ast:result.ast,...(arithFast?{fast:true}:{})},opt);
+  const out=await api('/api/arithmetic',{ast:result.ast,prefs:searchPrefs,...(fast?{fast:true}:{})},opt);
   if(opt.signal.aborted)return;
-  if(text!==$('arith-input').value){finish(opt);return}
+  if(text!==$('arith-input').value||!prefsCurrent()){finish(opt);return}
   // Constituent exclusion: when the base is a group, its own
   // members are part of the input, not answers, and the renderer
   // leaves them out of the results (with a disclosure line).
@@ -1630,6 +1652,11 @@ $('arith-input').addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','Home
 document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))closeArithSuggestions()});
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
+function invalidateRunningArithmetic(){
+ if(arithRun){arithRun.abort();status('Search settings changed. Compute again.');arithRun=null}
+}
+for(const id of ['pref-expansion','pref-rescore'])$(id)?.addEventListener('change',invalidateRunningArithmetic);
+document.addEventListener('musicatlas-search-prefs-changed',invalidateRunningArithmetic);
 const fastToggle=$('fast-mode');
 if(fastToggle){fastToggle.checked=false;fastToggle.addEventListener('change',()=>{arithFast=fastToggle.checked})}
 // Background resilience (Item 6): a discarded tab resurrects
