@@ -713,8 +713,18 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    return hit?await hit.json():null;
   },snapCache);
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('ma-preload.json'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))&&ks.some(u=>u.includes('signals')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
-  const sentinelHandle=await cpage.waitForFunction(async({name,snapshot})=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done&&s.snapshot===snapshot?s:false},{name:snapCache,snapshot:snapID},{timeout:WAIT,polling:200});
-  const sentinel=await sentinelHandle.jsonValue();
+  // Capture the complete sentinel in one evaluation. A separate
+  // waitForFunction handle can resolve during another worker's replacement.
+  const sentinel=await cpage.evaluate(async({name,snapshot,timeout})=>{
+   const cache=await caches.open(name),url=new URL('ma-preload.json',new URL('api/v1/manifest.json',location.href));
+   const deadline=Date.now()+timeout;
+   while(Date.now()<deadline){
+    const hit=await cache.match(url);
+    if(hit){const value=await hit.json();if(value.done&&value.snapshot===snapshot)return value}
+    await new Promise(resolve=>setTimeout(resolve,200));
+   }
+   throw Error('Index preload completion was not persisted for '+snapshot);
+  },{name:snapCache,snapshot:snapID,timeout:WAIT});
   assert.equal(sentinel.snapshot,snapID,'the preload sentinel is keyed to this snapshot');
   assert.equal(sentinel.target,16*1024*1024,'the preload target is the shipped default size');
   const rangesAfterPreload=metrics().rangeRequests;
