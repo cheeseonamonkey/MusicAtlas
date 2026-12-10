@@ -509,39 +509,9 @@ function createGraph(store){
   support.sort((a,b)=>b[1]-a[1]);
   return meanDistance(support.slice(0,10).map(e=>e[0]));
  }
- // A local projection of the displayed points. No independent
- // per-axis scaling: 2D is the first two coordinates of 3D.
- // The base frame is the centered PCA below; for small sets
- // (12..300 points -- every real call site: an arithmetic map
- // runs ~40-100 points) a t-SNE refinement re-embeds the same
- // points, initialised from the PCA frame, because three PCA
- // axes preserve neighbourhoods poorly once more than a few
- // dozen points share them. Measured on synthetic sparse
- // profile-like vectors: 10-nearest-neighbour recall of the 2D
- // view, t-SNE vs PCA -- n=60: .83 vs .74 (~0.1 s), n=200: .75
- // vs .56 (~0.6 s), n=500: .73 vs .42 (~3.1 s). Past 300 points
- // the exact t-SNE pass costs more than it buys, so larger sets
- // keep the PCA frame -- as does any t-SNE run that blows its
- // time budget or goes non-finite. The t-SNE output is rescaled
- // to the PCA frame's extent, so downstream scaling (the
- // renderers multiply by spacing/extent) is unchanged.
+ // A local, centered PCA of the displayed points. No force-layout or
+ // independent per-axis scaling: 2D is the first two coordinates of 3D.
  function projectPoints(points){
-  const coordinates=pcaCoordinates(points);
-  if(points.length>=12&&points.length<=300){
-   const refined=tsneCoordinates(points.map(p=>p.vector),coordinates,2500);
-   if(refined){
-    const extent=Math.max(0,...coordinates.map(c=>Math.hypot(...c))),rExtent=Math.max(0,...refined.map(c=>Math.hypot(...c)));
-    if(extent>0&&rExtent>0){
-     const f=extent/rExtent;
-     for(const c of refined)for(let k=0;k<3;k++)c[k]*=f;
-     return points.map(({vector,...p},i)=>({...p,position:refined[i]}));
-    }
-   }
-  }
-  return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
- }
- // A local, centered PCA of the displayed points.
- function pcaCoordinates(points){
   const n=points.length,g=points.map(a=>points.map(b=>hdot(a.vector,b.vector)));
   const mean=g.map(row=>row.reduce((a,b)=>a+b,0)/n),grand=mean.reduce((a,b)=>a+b,0)/n;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++)g[i][j]+=grand-mean[i]-mean[j];
@@ -563,101 +533,7 @@ function createGraph(store){
    const sign=v.find(x=>Math.abs(x)>1e-8)<0?-1:1;
    v.forEach((x,i)=>coordinates[i][k]=x*Math.sqrt(lambda)*sign);
   }
-  return coordinates;
- }
- // Exact t-SNE over the displayed points' cosine geometry, in
- // 3D (2D stays the first two coordinates), deterministic:
- // seeded jitter, PCA initialisation, a fixed iteration
- // schedule. Returns n x 3 coordinates, or null when the run
- // exceeds its time budget or goes non-finite -- the caller
- // then keeps the PCA frame.
- function tsneCoordinates(vectors,init,budgetMs){
-  const n=vectors.length;
-  if(n<12)return null;
-  const t0=performance.now();
-  // Cosine dissimilarity, squared for the Gaussian kernel
-  // (the precomputed-metric convention).
-  const norms=vectors.map(hnorm),D=new Float64Array(n*n);
-  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-   let c=0;
-   if(norms[i]>0&&norms[j]>0){c=hdot(vectors[i],vectors[j])/(norms[i]*norms[j]);if(c>1)c=1;else if(c<-1)c=-1}
-   const d=1-c;D[i*n+j]=D[j*n+i]=d*d;
-  }
-  // Per-point Gaussian affinities at a fixed perplexity, by
-  // binary search on the precision beta.
-  const perp=Math.max(5,Math.min(30,Math.floor((n-1)/3))),target=Math.log(perp);
-  const P=new Float64Array(n*n),row=new Float64Array(n);
-  for(let i=0;i<n;i++){
-   let beta=1,lo=-Infinity,hi=Infinity;
-   for(let step=0;step<50;step++){
-    let sum=0;
-    for(let j=0;j<n;j++){row[j]=j===i?0:Math.exp(-beta*D[i*n+j]);sum+=row[j]}
-    if(sum===0){for(let j=0;j<n;j++)row[j]=j===i?0:1/(n-1);sum=1}
-    let entropy=0;
-    for(let j=0;j<n;j++){const p=row[j]/sum;if(p>0)entropy-=p*Math.log(p)}
-    const diff=entropy-target;
-    if(Math.abs(diff)<1e-5)break;
-    if(diff>0){lo=beta;beta=hi===Infinity?beta*2:(beta+hi)/2}else{hi=beta;beta=lo===-Infinity?beta/2:(beta+lo)/2}
-   }
-   let sum=0;for(let j=0;j<n;j++)sum+=row[j];
-   for(let j=0;j<n;j++)P[i*n+j]=row[j]/sum;
-  }
-  // Symmetrise and floor, into a fresh array: writing in
-  // place would read back already-symmetrised transposes.
-  const Ps=new Float64Array(n*n);
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=(P[i*n+j]+P[j*n+i])/(2*n);Ps[i*n+j]=v<1e-12?1e-12:v}
-  P.set(Ps);
-  // The PCA frame scaled to a small std, plus a whisper of
-  // seeded jitter so points the frame collapses onto each
-  // other can still separate.
-  let seed=0x9e3779b9;
-  const rnd=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return ((seed>>>0)/4294967296)*2-1};
-  let mean=0;for(const c of init)mean+=c[0]+c[1]+c[2];
-  mean/=3*n;
-  let varSum=0;for(const c of init)for(let k=0;k<3;k++)varSum+=(c[k]-mean)*(c[k]-mean);
-  const std=Math.sqrt(varSum/(3*n))||1,scale=.01/std;
-  const Y=new Float64Array(n*3),vel=new Float64Array(n*3),gains=new Float64Array(n*3).fill(1);
-  for(let i=0;i<n;i++)for(let k=0;k<3;k++)Y[i*3+k]=init[i][k]*scale+rnd()*1e-5;
-  const iters=n<=300?1000:750,exagUntil=Math.min(250,Math.floor(iters/3)),eta=Math.max(50,Math.min(500,n/4));
-  const Q=new Float64Array(n*n),G=new Float64Array(n*3);
-  for(let it=0;it<iters;it++){
-   if(it%25===24&&performance.now()-t0>budgetMs)return null;
-   const exag=it<exagUntil?12:1,mom=it<exagUntil?.5:.8;
-   let qSum=0;
-   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    if(i===j){Q[i*n+j]=0;continue}
-    const dx=Y[i*3]-Y[j*3],dy=Y[i*3+1]-Y[j*3+1],dz=Y[i*3+2]-Y[j*3+2];
-    const q=1/(1+dx*dx+dy*dy+dz*dz);
-    Q[i*n+j]=q;qSum+=q;
-   }
-   // Gradient 4 * sum_j (exag*P - Q/Z) * Q * (y_i - y_j),
-   // computed for every point from the same snapshot of Y
-   // (Jacobi update): moving points mid-sweep makes later
-   // gradients read already-moved neighbours and
-   // destabilises the momentum.
-   for(let i=0;i<n;i++){
-    let gx=0,gy=0,gz=0;
-    for(let j=0;j<n;j++){
-     if(i===j)continue;
-     const w=(exag*P[i*n+j]-Q[i*n+j]/qSum)*Q[i*n+j];
-     gx+=w*(Y[i*3]-Y[j*3]);gy+=w*(Y[i*3+1]-Y[j*3+1]);gz+=w*(Y[i*3+2]-Y[j*3+2]);
-    }
-    G[i*3]=gx;G[i*3+1]=gy;G[i*3+2]=gz;
-   }
-   for(let idx=0;idx<n*3;idx++){
-    const g=G[idx];
-    gains[idx]=Math.sign(g)!==Math.sign(vel[idx])?gains[idx]+.2:Math.max(.01,gains[idx]*.8);
-    vel[idx]=mom*vel[idx]-eta*gains[idx]*4*g;
-    Y[idx]+=vel[idx];
-   }
-  }
-  const out=[];
-  for(let i=0;i<n;i++){
-   const c=[Y[i*3],Y[i*3+1],Y[i*3+2]];
-   if(!c.every(Number.isFinite))return null;
-   out.push(c);
-  }
-  return out;
+  return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
  }
  // The same centered PCA as projectPoints, but keeping the frame
  // (eigenbasis, row means, grand mean) so a later point can be
