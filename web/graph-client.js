@@ -68,31 +68,15 @@ async function graphClient(manifestURL){
  if(manifest.layout!=='range-v1')throw Error('The lazy graph index is not deployed yet.');
  const url=p=>new URL(p,manifestURL);
  const unzip=async bytes=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
- // Page prefs (the Performance panel), shared with the page through a
- // tiny dedicated Cache Storage entry -- the one store both the page
- // and this worker can read and write. Every default IS the shipped
- // behaviour, and any failure to read yields the defaults, so the
- // prefs can only ever change what the user explicitly set. preloadMB
- // is read ONCE here, at client construction: it is a property of
- // the downloaded index, not of any single search.
- // expansion and rescore are search-effort knobs and are re-read per
- // arithmetic dispatch (see dispatch below).
- const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:16};
- async function readPrefs(){
-  try{
-   if(typeof caches==='undefined')return {...PREFS_DEFAULTS};
-   const store=await caches.open('musicatlas-prefs-v1');
-   const hit=await store.match(new URL('ma-prefs.json',manifestURL));
-   if(!hit)return {...PREFS_DEFAULTS};
-   const p=await hit.json();
-   return {
-    expansion:[.5,1,1.5].includes(p.expansion)?p.expansion:1,
-    rescore:[60,120,240].includes(p.rescore)?p.rescore:120,
-    preloadMB:[0,16,32,48,100].includes(p.preloadMB)?p.preloadMB:16
-   };
-  }catch{return {...PREFS_DEFAULTS}}
- }
- const prefsReady=readPrefs();
+ // Search policy is validated from each immutable request snapshot.
+ // Preload sizing arrives separately from the page; no Cache Storage
+ // preference mirror, deferred read, or second source of truth.
+ const validPrefs=p=>({
+  expansion:[.5,1,1.5].includes(p?.expansion)?p.expansion:1,
+  rescore:[60,120,240].includes(p?.rescore)?p.rescore:120,
+  preloadMB:[0,16,32,48,100].includes(p?.preloadMB)?p.preloadMB:16
+ });
+ let preloadMB=16,preloadConfigured=false,preloadStorageFailed=false;
  // Profile blocks are used exactly as downloaded -- full width, no
  // quantisation step. (A width pref existed briefly; the user
  // removed the setting, so blocks pass through untouched and every
@@ -107,46 +91,48 @@ async function graphClient(manifestURL){
   if(!cacheName||typeof caches==='undefined')return null;
   try{return await caches.open(cacheName)}catch{return null}
  };
- if(cacheName&&typeof caches!=='undefined'){
-  try{for(const key of await caches.keys())if(key.startsWith('musicatlas-ranges-')&&key!==cacheName)await caches.delete(key)}catch{}
-  try{if(typeof navigator!=='undefined'&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch{}
-  // Byte guard: if the origin's stored data has grown past the budget,
-  // shed the oldest range entries (whole files are small and stay).
-  (async()=>{const disk=await diskCache();if(!disk)return;
-   try{
-    if(typeof navigator==='undefined'||!navigator.storage||!navigator.storage.estimate)return;
-    let est=await navigator.storage.estimate();
-    if(!est||!est.usage||est.usage<=256*1024*1024)return;
-    const ranges=(await disk.keys()).filter(k=>k.url.includes('?range='));
-    for(let i=0;i<ranges.length&&est&&est.usage>256*1024*1024;i+=25){
-     for(const k of ranges.slice(i,i+25))await disk.delete(k);
-     est=await navigator.storage.estimate();
-    }
-   }catch{}
-  })();
+ // Cache mutations share one local queue and one origin-wide lock.
+ // Concurrent workers may read the same immutable ranges, but writes,
+ // eviction, and sentinel updates must not interleave.
+ let cacheChain=Promise.resolve(),trimBusy=false,trimAgain=false,trimBudget=false;
+ function cacheOperation(fn){
+  const run=()=>typeof navigator!=='undefined'&&navigator.locks?.request
+   ?navigator.locks.request(cacheName+'-mutate',fn):fn();
+  const job=cacheChain.then(run,run);
+  cacheChain=job.catch(()=>{});
+  return job;
  }
- // Whole-file entries are never count-trimmed (all indexes, directories and
- // the ranking file together are ~2 MB); range entries are capped by count,
- // oldest first -- Cache Storage keys() is insertion-ordered.
- let trimBusy=false,trimAgain=false;
- async function trimDisk(disk){
-  // A write during a trim schedules a fresh pass rather than being ignored.
+ async function trimDisk(disk,budget=false){
+  trimBudget ||= budget;
   if(trimBusy){trimAgain=true;return}
   trimBusy=true;
   try{
-   const trim=async()=>{
+   await cacheOperation(async()=>{
     do{
      trimAgain=false;
      const ranges=(await disk.keys()).filter(k=>k.url.includes('?range='));
-     for(const k of ranges.slice(0,Math.max(0,ranges.length-8192)))await disk.delete(k);
+     const excess=Math.max(0,ranges.length-8192);
+     let removed=0;
+     for(const k of ranges.slice(0,excess)){await disk.delete(k);removed++}
+     if(trimBudget&&typeof navigator!=='undefined'&&navigator.storage?.estimate){
+      let est=await navigator.storage.estimate();
+      for(const k of ranges.slice(excess)){
+       if(!est?.usage||est.usage<=256*1024*1024)break;
+       await disk.delete(k);removed++;
+       if(removed%25===0)est=await navigator.storage.estimate();
+      }
+     }
+     trimBudget=false;
+     if(removed)await disk.delete(url('ma-preload.json'));
     }while(trimAgain);
-   };
-   // Serialize eviction across the normal worker and download-more worker.
-   if(typeof navigator!=='undefined'&&navigator.locks?.request)
-    await navigator.locks.request(cacheName+'-trim',trim);
-   else await trim();
+   });
   }catch{}
   finally{trimBusy=false}
+ }
+ if(cacheName&&typeof caches!=='undefined'){
+  // Old tabs must not delete newer snapshot caches on worker startup.
+  try{navigator.storage?.persist?.().catch(()=>{})}catch{}
+  void diskCache().then(disk=>{if(disk)void trimDisk(disk,true)});
  }
  // Read-through disk cache for whole immutable files. Only a successful,
  // complete body is stored (arrayBuffer() resolves only at completion).
@@ -154,7 +140,7 @@ async function graphClient(manifestURL){
   const disk=await diskCache();
   if(disk){try{const hit=await disk.match(target);if(hit)return await hit.arrayBuffer()}catch{}}
   const bytes=await (await read(target)).arrayBuffer();
-  if(disk){try{await disk.put(target,new Response(bytes));trimDisk(disk)}catch{}}
+  if(disk){try{await cacheOperation(()=>disk.put(target,new Response(bytes)));void trimDisk(disk)}catch{preloadStorageFailed=true}}
   return bytes;
  }
  const indexes=new Map(),directories=new Map(),cache=new Map(),pending=new Map(),queue=[];
@@ -233,7 +219,7 @@ async function graphClient(manifestURL){
       if(r.status!==206){await r.body?.cancel();throw Error('Static host did not return a byte range')}
       const bytes=await r.arrayBuffer(),header=r.headers.get('content-range');
       if(bytes.byteLength!==g.end-g.start||(header&&!header.startsWith(range.replace('=',' ')+'/')))throw Error('Incorrect graph byte range');
-      if(disk&&bytes.byteLength<=262144){try{await disk.put(key,new Response(bytes));trimDisk(disk)}catch{}}
+      if(disk&&bytes.byteLength<=262144){try{await cacheOperation(()=>disk.put(key,new Response(bytes)));void trimDisk(disk)}catch{preloadStorageFailed=true}}
       return bytes;
      }catch(e){error=e}
     }
@@ -244,7 +230,7 @@ async function graphClient(manifestURL){
      // Bytes that fail to decompress are a poisoned cache entry (H3): evict
      // the range so the next visit refetches instead of failing on the same
      // entry until the snapshot rotates.
-     const disk=await diskCache();if(disk){try{await disk.delete(key)}catch{}}
+     const disk=await diskCache();if(disk){try{await cacheOperation(()=>disk.delete(key))}catch{}}
      throw e;
     }).finally(()=>pending.delete(f.key));
     promote.set(job,promote.get(request));pending.set(f.key,job);jobs.set(f.i,job);
@@ -275,7 +261,11 @@ async function graphClient(manifestURL){
  const preloadKey=()=>url('ma-preload.json');
  async function writeSentinel(state){
   const disk=await diskCache();if(!disk)return;
-  try{await disk.put(preloadKey(),new Response(JSON.stringify({snapshot:manifest.snapshot,...state,updated:Date.now()}),{headers:{'content-type':'application/json'}}))}catch{}
+  await cacheOperation(async()=>{
+   const hit=await disk.match(preloadKey()),prior=hit?await hit.json():null;
+   if(prior?.done&&(prior.target>state.target||(prior.target===state.target&&!state.done)))return;
+   await disk.put(preloadKey(),new Response(JSON.stringify({snapshot:manifest.snapshot,...state,updated:Date.now()}),{headers:{'content-type':'application/json'}}));
+  });
  }
  async function readSentinel(){
   const disk=await diskCache();if(!disk)return null;
@@ -286,7 +276,12 @@ async function graphClient(manifestURL){
   for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,warm);
   const rank=manifest.ranking?await resource(manifest.ranking,warm):null;
   let fetched=PRELOAD_STRUCTURE_BYTES;
-  const note=async done=>{await writeSentinel({target:targetBytes,bytes:fetched,done});progress?.({phase:'preload',message:done?'Index ready':'Downloading the index',visited:fetched,total:targetBytes})};
+  const note=async done=>{
+   if(done&&preloadStorageFailed)throw Error('Index download completed but could not be saved to this device');
+   await writeSentinel({target:targetBytes,bytes:fetched,done});
+   progress?.({phase:'preload',message:done?'Index ready':'Downloading the index',visited:fetched,total:targetBytes});
+  };
+  preloadStorageFailed=false;
   await note(false);
   const pe=manifest.sections.profile_embedding,sg=manifest.sections.signals;
   if(!rank||!Array.isArray(rank.degree)||!pe||!sg)throw Error('Incomplete preload index');
@@ -325,13 +320,12 @@ async function graphClient(manifestURL){
  let preloadStarted=false;
  async function preload(){
   if(!await diskCache())return; // no Cache Storage (Node, private mode): nothing to preload into
-  const prefs=await prefsReady;
-  if(!prefs.preloadMB)return;
+  if(!preloadMB)return;
   let tier='normal';
   try{tier=warmLinkTier(typeof navigator!=='undefined'?navigator.connection:null)}catch{}
   if(tier==='skip')return;
   warmMax=tier==='slow'?1:2;
-  const target=prefs.preloadMB*1024*1024; // every link: the chosen size, never shrunk
+  const target=preloadMB*1024*1024; // every link: the chosen size, never shrunk
   const prior=await readSentinel();
   if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
   await popularityWalk(target,null,true);
@@ -357,7 +351,8 @@ async function graphClient(manifestURL){
    case '/api/path':return graph.path(params.from,params.to,relationshipMask(params),progress,params.limit??1);
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
-   case '/api/arithmetic':{const prefs=await readPrefs();return graph.arithmetic(params.ast,await conceptCatalog(),progress,{fast:!!params.fast,expansion:prefs.expansion,rescore:prefs.rescore})}
+   case '/api/arithmetic':{const prefs=validPrefs(params.prefs);return graph.arithmetic(params.ast,await conceptCatalog(),progress,{fast:!!params.fast,expansion:prefs.expansion,rescore:prefs.rescore})}
+   case '/api/preload-config':{preloadMB=validPrefs({preloadMB:params.preloadMB}).preloadMB;preloadConfigured=true;ensurePreload();return {ok:true}}
    case '/api/preload-more':{const bytes=await popularityWalk(PRELOAD_MORE_BYTES,progress,false);return {ok:true,bytes}}
    case '/api/arith-context':return graph.arithContext(params.base,await conceptCatalog());
    case '/api/inspect':return graph.inspect(params.req,await conceptCatalog(),progress);
@@ -374,10 +369,9 @@ async function graphClient(manifestURL){
  // and a completed preload is skipped by its sentinel, so the net
  // costs nothing when the preload already ran.
  const USER_OPS=new Set(['/api/artists','/api/profile','/api/path','/api/neighbors','/api/generate','/api/arithmetic','/api/inspect','/api/placement','/api/map-links','/api/evidence']);
- ensurePreload();
  return async(path,params={},progress)=>{
   const value=await dispatch(path,params,progress);
-  if(USER_OPS.has(path))ensurePreload();
+  if(preloadConfigured&&USER_OPS.has(path))ensurePreload();
   return value;
  };
 }
