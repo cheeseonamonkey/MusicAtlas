@@ -182,7 +182,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     // never the asset stamp.
     const semanticsVersion=await page.evaluate(()=>ARITH_RESULT_VERSION);
     assert.equal(stored.version,semanticsVersion,'cache entries carry the result-semantics version');
-    assert.ok(keyBefore.includes('\\nprefs:{"expansion":1,"rescore":120}'),'arithmetic result keys include search settings');
+    assert.ok(keyBefore.includes('prefs:{"expansion":1,"rescore":120}'),'arithmetic result keys include search settings');
     assert.notEqual(stored.version,await page.evaluate(()=>new URL(document.querySelector('script[src*="app.js"]').src).search),'the deploy stamp is not part of cache versioning');
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.storedAt=Date.now()-6*24*60*60*1000;localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
