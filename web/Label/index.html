@@ -376,11 +376,6 @@ function mixString() {
   return [Object.entries(f).map(([k, v]) => k + ":" + v).join(","),
           Object.entries(t).map(([k, v]) => k + ":" + v).join(",")];
 }
-function gcEvent() {
-  if (window.goatcounter && window.goatcounter.count) {
-    window.goatcounter.count({path: 'label-export', title: 'Label CSV exported', event: true});
-  }
-}
 function exportCSV() {
   const [mf, mt] = mixString();
   const head = ["prompt_id", "type", "family", "source", "prompt", "top_result_shown", "sigma",
@@ -409,7 +404,6 @@ function exportCSV() {
   a.href = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
   a.download = "musicatlas-labels-" + rater + ".csv";
   a.click(); URL.revokeObjectURL(a.href);
-  gcEvent();
 }
 function parseCSV(text) {
   const rows = []; let row = [], cur = "", q = false;
