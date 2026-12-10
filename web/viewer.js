@@ -152,15 +152,27 @@ class MapViewer {
   this.settings={layout:'interesting',spacing:78,labels:true,nodeSize:1.35,degreeSize:.6,repulsion:1.4,labelSize:1.3};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;
   this.resize=new ResizeObserver(()=>this.measure());this.resize.observe(el);
   // Repaint on return to view: scrolling away can let the browser
-  // discard the canvas backing store, and no other lifecycle path
-  // asks the renderer to redraw on the way back -- the scene sat
-  // blank (its points still counted in the UI) until a Fit forced
-  // a repaint. A pure scroll fires no ResizeObserver, so watch
-  // intersection instead: returning to the viewport -- or the tab
-  // becoming visible again, which re-evaluates intersection --
-  // re-measures, and a renderer resize is a full redraw that
-  // preserves the current pan/zoom (unlike fit()).
+  // discard the canvas backing store, and the scene then sits
+  // blank (its points still counted in the UI) until something
+  // asks the renderer to redraw. The triggers that reach
+  // measure() have to be ones a scroll actually produces. A pure
+  // scroll fires no ResizeObserver (no size changes), and an
+  // IntersectionObserver fires only on a state CHANGE: this
+  // canvas is taller than a typical scroll excursion, so it can
+  // leave and return without ever flipping state -- the
+  // intersection watch alone still left the live page blank
+  // after an ordinary scroll (measured: 0 non-white pixels on
+  // return, and a Fit afterwards restored only part of the
+  // scene). So watch all three: intersection for the full
+  // exit/return, a settle-debounced scroll listener (capture
+  // phase, so a nested scroller counts too) for every other
+  // scroll, and the tab becoming visible again. Each lands in
+  // measure(), whose renderer resize is the full redraw.
   this.intersect=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)this.measure()});this.intersect.observe(el);
+  this.onScroll=()=>{clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.measure(),150)};
+  addEventListener('scroll',this.onScroll,{capture:true,passive:true});
+  this.onVisible=()=>{if(!document.hidden)this.measure()};
+  document.addEventListener('visibilitychange',this.onVisible);
  }
  measure(){
   if(this.three&&this.el.clientWidth&&this.el.clientHeight)this.three.width(this.el.clientWidth).height(this.el.clientHeight);
@@ -391,7 +403,18 @@ class MapViewer {
    this.layout.run();
   }
  }
- fit(){if(this.three)this.three.zoomToFit(350,55);else this.cy?.fit(undefined,35)}
+ fit(){
+  if(this.three){this.three.zoomToFit(350,55);return}
+  // A projection's Fit is also its recovery path, and a pan/zoom
+  // change alone does not recover a discarded canvas: measured
+  // live, a manual Fit after a scroll-blank restored ~1/3 of the
+  // scene's pixels in a tight central patch -- the compound area
+  // parents that frame the picture did not come back. Resize
+  // first (resetting the canvas layers is the full redraw), then
+  // fit frames the whole scene.
+  if(this.cy&&this.model?.projection)this.cy.resize();
+  this.cy?.fit(undefined,35);
+ }
  focus(id){
   if(this.three){
    const n=this.three.graphData().nodes.find(n=>n.id===id);
