@@ -1061,7 +1061,18 @@ function createGraph(store){
     if(cn)merged.push({kind:'word',name:p.key,score:round4(hdot(unit,p.point)/cn)});
    }
   }
-  merged.sort((a,b)=>b.score-a.score);
+  // Popularity prior (user ask, 2026-12-10): artist entries get a
+  // small bounded boost to their SORT KEY only -- the displayed
+  // score stays the true joint cosine. The boost caps at
+  // POPULARITY_PRIOR cosine points for the most-connected artists
+  // and scales with log-degree, so it reorders near-ties toward
+  // the better-known artist and cannot overturn a real cosine
+  // gap. Revert by setting the one constant to 0.
+  const POPULARITY_PRIOR=.02;
+  let degreeById=null;
+  if(manifest.ranking){try{degreeById=(await rankingData())?.degree||null}catch{degreeById=null}}
+  const sortKey=m=>m.score+(m.kind==='artist'&&degreeById?POPULARITY_PRIOR*Math.min(1,Math.log1p(degreeById[m.id]||0)/Math.log1p(1000)):0);
+  merged.sort((a,b)=>sortKey(b)-sortKey(a)||b.score-a.score);
   phase('finish');stage='finish';prog({message:'Finishing the map'});ioBlocks=null;
   return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,...(fast?{approximate:true}:{}),warnings,doseAdjustments,groundings,projection,dispersion,timing};
  }
