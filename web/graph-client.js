@@ -11,7 +11,7 @@
 // First-open index preload (user decision, 2026-12-09, revised): page
 // open now downloads a core index ONCE -- the section structures, then
 // profile_embedding+signals block pairs in popularity order, to a target
-// size from the page's Performance prefs (48 MB shipped) -- under four
+// size from the page's Performance prefs (32 MB shipped) -- under four
 // conditions: progress is written to a sentinel entry in the snapshot
 // cache where the page polls it for the status line; the download is
 // one-time per snapshot and persistently cached; it runs on the warm
@@ -77,7 +77,7 @@ async function graphClient(manifestURL){
  // the downloaded index, not of any single search.
  // expansion and rescore are search-effort knobs and are re-read per
  // arithmetic dispatch (see dispatch below).
- const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:48};
+ const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:32};
  async function readPrefs(){
   try{
    if(typeof caches==='undefined')return {...PREFS_DEFAULTS};
@@ -88,7 +88,7 @@ async function graphClient(manifestURL){
    return {
     expansion:[.5,1,1.5].includes(p.expansion)?p.expansion:1,
     rescore:[60,120,240].includes(p.rescore)?p.rescore:120,
-    preloadMB:[0,32,48,100].includes(p.preloadMB)?p.preloadMB:48
+    preloadMB:[0,32,48,100].includes(p.preloadMB)?p.preloadMB:32
    };
   }catch{return {...PREFS_DEFAULTS}}
  }
