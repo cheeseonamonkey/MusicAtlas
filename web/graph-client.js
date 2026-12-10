@@ -11,22 +11,26 @@
 // First-open index preload (user decision, 2026-12-09, revised): page
 // open now downloads a core index ONCE -- the section structures, then
 // profile_embedding+signals block pairs in popularity order, to a target
-// size from the page's Performance prefs (24 MB shipped) -- under four
+// size from the page's Performance prefs (48 MB shipped) -- under four
 // conditions: progress is written to a sentinel entry in the snapshot
 // cache where the page polls it for the status line; the download is
 // one-time per snapshot and persistently cached; it runs on the warm
 // scheduler lane, so a user-started computation always takes priority;
 // and blocks already on disk are cache hits, so an interrupted preload
-// resumes instead of restarting. saveData still skips it (the platform
-// contract is that background bytes are unwanted there) and a 2g-class
-// link gets the structures alone. Quantisation (the Performance pref)
-// is applied HERE, once, as profile blocks land in the in-memory
-// cache: the downloaded index IS the quantised index, exact and fast
-// modes score against the same blocks, and the disk keeps the full
-// original bytes, so raising the width later needs no re-download.
+// resumes instead of restarting. The chosen size is the size on
+// every link -- there is no smaller slow-link target; slow links are
+// handled by the progress display, resumability and gentler fetch
+// pacing. saveData still skips the preload outright (the platform
+// contract is that background bytes are unwanted there). Profile
+// rows are used at full width, always: there is no width setting
+// (the user removed it -- download size is the only index knob),
+// so exact and fast modes score against the same full-fidelity
+// blocks.
 // Link tiers, from a navigator.connection-shaped object: 'skip' under
 // saveData, 'slow' on 2g-class links or a very low downlink estimate,
 // 'normal' otherwise -- including when no signal is exposed at all.
+// Tiers pace fetch concurrency only (see preload); they never
+// shrink the download.
 function warmLinkTier(connection){
  if(!connection)return 'normal';
  if(connection.saveData)return 'skip';
@@ -68,12 +72,12 @@ async function graphClient(manifestURL){
  // tiny dedicated Cache Storage entry -- the one store both the page
  // and this worker can read and write. Every default IS the shipped
  // behaviour, and any failure to read yields the defaults, so the
- // prefs can only ever change what the user explicitly set. quant and
- // preloadMB are read ONCE here, at client construction: they are
- // properties of the downloaded index, not of any single search.
+ // prefs can only ever change what the user explicitly set. preloadMB
+ // is read ONCE here, at client construction: it is a property of
+ // the downloaded index, not of any single search.
  // expansion and rescore are search-effort knobs and are re-read per
  // arithmetic dispatch (see dispatch below).
- const PREFS_DEFAULTS={quant:0,expansion:1,rescore:120,preloadMB:24};
+ const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:48};
  async function readPrefs(){
   try{
    if(typeof caches==='undefined')return {...PREFS_DEFAULTS};
@@ -82,52 +86,17 @@ async function graphClient(manifestURL){
    if(!hit)return {...PREFS_DEFAULTS};
    const p=await hit.json();
    return {
-    quant:[0,32,48,64,96,128].includes(p.quant)?p.quant:0,
     expansion:[.5,1,1.5].includes(p.expansion)?p.expansion:1,
     rescore:[60,120,240].includes(p.rescore)?p.rescore:120,
-    preloadMB:[0,16,24,40].includes(p.preloadMB)?p.preloadMB:24
+    preloadMB:[0,32,48,100].includes(p.preloadMB)?p.preloadMB:48
    };
   }catch{return {...PREFS_DEFAULTS}}
  }
  const prefsReady=readPrefs();
- // Index-level quantisation of a sparse profile block: keep each
- // row's W strongest entries (by |value|; a row's scale is uniform,
- // so raw int8 magnitudes compare directly), support re-sorted
- // ascending, counts rewritten. Applied once per block as it lands
- // in the in-memory cache (see blocks()), so every consumer -- exact
- // arithmetic, fast arithmetic, placement, inspection -- reads the
- // same quantised index. The disk cache keeps the original fetched
- // bytes untouched: nothing already downloaded is ever re-quantised
- // downward, and raising the width re-derives from the full rows.
- const b64dec=s=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
- const b64enc=u=>{let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(bin)};
- function quantizeSparseBlock(block,w){
-  if(!w||!block||!Array.isArray(block.counts)||typeof block.indices!=='string'||typeof block.values!=='string')return block;
-  if(!block.counts.some(c=>c>w))return block;
-  const ib=b64dec(block.indices),vb=b64dec(block.values),iv=new DataView(ib.buffer,ib.byteOffset,ib.byteLength);
-  const outI=[],outV=[],counts=new Array(block.counts.length);
-  let off=0;
-  for(let r=0;r<block.counts.length;r++){
-   const c=block.counts[r];
-   if(c<=w){counts[r]=c;for(let k=0;k<c;k++){outI.push(iv.getInt32((off+k)*4,true));outV.push(vb[off+k])}}
-   else{
-    const entries=[];
-    for(let k=0;k<c;k++){const raw=vb[off+k];entries.push([iv.getInt32((off+k)*4,true),raw,Math.abs(raw>127?raw-256:raw)])}
-    entries.sort((a,b)=>b[2]-a[2]);
-    const kept=entries.slice(0,w).sort((a,b)=>a[0]-b[0]);
-    counts[r]=kept.length;for(const e of kept){outI.push(e[0]);outV.push(e[1])}
-   }
-   off+=c;
-  }
-  const ni=new Uint8Array(outI.length*4),dv=new DataView(ni.buffer);
-  outI.forEach((col,k)=>dv.setInt32(k*4,col,true));
-  return {...block,counts,indices:b64enc(ni),values:b64enc(Uint8Array.from(outV))};
- }
- async function maybeQuantize(section,data){
-  if(section!=='profile_embedding')return data;
-  const prefs=await prefsReady;
-  return prefs.quant?quantizeSparseBlock(data,prefs.quant):data;
- }
+ // Profile blocks are used exactly as downloaded -- full width, no
+ // quantisation step. (A width pref existed briefly; the user
+ // removed the setting, so blocks pass through untouched and every
+ // consumer reads the same full-fidelity rows.)
  // The manifest itself is never disk-cached: it is the freshness anchor
  // that names the current snapshot. Everything under data/<snapshot>/ is
  // immutable, so once the snapshot id is known its bytes can be cached
@@ -249,7 +218,7 @@ async function graphClient(manifestURL){
     throw error;
    },warm);
    for(const f of g.members){
-    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>maybeQuantize(section,data)).then(data=>{remember(f.key,data,f.size);return data}).catch(async e=>{
+    const job=request.then(bytes=>unzip(bytes.slice(f.start-g.start,f.start-g.start+f.size))).then(data=>{remember(f.key,data,f.size);return data}).catch(async e=>{
      // Bytes that fail to decompress are a poisoned cache entry (H3): evict
      // the range so the next visit refetches instead of failing on the same
      // entry until the snapshot rotates.
@@ -340,7 +309,7 @@ async function graphClient(manifestURL){
   try{tier=warmLinkTier(typeof navigator!=='undefined'?navigator.connection:null)}catch{}
   if(tier==='skip')return;
   warmMax=tier==='slow'?1:2;
-  const target=tier==='slow'?PRELOAD_STRUCTURE_BYTES:prefs.preloadMB*1024*1024;
+  const target=prefs.preloadMB*1024*1024; // every link: the chosen size, never shrunk
   try{
    const prior=await readSentinel();
    if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
