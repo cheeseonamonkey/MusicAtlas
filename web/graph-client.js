@@ -28,8 +28,27 @@ function warmLinkTier(connection){
 async function graphClient(manifestURL){
  const read=async(url,options={})=>{
   const immutable=new URL(url).pathname.includes('/data/');
-  const r=await fetch(url,{cache:immutable?'force-cache':'no-cache',...options});
-  if(!r.ok)throw Error('Graph API: '+r.status);return r
+  // A network-level failure (fetch TypeError: the browser
+  // suspended a backgrounded tab -- Android Chrome does this
+  // within seconds -- or the connection dropped) is transient:
+  // retry with backoff instead of failing the whole run on one
+  // aborted request. The backoff timers themselves freeze while
+  // the tab is suspended, so the sequence effectively pauses
+  // until the tab returns, then resumes. An HTTP status is a
+  // real answer and fails at once, as does a user abort
+  // (AbortError is not a TypeError).
+  let error;
+  for(let attempt=0;attempt<5;attempt++){
+   try{
+    const r=await fetch(url,{cache:immutable?'force-cache':'no-cache',...options});
+    if(!r.ok)throw Error('Graph API: '+r.status);return r
+   }catch(e){
+    if(!(e instanceof TypeError))throw e;
+    error=e;
+    if(attempt<4)await new Promise(res=>setTimeout(res,[400,1200,3000,7000][attempt]));
+   }
+  }
+  throw error;
  };
  const manifest=await (await read(manifestURL)).json();
  if(manifest.layout!=='range-v1')throw Error('The lazy graph index is not deployed yet.');
