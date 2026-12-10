@@ -30,6 +30,7 @@ async function api(path,params={},options={}){
 const cacheResetChannel=staticMode&&typeof BroadcastChannel==='function'
  ?new BroadcastChannel('musicatlas-cache-clear'):null;
 window.MAWorker={
+ get stopped(){return workerStopped},
  send:(path,params)=>api(path,params),
  broadcastClear(){
   cacheResetChannel?.postMessage({type:'clear'});
