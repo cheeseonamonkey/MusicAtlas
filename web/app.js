@@ -43,7 +43,10 @@ window.MAWorker={
  }
 };
 cacheResetChannel?.addEventListener('message',e=>{
- if(e.data?.type==='clear')window.MAWorker.stop();
+ if(e.data?.type==='clear'){
+  window.MAWorker.stop();
+  window.MAWorker.onClear?.();
+ }
 });
 const model=new AtlasMap(),pages=new Map();
 const growth=new Map(),spent=new Set();

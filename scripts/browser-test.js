@@ -831,12 +831,14 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    const foreign=await caches.open('foreign-app-cache');
    await foreign.put('/foreign-cache-entry',new Response('keep'));
   });
-  // Cross-tab cache reset must stop running graph workers.
+  // Cross-tab cache reset must stop both compute and download workers.
+  await cpage.locator('#download-more').evaluate(el=>el.click());
+  await cpage.waitForFunction(()=>document.querySelector('#download-more').disabled,null,{timeout:WAIT});
   await cpage.evaluate(()=>{
    const sender=new BroadcastChannel('musicatlas-cache-clear');
    sender.postMessage({type:'clear'});sender.close();
   });
-  await cpage.waitForFunction(()=>window.MAWorker.stopped,null,{timeout:WAIT});
+  await cpage.waitForFunction(()=>window.MAWorker.stopped&&!document.querySelector('#download-more').disabled,null,{timeout:WAIT});
   const broadcastStopsWorker=await cpage.evaluate(async()=>{
    try{await window.MAWorker.send('/api/stats');return false}
    catch(e){return e.name==='AbortError'}

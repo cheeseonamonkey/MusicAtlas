@@ -175,6 +175,12 @@ preloadTimer=setInterval(()=>{if(!document.hidden)pollPreload()},2000);
 
 // ---------- Data actions ----------
 let moreWorker=null;
+if(window.MAWorker)window.MAWorker.onClear=()=>{
+ moreWorker?.terminate();moreWorker=null;
+ const btn=$('download-more');
+ if(btn){btn.disabled=false;btn.textContent='Download more of the index'}
+ log('data','cache cleared in another tab; reload to resume');
+};
 if($('download-more'))$('download-more').addEventListener('click',()=>{
  if(moreWorker)return;
  const btn=$('download-more'),detail=$('preload-detail');
