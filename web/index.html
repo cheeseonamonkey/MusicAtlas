@@ -51,7 +51,8 @@
 </div>
 <section id="detail" aria-live="polite"></section>
 <div id="network" hidden aria-label="Interactive graph"></div>
-<details id="settings"><summary>Graph settings <small id="settings-summary"></small></summary>
+<details id="settings-group"><summary>Settings</summary>
+<section id="settings"><h3 class="settings-head">Graph settings <small id="settings-summary"></small></h3>
 <div id="generation-settings">
 <div class="knobs">
 <label title="Coordinates depth, branching and the number of links added">Growth <input id="growth-amount" type="range" min="0" max="100" value="45"></label>
@@ -87,8 +88,8 @@ of the controls it drove (spacing 78, repulsion 1.4, degree 0.6). -->
 <label>Degree influence <input id="degree-size" type="range" min="0" max="6" step="0.1" value="0.6"></label>
 <label>Repulsion <input id="repulsion" type="range" min="0.1" max="10" step="0.1" value="1.4"></label>
 </div></details>
-</details>
-<details id="perf-settings"><summary>Performance <small id="perf-summary"></small></summary>
+</section>
+<section id="perf-settings"><h3 class="settings-head">Performance <small id="perf-summary"></small></h3>
 <div>
 <label class="fast-inline" id="fast-slot" hidden title="Less to download, slightly less exact: Fast searches less hard over the same index -- a narrower candidate funnel and a shallower re-score -- never lower-fidelity data."><input id="fast-mode" type="checkbox"> Fast <small>(less to download, slightly less exact)</small></label>
 <small class="settings-note">Fast mode uses this same index. It saves by searching less -- a narrower candidate funnel and a shallower exact re-score -- never by scoring against lower-fidelity data.</small>
@@ -98,8 +99,8 @@ of the controls it drove (spacing 78, repulsion 1.4, degree 0.6). -->
 <label title="Scales the candidate pool: support columns, topology origins and the block budget. Search effort only -- the data scored against is unchanged.">Candidate expansion <select id="pref-expansion"><option value="0.5">Compact (x0.5)</option><option value="1" selected>Standard (x1)</option><option value="1.5">Wide (x1.5)</option></select></label>
 <label title="Fast mode only: how many coarse-pass candidates earn an exact re-score. Reported scores are always the re-score's true cosines.">Fast re-score depth <select id="pref-rescore"><option value="60">60</option><option value="120" selected>120</option><option value="240">240</option></select></label>
 </div></details>
-</details>
-<details id="data-settings"><summary>Data <small id="data-summary"></small></summary>
+</section>
+<section id="data-settings"><h3 class="settings-head">Data <small id="data-summary"></small></h3>
 <div>
 <p id="preload-detail" class="settings-note">Index: checking what is stored on this device...</p>
 <div class="knobs"><button id="download-more" type="button">Download more of the index</button><button id="clear-data" type="button">Clear cache &amp; site data</button></div>
@@ -109,6 +110,7 @@ of the controls it drove (spacing 78, repulsion 1.4, degree 0.6). -->
 <textarea id="debug-log" readonly rows="10" spellcheck="false"></textarea>
 <div class="knobs"><button id="copy-log" type="button">Copy log</button></div>
 </div></details>
+</section>
 </details>
 <section id="records" aria-live="polite"></section>
 <footer><a href="https://github.com/cheeseonamonkey/MusicAtlas">Source</a> · <a href="https://github.com/cheeseonamonkey">@cheeseonamonkey</a> · <a href="music-atlas-paper.pdf">Paper</a> · <a href="https://doi.org/10.5281/zenodo.24992618">DOI</a> · <button id="credits-open" type="button">Credits</button> · <a href="https://github.com/cheeseonamonkey/MusicAtlas/releases/tag/owl-mb-20261125-002239">OWL</a><br><img src="https://visitor-badge.laobi.icu/badge?page_id=cheeseonamonkey.MusicAtlas&amp;left_color=transparent&amp;right_color=transparent" alt="Visitor count" loading="lazy" style="pointer-events:none;user-select:none"></footer>
