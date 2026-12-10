@@ -1,11 +1,6 @@
-// Settings panel: Performance prefs, Data actions, the debug log,
-// the suggestion deck's hide/show state, and the first-open index
-// preload's progress display. Everything here is main-thread UI; the
-// worker-side behaviour it controls (pool expansion,
-// re-score depth, preload target) is carried to the worker through
-// the prefs entry in Cache Storage -- the one store both sides can
-// reach (see graph-client.js readPrefs). Defaults everywhere are the
-// shipped behaviour.
+// Settings panel: performance preferences, data actions and debug log.
+// Search settings travel in each computation request; preload sizing is
+// configured independently. Only localStorage persists user choices.
 { // Block scope: app.js already owns the top-level name $, and a second top-level const $ is a SyntaxError that kept this whole file from ever executing.
 const $=id=>document.getElementById(id);
 const PANEL_VERSION=new URL(document.currentScript.src).search;
@@ -48,30 +43,25 @@ window.fetch=async(...args)=>{
 // ---------- Prefs ----------
 const PREFS_KEY='ma-prefs';
 const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:16};
-function loadPrefs(){
- try{const p={...PREFS_DEFAULTS,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')};delete p.quant;return p}catch{return {...PREFS_DEFAULTS}}
-} // delete p.quant: the removed width pref is dropped from stored prefs, not carried
-let prefsWrite=Promise.resolve();
-function storePrefs(p){
- const snapshot=JSON.stringify(p);
- try{localStorage.setItem(PREFS_KEY,snapshot)}catch{}
- prefsWrite=prefsWrite.then(async()=>{
-  try{
-   const store=await caches.open('musicatlas-prefs-v1');
-   await store.put(new URL('ma-prefs.json',new URL('api/v1/manifest.json',location.href)),new Response(snapshot,{headers:{'content-type':'application/json'}}));
-  }catch(e){log('prefs','worker preference store unavailable: '+e.message)}
- });
- // Arithmetic dispatch must observe the latest completed worker-side write.
- window.MAPrefsReady=prefsWrite;
- return prefsWrite;
+function validPrefs(p){
+ return {
+  expansion:[.5,1,1.5].includes(p?.expansion)?p.expansion:1,
+  rescore:[60,120,240].includes(p?.rescore)?p.rescore:120,
+  preloadMB:[0,16,32,48,100].includes(p?.preloadMB)?p.preloadMB:16
+ };
 }
-function clearArithResults(){
- // The result cache keys do not carry the prefs, so a prefs change
- // must retire stored results or the new setting would appear to
- // do nothing against yesterday's payloads.
- try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('musicatlas-arith:v1:'))localStorage.removeItem(k)}}catch{}
+function loadPrefs(){
+ try{return validPrefs(JSON.parse(localStorage.getItem(PREFS_KEY)||'null'))}
+ catch{return {...PREFS_DEFAULTS}}
 }
 const prefs=loadPrefs();
+function persistPrefs(){
+ try{localStorage.setItem(PREFS_KEY,JSON.stringify(prefs));return true}
+ catch(e){log('prefs','settings not saved: '+e.message);return false}
+}
+window.MASearchPrefs=()=>Object.freeze({expansion:prefs.expansion,rescore:prefs.rescore});
+window.MAPreloadMB=()=>prefs.preloadMB;
+window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
 function syncPrefControls(){
  if($('pref-expansion'))$('pref-expansion').value=String(prefs.expansion);
  if($('pref-rescore'))$('pref-rescore').value=String(prefs.rescore);
@@ -96,16 +86,17 @@ function bindPref(id,key,parse){
  const el=$(id);if(!el)return;
  el.addEventListener('change',()=>{
   prefs[key]=parse(el.value);
-  storePrefs(prefs);clearArithResults();
-  log('prefs',key+' = '+prefs[key]+' (stored results cleared so the change takes effect)');
-  ctlFeedback(el,'saved');
+  const saved=persistPrefs();
+  if(key==='preloadMB')window.MAWorker?.send('/api/preload-config',{preloadMB:prefs.preloadMB}).catch(e=>log('preload',e.message));
+  log('prefs',key+' = '+prefs[key]+(saved?'':' (session only)'));
+  ctlFeedback(el,saved?'saved':'session only');
  });
 }
 bindPref('pref-expansion','expansion',v=>Number(v));
 bindPref('pref-rescore','rescore',v=>Number(v));
 bindPref('pref-preload','preloadMB',v=>Number(v));
 syncPrefControls();
-storePrefs(prefs); // heal any page/worker prefs divergence on load
+// Search prefs are passed directly to the worker; no mirror store.
 
 // ---------- Suggestion deck: one row, hide forever ----------
 // Hidden state persists in localStorage; the Graph settings toggle
@@ -200,9 +191,10 @@ if($('clear-data'))$('clear-data').addEventListener('click',async()=>{
  if(btn){btn.disabled=true;btn.textContent='Clearing\u2026'}
  if(sum)sum.textContent=' \u00b7 clearing\u2026';
  try{moreWorker?.terminate()}catch{}
+ window.MAWorker?.stop?.();
  try{for(const k of await caches.keys())if(k.startsWith('musicatlas-'))await caches.delete(k)}catch{}
  for(const store of [localStorage,sessionStorage]){
-  try{for(let i=store.length-1;i>=0;i--){const key=store.key(i);if(key&&(key.startsWith('musicatlas-')||key.startsWith('ma-')))store.removeItem(key)}}catch{}
+  try{for(let i=store.length-1;i>=0;i--){const key=store.key(i);if(key&&(key.startsWith('musicatlas-')||['ma-prefs','ma-deck-hidden','ma-graph-settings-v1'].includes(key)))store.removeItem(key)}}catch{}
  }
  location.reload();
 });
