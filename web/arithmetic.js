@@ -1351,8 +1351,14 @@ function closeArtistNames(name,exemplars){
 // literal-query logging is a separate decision, not made here. The
 // guard and the try/catch are load-bearing: an adblocker that eats
 // the analytics script must never break a computation.
-function noteSearchCompleted(fast){
- try{window.goatcounter&&window.goatcounter.count({path:fast?'search-completed-fast':'search-completed',title:fast?'Search completed (fast)':'Search completed',event:true})}catch{}
+function noteSearchCompleted(fast,expression){
+ // The event path carries the expression as typed (the user's
+ // explicit call: the dashboard should show the real queries),
+ // whitespace-collapsed for the path field and capped at 500
+ // chars with an ellipsis marker when truncated.
+ const q=String(expression??'').replace(/\s+/g,' ').trim();
+ const clipped=q.length>500?q.slice(0,500)+'…':q;
+ try{window.goatcounter&&window.goatcounter.count({path:(fast?'search-fast: ':'search: ')+clipped,title:fast?'Search completed (fast)':'Search completed',event:true,no_session:true})}catch{}
 }
 const Arithmetic={chooseArtist,closeArtistNames,completion,INTENSIFIERS,POSTPOSED,DEFAULT_MAGNITUDE,DEFAULT_DIRECTIONS,normalizeName,directionIndex,suggestExpressions,MEMBERSHIP_POOL,DOSE_BANDS,ADJECTIVE_POOL,ARRAY_PHRASES,UnavailableError};
 if(typeof module!=='undefined')module.exports={Arithmetic,ArithmeticParsers,ModelParser,RuleParser};
