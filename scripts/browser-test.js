@@ -182,6 +182,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     // never the asset stamp.
     const semanticsVersion=await page.evaluate(()=>ARITH_RESULT_VERSION);
     assert.equal(stored.version,semanticsVersion,'cache entries carry the result-semantics version');
+    assert.ok(keyBefore.includes('\\nprefs:{"expansion":1,"rescore":120}'),'arithmetic result keys include search settings');
     assert.notEqual(stored.version,await page.evaluate(()=>new URL(document.querySelector('script[src*="app.js"]').src).search),'the deploy stamp is not part of cache versioning');
     await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('musicatlas-arith:'));const e=JSON.parse(localStorage.getItem(k));e.storedAt=Date.now()-6*24*60*60*1000;localStorage.setItem(k,JSON.stringify(e))});
     await page.locator('#arith-run').click();
@@ -789,37 +790,23 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   await spage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true&&s.target===16*1024*1024},snapCache,{timeout:WAIT,polling:200});
   assert.deepEqual(serrors,[]);
   await spage.close();
-  // Two rapid preference changes must commit in order, even when the first
-  // Cache Storage write stalls after capturing its old value.
-  const prefRace=await cpage.evaluate(async()=>{
-   const original=Cache.prototype.put;
-   const pref=$('pref-expansion'),cache=await caches.open('musicatlas-prefs-v1');
-   const target=new URL('ma-prefs.json',new URL('api/v1/manifest.json',location.href));
-   let entered,release;
-   const first=new Promise(r=>{entered=r});
-   const gate=new Promise(r=>{release=r});
-   let writes=0;const captured=[];
-   Cache.prototype.put=async function(request,response){
-    if((request.url||String(request))===target.href){
-     captured.push((await response.clone().json()).expansion);
-     if(++writes===1){entered();await gate}
-    }
-    return original.call(this,request,response);
-   };
-   try{
-    pref.value='0.5';pref.dispatchEvent(new Event('change',{bubbles:true}));
-    await first;
-    pref.value='1.5';pref.dispatchEvent(new Event('change',{bubbles:true}));
-    await new Promise(r=>setTimeout(r,75));
-    release();
-    await window.MAPrefsReady;
-    const remote=await cache.match(target);
-    return {value:(await remote.json()).expansion,local:JSON.parse(localStorage.getItem('ma-prefs')).expansion,captured,ready:typeof window.MAPrefsReady?.then==='function'};
-   }finally{
-    release?.();Cache.prototype.put=original;
-   }
+  // Preferences are now validated request snapshots, not asynchronous
+  // Cache Storage writes. Rapid changes must not retain old values.
+  const prefSnapshots=await cpage.evaluate(()=>{
+   const el=$('pref-expansion'),rescore=$('pref-rescore');
+   el.value='0.5';el.dispatchEvent(new Event('change',{bubbles:true}));
+   const first=window.MASearchPrefs();
+   el.value='1.5';el.dispatchEvent(new Event('change',{bubbles:true}));
+   rescore.value='240';rescore.dispatchEvent(new Event('change',{bubbles:true}));
+   const latest=window.MASearchPrefs();
+   return {first,latest,stored:JSON.parse(localStorage.getItem('ma-prefs')),legacy:typeof window.MAPrefsReady};
   });
-  assert.deepEqual(prefRace,{value:1.5,local:1.5,captured:[0.5,1.5],ready:true},'racing preference writes preserve their snapshots and the newest worker-visible value');
+  assert.deepEqual(prefSnapshots,{
+   first:{expansion:0.5,rescore:120},
+   latest:{expansion:1.5,rescore:240},
+   stored:{expansion:1.5,rescore:240,preloadMB:16},
+   legacy:'undefined'
+  },'request preferences capture each validated change without an asynchronous worker mirror');
   // Clear Data must not erase unrelated origin storage.
   await cpage.evaluate(async()=>{
    localStorage.setItem('foreign-app-setting','keep');
@@ -835,7 +822,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    local:localStorage.getItem('foreign-app-setting'),
    session:sessionStorage.getItem('foreign-app-session'),
    cache:(await caches.keys()).includes('foreign-app-cache')
-  })),{local:'keep',session:'keep',cache:true},
+  })),{local:'keep',prefixed:'keep',session:'keep',cache:true},
    'clearing MusicAtlas data preserves unrelated origin storage');
   await cpage.close();
  }finally{await browser.close();server.close()}
