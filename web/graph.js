@@ -563,6 +563,18 @@ function createGraph(store){
   // against the exact path's 13.0 MB and ~1,520; the fast top 10
   // held 8 of the exact top 10, the top 20 held 13 of 20.
   const fast=!!options.fast;
+  // Performance prefs (the page's Performance panel, carried here by
+  // the client's dispatch; every default IS the shipped behaviour, so
+  // an absent or unreadable prefs store changes nothing): quant is
+  // the profile width the SCORING passes truncate vectors to (0 =
+  // full width; operands, rho and the projection always keep full
+  // vectors -- only candidate scoring is quantised), expansion scales
+  // the candidate-pool constants, rescore is the fast path's exact
+  // re-score depth.
+  const quantW=Math.max(0,Math.floor(Number(options.quant)||0));
+  const expX=Math.min(2,Math.max(.25,Number(options.expansion)||1));
+  const rescoreN=Math.max(1,Math.floor(Number(options.rescore)||120));
+  const supN=Math.max(1,Math.round((fast?48:96)*expX)),orgN=Math.max(1,Math.round((fast?6:16)*expX));
   const io={blocks:0};ioBlocks=io;
   // Progress for this run, stamped by the wrapper: every event
   // carries the run's current stage (unless it names its own), the
@@ -892,17 +904,17 @@ function createGraph(store){
    // Budget remote *blocks*, not vector dimensions. Mix strongest
    // support coordinates with each operand's witnessed neighbours.
    // Exact reranking uses the original vectors, not compressed doses.
-   const support=[...v.idx.keys()].sort((a,b)=>v.val[b]-v.val[a]).slice(0,fast?48:96)
+   const support=[...v.idx.keys()].sort((a,b)=>v.val[b]-v.val[a]).slice(0,supN)
     .map(k=>v.idx[k]).filter(id=>id<manifest.stats.artist);
-   const origins=[...new Set([...sources,...[...seedIDs].sort((a,b)=>a-b)])].slice(0,fast?6:16);
+   const origins=[...new Set([...sources,...[...seedIDs].sort((a,b)=>a-b)])].slice(0,orgN);
    const topology=await rows('topology',origins);
    const lists=[support,...topology.map(row=>{
     const candidates=[...uniqueNeighbors(row||[],31).keys()];
     const stride=Math.max(1,Math.ceil(candidates.length/64));
     return candidates.filter((_,j)=>j%stride===0);
    })];
-   const budget=fast?48:96,seenBlocks=new Set(),excluded=new Set([...sources,...seedIDs]);
-   for(let j=0;j<(fast?48:96);j++)for(const list of lists){
+   const budget=supN,seenBlocks=new Set(),excluded=new Set([...sources,...seedIDs]);
+   for(let j=0;j<supN;j++)for(const list of lists){
     const id=list[j];if(id===undefined||excluded.has(id))continue;
     const b=Math.floor(id/profileSection.block_size);
     if(!seenBlocks.has(b)&&seenBlocks.size>=budget)continue;
@@ -926,31 +938,44 @@ function createGraph(store){
   if(!rn){ioBlocks=null;return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']}}
   const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
   const scored=[];
+  // Top-W truncation of a hybrid's sparse part by |value| (support
+  // re-sorted ascending; the signals part rides whole). The quantised
+  // scoring unit is prepared once; candidates are truncated per batch
+  // inside scoreWith when the caller asks.
+  const truncTop=(h,w)=>{
+   if(!w||h.idx.length<=w)return h;
+   const order=[...h.val.keys()].sort((a,b)=>Math.abs(h.val[b])-Math.abs(h.val[a])).slice(0,w).sort((a,b)=>h.idx[a]-h.idx[b]);
+   return {idx:Uint32Array.from(order.map(k=>h.idx[k])),val:Float32Array.from(order.map(k=>h.val[k])),sig:h.sig};
+  };
+  const qUnit=truncTop(unit,quantW);
   // One batch per group of 48 rows, with progress/cancellation between
   // groups. Batch block calls let the transport exploit its concurrency
   // and range coalescing instead of issuing a request per artist.
-  const scoreWith=async(unitVec,ids,out,label='Scoring candidates')=>{
+  const scoreWith=async(unitVec,ids,out,label='Scoring candidates',truncCand=false)=>{
    for(let i=0;i<ids.length;i+=48){
     prog({message:label,unit:'artists',visited:i,total:ids.length});
     const batch=await jointMany(ids.slice(i,i+48));
     for(let j=0;j<batch.length;j++){
-     const cv=batch[j],cn=hnorm(cv);if(cn)out.push([ids[i+j],hdot(unitVec,cv)/cn]);
+     const cv=truncCand?truncTop(batch[j],quantW):batch[j],cn=hnorm(cv);if(cn)out.push([ids[i+j],hdot(unitVec,cv)/cn]);
     }
    }
   };
   stage='scoring';
   if(fast){
-   // Coarse pass: the result vector truncated to its 48 strongest
-   // profile entries (the signals part rides whole -- it is 17
-   // numbers). The coarse ranking only decides who earns an exact
-   // score; the re-score reads the same already-fetched blocks.
-   const keep=[...unit.idx.keys()].sort((a,b)=>Math.abs(unit.val[b])-Math.abs(unit.val[a])).slice(0,48)
+   // Coarse pass: the result vector truncated to its strongest
+   // profile entries (48 shipped; half the quant width when a width
+   // is set, so the derived fast width the panel displays is the
+   // width actually used). The coarse ranking only decides who
+   // earns a re-score; the re-score reads the same already-fetched
+   // blocks, at the re-score depth pref (120 shipped).
+   const coarseKeep=quantW?Math.max(8,Math.min(Math.round(48*expX),Math.floor(quantW/2))):Math.round(48*expX);
+   const keep=[...unit.idx.keys()].sort((a,b)=>Math.abs(unit.val[b])-Math.abs(unit.val[a])).slice(0,coarseKeep)
     .map(k=>[unit.idx[k],unit.val[k]]).sort((a,b)=>a[0]-b[0]);
    const coarseUnit={idx:Uint32Array.from(keep.map(p=>p[0])),val:Float32Array.from(keep.map(p=>p[1])),sig:unit.sig};
    const coarse=[];await scoreWith(coarseUnit,cand,coarse,'Scoring candidates (rough pass)');
    coarse.sort((a,b)=>b[1]-a[1]);
-   await scoreWith(unit,coarse.slice(0,120).map(([id])=>id),scored,'Scoring candidates (final pass)');
-  }else await scoreWith(unit,cand,scored);
+   await scoreWith(qUnit,coarse.slice(0,rescoreN).map(([id])=>id),scored,'Scoring candidates (final pass)',quantW>0);
+  }else await scoreWith(qUnit,cand,scored,'Scoring candidates',quantW>0);
   phase('scoring');stage='finish';prog({message:'Finishing the map'});
   scored.sort((a,b)=>b[1]-a[1]);
   // Neighbourhood dispersion of the result, in the full space: the
