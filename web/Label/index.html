@@ -21,11 +21,15 @@ ol.howto li{margin:3px 0}
 .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .bar .sp{flex:1}
 #export{background:var(--accent);color:Canvas;border-color:var(--accent);font-weight:600}
-details{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:10px 0}
-summary{cursor:pointer;font-weight:600}
-.mixgrid{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
-.mixgrid label{display:flex;flex-direction:column;font-size:.8rem;color:var(--muted);gap:2px}
-.mixgrid input{width:70px}
+.accrow{display:flex;gap:4px;margin:6px 0 0}
+.acchead{flex:1;border:0;background:none;text-align:left;font-size:.88rem;padding:9px 10px;min-height:38px;color:color-mix(in srgb,CanvasText 58%,transparent)}
+.acchead[aria-expanded="true"]{color:CanvasText;font-weight:600}
+.accpanel{padding:2px 10px 12px;font-size:.92rem;color:color-mix(in srgb,CanvasText 85%,transparent)}
+.mixgrid{margin:8px 0}
+.mixrow{display:flex;align-items:center;gap:10px;font-size:.82rem;margin:3px 0}
+.mixrow span{width:118px;color:color-mix(in srgb,CanvasText 62%,transparent)}
+.mixrow input[type="range"]{flex:1;accent-color:var(--accent);padding:0}
+.mixrow output{width:40px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .item{border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0;position:relative}
 .item h2{font-size:1.12rem;margin:0 0 4px;font-weight:600;padding-right:30px}
 .chip{display:inline-block;font-size:.7rem;border:1px solid var(--line);border-radius:20px;padding:0 7px;margin-right:5px;color:var(--muted);vertical-align:2px}
@@ -79,36 +83,38 @@ textarea{width:100%;min-height:56px}
 <button type="button" id="importbtn">Import CSV</button>
 <input type="file" id="import" accept=".csv,text/csv" hidden>
 </div>
-<details id="advanced">
-<summary>Advanced — choose the mixture</summary>
+<div class="accrow">
+<button type="button" class="acchead" id="acc-mix" aria-expanded="false">Advanced — choose the mixture</button>
+<button type="button" class="acchead" id="acc-add" aria-expanded="false">Add your own</button>
+</div>
+<div class="accpanel" id="panel-mix" hidden>
 <p><small>The battery is dealt from prompt families and shown in three result types.
-Set the proportions (they renormalize), then regenerate. Defaults are the site's
-deck weights and an even type split. Your mixture is recorded in your export.</small></p>
+Drag the sliders — the others rescale so the proportions always add up. Defaults are
+the site's deck weights and an even type split. Your mixture is recorded in your export.</small></p>
 <div class="mixgrid" id="mixfamilies">
-<label>semantic <input type="number" data-fam="semantic" min="0" step="1"></label>
-<label>arrays <input type="number" data-fam="arrays" min="0" step="1"></label>
-<label>membership <input type="number" data-fam="membership" min="0" step="1"></label>
-<label>symbolic <input type="number" data-fam="symbolic" min="0" step="1"></label>
-<label>explicit-% <input type="number" data-fam="percent" min="0" step="1"></label>
+<label class="mixrow"><span>semantic</span><input type="range" min="0" max="1000" step="1" data-fam="semantic"><output></output></label>
+<label class="mixrow"><span>arrays</span><input type="range" min="0" max="1000" step="1" data-fam="arrays"><output></output></label>
+<label class="mixrow"><span>membership</span><input type="range" min="0" max="1000" step="1" data-fam="membership"><output></output></label>
+<label class="mixrow"><span>symbolic</span><input type="range" min="0" max="1000" step="1" data-fam="symbolic"><output></output></label>
+<label class="mixrow"><span>explicit-%</span><input type="range" min="0" max="1000" step="1" data-fam="percent"><output></output></label>
 </div>
 <div class="mixgrid" id="mixtypes">
-<label>phrase → genres <input type="number" data-typ="genres" min="0" step="1"></label>
-<label>phrase → artists <input type="number" data-typ="artists" min="0" step="1"></label>
-<label>artist → words <input type="number" data-typ="words" min="0" step="1"></label>
+<label class="mixrow"><span>phrase → genres</span><input type="range" min="0" max="100" step="1" data-typ="genres"><output></output></label>
+<label class="mixrow"><span>phrase → artists</span><input type="range" min="0" max="100" step="1" data-typ="artists"><output></output></label>
+<label class="mixrow"><span>artist → words</span><input type="range" min="0" max="100" step="1" data-typ="words"><output></output></label>
 </div>
 <button type="button" id="regen">Regenerate my battery</button>
 <button type="button" id="resetmix">Reset to defaults</button>
 <span id="mixnote" class="muted"></span>
-</details>
-<details id="addown">
-<summary>Add your own</summary>
+</div>
+<div class="accpanel" id="panel-add" hidden>
 <p><small>Paste subjects separated by commas — or write a full arithmetic expression
 (+, −, “but more”, except, [arrays]). The page computes the model's labels for each
 with the site's own grounder (loads on first use, ~2.5 MB). Your additions are marked
 <strong>user-added</strong> in the data, with your handle as who added them.</small></p>
 <textarea id="owntext" placeholder="smoked crack, The Beatles - John Lennon, [smoky, genre:jazz], Miles Davis but way more electronic"></textarea>
 <p><button type="button" id="addbtn">Add and compute</button> <span id="ownstatus" class="muted"></span></p>
-</details>
+</div>
 <div id="items"></div>
 <footer>Tags — good: funny · insightful. Bad: off · forced.
 Add your own with the + field on any item.
@@ -265,6 +271,17 @@ function tagBtn(r, t) {
   });
   return b;
 }
+// ---- accordion: the two panels share one expanded space
+let openPanel = null;
+function setPanel(name) {
+  openPanel = (openPanel === name) ? null : name;
+  document.getElementById("panel-mix").hidden = openPanel !== "mix";
+  document.getElementById("panel-add").hidden = openPanel !== "add";
+  document.getElementById("acc-mix").setAttribute("aria-expanded", String(openPanel === "mix"));
+  document.getElementById("acc-add").setAttribute("aria-expanded", String(openPanel === "add"));
+}
+document.getElementById("acc-mix").addEventListener("click", () => setPanel("mix"));
+document.getElementById("acc-add").addEventListener("click", () => setPanel("add"));
 // ---- mixture / regeneration
 function largestRemainder(total, weights) {
   const keys = Object.keys(weights);
@@ -299,17 +316,49 @@ function regenerate() {
   save(); render();
   document.getElementById("mixnote").textContent = "regenerated: " + ids.length + " items";
 }
-function fillMixInputs() {
-  document.querySelectorAll("#mixfamilies input").forEach(i => i.value = store.mixture.families[i.dataset.fam] ?? 0);
-  document.querySelectorAll("#mixtypes input").forEach(i => i.value = store.mixture.types[i.dataset.typ] ?? 0);
+function sliderGroup(sel) { return [...document.querySelectorAll(sel + " input[type=range]")]; }
+function paintOutputs(inputs, total) {
+  for (const i of inputs) {
+    const o = i.parentElement.querySelector("output");
+    if (o) o.textContent = Math.round(100 * Number(i.value) / total) + "%";
+  }
 }
-document.querySelectorAll("#mixfamilies input, #mixtypes input").forEach(i =>
-  i.addEventListener("input", () => {
-    const fam = {}, typ = {};
-    document.querySelectorAll("#mixfamilies input").forEach(x => fam[x.dataset.fam] = Number(x.value) || 0);
-    document.querySelectorAll("#mixtypes input").forEach(x => typ[x.dataset.typ] = Number(x.value) || 0);
-    store.mixture = {families: fam, types: typ}; save();
-  }));
+function renormalize(inputs, changed, total) {
+  const v = Math.min(total, Math.max(0, Number(changed.value)));
+  changed.value = v;
+  const others = inputs.filter(i => i !== changed);
+  const osum = others.reduce((s, i) => s + Number(i.value), 0);
+  const rest = total - v;
+  if (osum <= 0) others.forEach(i => i.value = Math.floor(rest / others.length));
+  else others.forEach(i => i.value = Math.round(Number(i.value) * rest / osum));
+  let drift = total - inputs.reduce((s, i) => s + Number(i.value), 0);
+  if (drift !== 0 && others.length) {
+    const big = others.reduce((a, b) => Number(b.value) > Number(a.value) ? b : a);
+    big.value = Number(big.value) + drift;
+  }
+  paintOutputs(inputs, total);
+}
+function readMixture() {
+  const fam = {}, typ = {};
+  sliderGroup("#mixfamilies").forEach(x => fam[x.dataset.fam] = Number(x.value) || 0);
+  sliderGroup("#mixtypes").forEach(x => typ[x.dataset.typ] = Number(x.value) || 0);
+  store.mixture = {families: fam, types: typ}; save();
+}
+function fillMixInputs() {
+  const fams = sliderGroup("#mixfamilies");
+  fams.forEach(i => i.value = store.mixture.families[i.dataset.fam] ?? 0);
+  paintOutputs(fams, 1000);
+  const typs = sliderGroup("#mixtypes");
+  const tsum = Object.values(store.mixture.types).reduce((a, b) => a + b, 0) || 1;
+  typs.forEach(i => i.value = Math.round(100 * (store.mixture.types[i.dataset.typ] ?? 0) / tsum));
+  paintOutputs(typs, 100);
+}
+sliderGroup("#mixfamilies").forEach(i => i.addEventListener("input", () => {
+  renormalize(sliderGroup("#mixfamilies"), i, 1000); readMixture();
+}));
+sliderGroup("#mixtypes").forEach(i => i.addEventListener("input", () => {
+  renormalize(sliderGroup("#mixtypes"), i, 100); readMixture();
+}));
 document.getElementById("regen").addEventListener("click", regenerate);
 document.getElementById("resetmix").addEventListener("click", () => {
   store.mixture = JSON.parse(JSON.stringify(DEFAULT_MIX));
@@ -574,7 +623,7 @@ document.getElementById("addbtn").addEventListener("click", async () => {
     }
     save(); render();
     status.textContent = added ? "added " + added + " — scroll to the end of the list" : "nothing added";
-    if (added) document.getElementById("addown").open = false;
+    if (added && openPanel === "add") setPanel("add");
   } catch (e) {
     status.textContent = "grounder failed to load (" + e.message + ") — check your connection and try again";
   }
