@@ -713,7 +713,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    return hit?await hit.json():null;
   },snapCache);
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('ma-preload.json'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))&&ks.some(u=>u.includes('signals')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
-  const sentinelHandle=await cpage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done?s:false},snapCache,{timeout:WAIT,polling:200});
+  const sentinelHandle=await cpage.waitForFunction(async({name,snapshot})=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done&&s.snapshot===snapshot?s:false},{name:snapCache,snapshot:snapID},{timeout:WAIT,polling:200});
   const sentinel=await sentinelHandle.jsonValue();
   assert.equal(sentinel.snapshot,snapID,'the preload sentinel is keyed to this snapshot');
   assert.equal(sentinel.target,16*1024*1024,'the preload target is the shipped default size');
@@ -816,6 +816,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   // Clear Data must not erase unrelated origin storage.
   await cpage.evaluate(async()=>{
    localStorage.setItem('foreign-app-setting','keep');
+   localStorage.setItem('ma-foreign-setting','keep');
    sessionStorage.setItem('foreign-app-session','keep');
    const foreign=await caches.open('foreign-app-cache');
    await foreign.put('/foreign-cache-entry',new Response('keep'));
@@ -826,6 +827,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   await reloaded;
   assert.deepEqual(await cpage.evaluate(async()=>({
    local:localStorage.getItem('foreign-app-setting'),
+   prefixed:localStorage.getItem('ma-foreign-setting'),
    session:sessionStorage.getItem('foreign-app-session'),
    cache:(await caches.keys()).includes('foreign-app-cache')
   })),{local:'keep',prefixed:'keep',session:'keep',cache:true},
