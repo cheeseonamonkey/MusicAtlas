@@ -197,13 +197,25 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     // as the freshly computed view did.
     await page.locator('[data-mode=arithmetic]').click();
     await editor.fill('Tom Morello but more like David Bowie');
+    // The status line must SHOW the run while it runs: a spinner,
+    // and the phase readout's n/max counter. Mutation records,
+    // not current state -- a fast phase may add and replace the
+    // spinner inside one task.
+    await page.evaluate(()=>{window.__sawSpinner=false;window.__sawCounter=false;new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.classList?.contains('spinner')||n.querySelector?.('.spinner'))window.__sawSpinner=true;if(/artists \d+\s*\/\s*\d+/.test(n.textContent||''))window.__sawCounter=true}}).observe(document.querySelector('#status'),{subtree:true,childList:true})});
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:WAIT});
+    assert.equal(await page.evaluate(()=>window.__sawSpinner),true,'the status line shows its spinner while a computation runs');
+    assert.equal(await page.evaluate(()=>window.__sawCounter),true,'the status line shows an n/max counter while a computation runs');
     const freshHTML=await page.locator('#arith-result').innerHTML();
     await settle(page);
     const labelSet=()=>page.evaluate(()=>viewer.cy.nodes().map(n=>[n.id(),n.style('label')]).sort((a,b)=>a[0]<b[0]?-1:1));
     const freshLabels=await labelSet();
     assert.ok(freshLabels.some(([,l])=>l),'the freshly computed view shows graph labels');
+    // The projection is a map, not a line: the displayed points
+    // spread in both axes. (The live failure this guards: every
+    // point at one height, labels stacked on a single row.)
+    const spread=await page.evaluate(()=>{const ps=[...model.nodes.values()].map(n=>n.position).filter(p=>Array.isArray(p));const mx=ps.reduce((s,p)=>s+p[0],0)/ps.length,my=ps.reduce((s,p)=>s+p[1],0)/ps.length;return {n:ps.length,sx:Math.sqrt(ps.reduce((s,p)=>s+(p[0]-mx)**2,0)/ps.length),sy:Math.sqrt(ps.reduce((s,p)=>s+(p[1]-my)**2,0)/ps.length)}});
+    assert.ok(spread.sx>0&&spread.sy>0.05*spread.sx,'the projection spreads in both axes (n='+spread.n+', sx='+spread.sx.toFixed(3)+', sy='+spread.sy.toFixed(3)+')');
     // A reload restores the finished view with identical text:
     // same list markup, same visible mirror text, same set of
     // graph labels at the fitted zoom.
@@ -221,7 +233,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     const errorsBefore=errors.length;
     await page.reload();
     await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,freshHTML,{timeout:WAIT});
-    assert.equal(errors.length,errorsBefore,'a corrupted cache record restores by recomputing, without a page error');
+    assert.equal(errors.length,errorsBefore,'a corrupted cache record restores by recomputing, without a page error: '+errors.slice(errorsBefore).join(' | '));
     // A refresh DURING a compute persists nothing for the
     // interrupted query: no fragment state, no cache entry, no
     // phantom result and no stuck spinner -- the page comes up
@@ -234,7 +246,7 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await editor.fill(interrupted);
     await page.evaluate(()=>{document.querySelector('#arith-run').click();location.reload()});
     await page.waitForFunction(html=>document.querySelector('#arith-result').innerHTML===html,freshHTML,{timeout:WAIT});
-    assert.equal(errors.length,errorsBefore,'a mid-compute refresh produces no page error');
+    assert.equal(errors.length,errorsBefore,'a mid-compute refresh produces no page error: '+errors.slice(errorsBefore).join(' | '));
     assert.notEqual(new URLSearchParams(new URL(page.url()).hash.replace(/^#/,'')).get('q'),interrupted,'a mid-compute refresh writes no fragment state for the interrupted query');
     assert.equal(await page.evaluate(t=>Object.keys(localStorage).some(k=>k.includes(t)),interrupted),false,'a mid-compute refresh writes no cache entry for the interrupted query');
     assert.equal(await page.locator('#status .spinner').count(),0,'a mid-compute refresh leaves no stuck spinner');
@@ -446,20 +458,18 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await coldPage.close();
     // Settings ranges: the shared visual controls reach several
     // times their old spans in the directions the renderers
-    // honour. The startup values are unchanged in effect: the
-    // Spread coordinator applies at load (t = .5), so Spacing,
-    // Repulsion, Node size and Degree influence start at its
-    // outputs -- 77.5, 1.45, 1.0, .6, each within one step of
-    // sanitisation -- exactly as they did inside the old ranges.
-    const ranges=await page.evaluate(()=>{const r={};for(const id of ['spread','spacing','node-size','degree-size','repulsion','label-size']){const i=document.getElementById(id);r[id]=[Number(i.min),Number(i.max),Number(i.value)]}return r});
-    assert.deepEqual(ranges.spread,[0,200,50],'Spread range widened, default unchanged');
-    assert.deepEqual(ranges.spacing.slice(0,2),[10,400],'Spacing range widened');
-    assert.ok(Math.abs(ranges.spacing[2]-77.5)<=1,'Spacing still starts at the coordinator output, got '+ranges.spacing[2]);
-    assert.deepEqual(ranges['node-size'],[.2,6,1],'Node size range widened, default unchanged');
+    // honour. Spread is gone as a control (the user's call: a
+    // knob nobody could interpret); the values it used to drive
+    // are simply the defaults now -- Spacing 78, Repulsion 1.4,
+    // Node size 1.35, Degree influence .6, Label size 1.3.
+    const ranges=await page.evaluate(()=>{const r={};for(const id of ['spacing','node-size','degree-size','repulsion','label-size']){const i=document.getElementById(id);r[id]=[Number(i.min),Number(i.max),Number(i.value)]}return r});
+    assert.equal(await page.evaluate(()=>document.getElementById('spread')),null,'the Spread control is removed');
+    assert.deepEqual(ranges.spacing,[10,400,78],'Spacing range widened, default is the old coordinator output');
+    assert.deepEqual(ranges['node-size'].slice(0,2),[.2,6],'Node size range widened');
+    assert.ok(Math.abs(ranges['node-size'][2]-1.35)<=.06,'Node size starts at 1.35 (range snapping aside), got '+ranges['node-size'][2]);
     assert.deepEqual(ranges['degree-size'],[0,6,.6],'Degree influence range widened, default unchanged');
-    assert.deepEqual(ranges.repulsion.slice(0,2),[.1,10],'Repulsion range widened');
-    assert.ok(Math.abs(ranges.repulsion[2]-1.45)<=.1,'Repulsion still starts at the coordinator output, got '+ranges.repulsion[2]);
-    assert.deepEqual(ranges['label-size'],[.3,4,1],'Label size range widened, default unchanged');
+    assert.deepEqual(ranges.repulsion,[.1,10,1.4],'Repulsion range widened, default is the old coordinator output');
+    assert.deepEqual(ranges['label-size'],[.3,4,1.3],'Label size range widened, default 1.3');
     // Settings matrix smoke: with every density cap maxed, the
     // extreme corners of the widened ranges must still render
     // finite positions that Fit brings back inside the
@@ -477,15 +487,15 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
      await page.waitForTimeout(450);
      assert.ok(await page.evaluate(()=>{const w=document.querySelector('#network').clientWidth,h=document.querySelector('#network').clientHeight;return viewer.cy.nodes().every(n=>{const p=n.renderedPosition();return p.x>=-20&&p.y>=-20&&p.x<=w+20&&p.y<=h+20})}),'Fit recovers an in-bounds view at '+corner);
     };
-    await setVisual({spread:200,spacing:400,'node-size':6,'degree-size':6,repulsion:10,'label-size':4});
+    await setVisual({spacing:400,'node-size':6,'degree-size':6,repulsion:10,'label-size':4});
     await assertLegible('all visual maxima');
-    await setVisual({spread:0,spacing:10,'node-size':.2,'degree-size':0,repulsion:.1,'label-size':.3});
+    await setVisual({spacing:10,'node-size':.2,'degree-size':0,repulsion:.1,'label-size':.3});
     await assertLegible('all visual minima');
     await setVisual({spacing:10,'node-size':6,'degree-size':6});
     await assertLegible('the occlusion corner: largest nodes at tightest spacing');
     await setVisual({spacing:65,'node-size':1,'degree-size':.6,repulsion:1.4,'label-size':4});
     await assertLegible('the label corner: largest labels at full density');
-    await setVisual({spread:50,spacing:65,'node-size':1,'degree-size':.6,repulsion:1.4,'label-size':1});
+    await setVisual({spacing:78,'node-size':1.35,'degree-size':.6,repulsion:1.4,'label-size':1.3});
     // Unresolvable items are named in the panel, never dropped.
     await editor.fill('[artist:Tom Morello, artist:Zqxwv Notanartist]');
     await page.locator('#arith-run').click();
@@ -613,6 +623,23 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    await page.locator('#detail').getByRole('button',{name:'Previous',exact:true}).click();
    assert.ok(await page.locator('#network canvas').first().isVisible());
    assert.ok(await page.locator('#result a[href^="https://open.spotify.com/search/"]').count());
+   // A returning visit with saved graph settings (the state
+   // the user's phone was in when the page read as broken):
+   // the restore must leave a working page -- the deck deals,
+   // a compute runs, and nothing raises a page error.
+   await page.goto(origin+'/');
+   await page.locator('[data-mode=arithmetic]').click();
+   await page.evaluate(()=>{const e=document.querySelector('#node-size');e.value='2';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))});
+   await page.waitForFunction(()=>!!localStorage.getItem('ma-graph-settings-v1'),null,{timeout:WAIT});
+   const warmErrors=errors.length;
+   await page.reload();
+   await page.locator('[data-mode=arithmetic]').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#arith-cards button').length>0,null,{timeout:WAIT});
+   assert.equal(errors.length,warmErrors,'a warm reload with saved graph settings raises no page error: '+errors.slice(warmErrors).join(' | '));
+   await editor.fill('Tom Morello but more like David Bowie');
+   await page.locator('#arith-run').click();
+   await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.trim().length>0,null,{timeout:WAIT});
+   assert.equal(errors.length,warmErrors,'a compute after a warm reload raises no page error: '+errors.slice(warmErrors).join(' | '));
    assert.deepEqual(errors,[]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    console.log('Browser passed',viewport.width,'px in',((Date.now()-started)/1000).toFixed(1),'s');
