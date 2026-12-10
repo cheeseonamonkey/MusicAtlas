@@ -76,8 +76,8 @@ function syncPrefControls(){
 // control that triggers work sits silent while the work runs.
 function ctlFeedback(el,note){
  if(!el)return;
- const area=el.closest('details');
- const sum=area?area.querySelector('summary small'):null;
+ const area=el.closest('section,details');
+ const sum=area?area.querySelector('summary small,.settings-head small'):null;
  el.classList.add('ctl-working');el.disabled=true;
  if(sum)sum.textContent=' \u00b7 working\u2026';
  setTimeout(()=>{
