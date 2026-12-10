@@ -66,7 +66,7 @@ function fail(opt,text,phase){
 }
 function begin(text){
  clearTimeout(refreshTimer);operation?.abort();operation=new AbortController();const signal=operation.signal;
- status(text,true);holdWakeLock();
+ status(text,true);
  // The readout beside the spinner: the current phase name, then --
  // gray and small -- its counter (n of max where the engine knows
  // a max, a bare count where it doesn't), the run's block total,
@@ -108,7 +108,7 @@ function begin(text){
   if(parts.length)parts.push(Math.round((Date.now()-state.t0)/1000)+'s');
   prog.textContent=parts.length?' · '+parts.join(' · '):'';
  };
- readoutClock=setInterval(render,500);
+ readoutClock=setInterval(render,500);holdWakeLock();
  const opt={signal,phase:'',progress:p=>{
   if(signal.aborted)return;
   state.label=(p.phase&&PHASE_LABELS[p.phase])||p.message||state.label;
