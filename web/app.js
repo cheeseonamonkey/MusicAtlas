@@ -1531,6 +1531,71 @@ function backToExpression(){
  selectedID=null;viewer.select(null);$('detail').replaceChildren();
  status('Back to the expression result');
 }
+// --- Progressive arithmetic results ---
+// While a compute runs, the engine emits provisional snapshots
+// of the scan (the best candidates scored so far, true cosines,
+// positions in a fixed anchor frame). They render early and grow:
+// the list is reconciled row by row, and the map gains only the
+// points it does not already have -- no clear, no refit, and a
+// point already placed never moves. Everything here is display
+// only: the result-cache write and the completion event stay on
+// runArith's completion path, untouched, and the final payload
+// re-renders panel and map exactly as before, which is also what
+// clears the provisional marking.
+let arithPartial=null;
+function partialRow(a){
+ const r=el('div',undefined,'artist'),s=el('span',' '+Math.round(a.score*100)+'%','arith-score');
+ s.title='cosine '+a.score.toFixed(3);
+ const req={kind:'artist',id:a.id,name:a.name};
+ r.append(button(a.name,()=>searchArtist(a)),el('small','artist','arith-option-kind'),s,button('inspect',()=>openInspector(req),'inspect-btn'));
+ return r;
+}
+function renderPartialArith(p,text,run,opt){
+ if(opt.signal.aborted||arithRun!==run||$('arith-input').value!==text)return;
+ if(arithPartial&&!arithPartial.list.isConnected)arithPartial=null;
+ if(!arithPartial){
+  const panel=$('arith-result');
+  panel.replaceChildren();
+  const note=el('p','Early results — the search is still running, so this list can grow and change order. Every score shown is exact for the artists searched so far.','arith-note');
+  const list=el('div');list.style.opacity='.65';
+  panel.append(note,list);
+  arithPartial={note,list,rows:new Map(),out:null};
+ }
+ const seen=new Set();
+ for(const a of p.results){
+  seen.add(a.id);
+  let row=arithPartial.rows.get(a.id);
+  if(!row){row=partialRow(a);arithPartial.rows.set(a.id,row)}
+  const s=row.querySelector('.arith-score');
+  s.textContent=' '+Math.round(a.score*100)+'%';s.title='cosine '+a.score.toFixed(3);
+  arithPartial.list.append(row);
+ }
+ for(const [id,row] of [...arithPartial.rows])if(!seen.has(id)){row.remove();arithPartial.rows.delete(id)}
+ if(!p.projection?.length)return;
+ if(!arithPartial.out){
+  const out={available:true,provisional:true,pool:p.total,results:p.results,projection:p.projection,warnings:[],doseAdjustments:[],groundings:[]};
+  arithPartial.out=out;
+  resetProjCaps();arithProjGrowth=0;
+  arithViewStack=[];arithCurrentView={out,memberIds:new Set(),baseName:'',edges:null};
+  drawProjection(out,new Set(),null);
+  return;
+ }
+ const out=arithPartial.out;out.projection=p.projection;out.results=p.results;
+ const keep=projectionKeep(out,new Set()),areas=projectionAreas(out,keep);
+ model.genreAreas=areas.size>0;
+ let added=false;
+ for(const pt of p.projection){
+  if(!keep.has(pt.id)||model.nodes.has(pt.id))continue;
+  let node=pt;
+  if(node.area&&!areas.has(node.area))node={...node,area:undefined};
+  model.addNode(node);added=true;
+ }
+ if(keep.has('expression:result')&&model.nodes.has('expression:result')&&!model.links.has('expression:move')){
+  const origin=p.projection.find(q=>q.role==='origin');
+  if(origin)model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
+ }
+ if(added)draw(false);
+}
 async function runArith(){
  const panel=$('arith-result');
  if(!staticMode){panel.replaceChildren(el('h2','Static index only'),el('p','Artist arithmetic evaluates over the published embedding sections, which only the static site carries. The expression parser above works here.'));return}
@@ -1553,7 +1618,7 @@ async function runArith(){
  // map-link calls that share its options) stamps arithProgressAt.
  const rawProgress=opt.progress;
  arithProgressAt=Date.now();
- opt.progress=p=>{arithProgressAt=Date.now();rawProgress?.(p)};
+ opt.progress=p=>{arithProgressAt=Date.now();if(p.partial)renderPartialArith(p,text,run,opt);rawProgress?.(p)};
  try{
   const out=await api('/api/arithmetic',{ast:result.ast,...(arithFast?{fast:true}:{})},opt);
   if(opt.signal.aborted)return;
@@ -1591,7 +1656,15 @@ async function runArith(){
   noteSearchCompleted(arithFast,text);
   finish(opt);
  }catch(e){if(document.hidden||arithHiddenFlight?.text===text)arithFailedAway=text;fail(opt,e.message,opt.phase)}
- finally{if(arithRun===run)arithRun=null}
+ finally{
+  // A run that ends without completing (cancel, failure) leaves
+  // its provisional list on screen; the note must stop claiming
+  // the search is still running. On success the completion render
+  // has already replaced the panel, so this touches nothing.
+  if(arithPartial&&arithPartial.list.isConnected)arithPartial.note.textContent='Early results — the search stopped before finishing, so this list is partial.';
+  arithPartial=null;
+  if(arithRun===run)arithRun=null;
+ }
 }
 $('arith-input').addEventListener('input',()=>{arithDirty=true});
 $('arith-input').addEventListener('input',changedArith);
