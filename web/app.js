@@ -17,6 +17,7 @@ function ensureWorker(){
 async function api(path,params={},options={}){
  const {signal,progress}=options;
  if(!staticMode){const r=await fetch(path+'?'+new URLSearchParams(params),{signal});const v=await r.json();if(!r.ok)throw Error(v.error||'Request failed');return v}
+ if(path==='/api/arithmetic'&&window.MAPrefsReady)await window.MAPrefsReady;
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  ensureWorker();
  return new Promise((resolve,reject)=>{
@@ -1544,6 +1545,8 @@ async function runArith(){
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value||mode!==runMode)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
+ if(window.MAPrefsReady)await window.MAPrefsReady;
+ if(text!==$('arith-input').value||mode!==runMode)return;
  const fast=arithFast,rawKey=await arithResultKey(text,result.ast);
  if(text!==$('arith-input').value||mode!==runMode)return;
  const key=rawKey&&fast?rawKey+'\nfast':rawKey,hit=key?arithResultGet(key):null;

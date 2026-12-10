@@ -128,14 +128,25 @@ async function graphClient(manifestURL){
  // Whole-file entries are never count-trimmed (all indexes, directories and
  // the ranking file together are ~2 MB); range entries are capped by count,
  // oldest first -- Cache Storage keys() is insertion-ordered.
- let trimBusy=false;
+ let trimBusy=false,trimAgain=false;
  async function trimDisk(disk){
-  if(trimBusy)return;trimBusy=true;
+  // A write during a trim schedules a fresh pass rather than being ignored.
+  if(trimBusy){trimAgain=true;return}
+  trimBusy=true;
   try{
-   const ranges=(await disk.keys()).filter(k=>k.url.includes('?range='));
-   for(const k of ranges.slice(0,Math.max(0,ranges.length-8192)))await disk.delete(k);
+   const trim=async()=>{
+    do{
+     trimAgain=false;
+     const ranges=(await disk.keys()).filter(k=>k.url.includes('?range='));
+     for(const k of ranges.slice(0,Math.max(0,ranges.length-8192)))await disk.delete(k);
+    }while(trimAgain);
+   };
+   // Serialize eviction across the normal worker and download-more worker.
+   if(typeof navigator!=='undefined'&&navigator.locks?.request)
+    await navigator.locks.request(cacheName+'-trim',trim);
+   else await trim();
   }catch{}
-  trimBusy=false;
+  finally{trimBusy=false}
  }
  // Read-through disk cache for whole immutable files. Only a successful,
  // complete body is stored (arrayBuffer() resolves only at completion).
