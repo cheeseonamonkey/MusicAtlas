@@ -38,7 +38,11 @@ summary{cursor:pointer;font-weight:600}
 .verdict button.best[aria-pressed="true"]{background:var(--gold);color:#fff;border-color:var(--gold)}
 .verdict button.pass[aria-pressed="true"]{background:var(--accent);color:Canvas;border-color:var(--accent)}
 .verdict button.fail[aria-pressed="true"]{background:var(--bad);color:#fff;border-color:var(--bad)}
-.dismiss{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--muted);font-size:1rem;padding:4px 7px}
+.dismiss{position:absolute;top:4px;right:4px;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:none;color:var(--muted);font-size:1rem;transition:background .12s,transform .12s}
+.dismiss:active{background:color-mix(in srgb,CanvasText 14%,transparent);transform:scale(.86)}
+.item{transition:opacity .18s ease,transform .18s ease}
+.item.leaving{opacity:0;transform:translateX(14px) scale(.98)}
+@media(prefers-reduced-motion:reduce){.item,.dismiss{transition:none}}
 .tags{margin:4px 0}
 .tags .grouplabel{font-size:.72rem;color:var(--muted);margin-right:4px}
 .tags button{padding:3px 9px;font-size:.85rem;border-radius:20px;margin:0 3px 4px 0}
@@ -106,7 +110,7 @@ with the site's own grounder (loads on first use, ~2.5 MB). Your additions are m
 <p><button type="button" id="addbtn">Add and compute</button> <span id="ownstatus" class="muted"></span></p>
 </details>
 <div id="items"></div>
-<footer>Tags — flavours: funny · insightful. Problems: puzzling · obvious · wrong.
+<footer>Tags — good: funny · insightful. Bad: off · forced.
 Add your own with the + field on any item.
 Ratings are stored only in this browser until you export. Prompt IDs are the same for
 everyone, so CSVs merge cleanly by prompt_id.</footer>
@@ -119,8 +123,8 @@ everyone, so CSVs merge cleanly by prompt_id.</footer>
 "use strict";
 const DATA = JSON.parse(document.getElementById("battery").textContent);
 const POOL = new Map(DATA.pool.map(it => [it.prompt_id, it]));
-const FLAVOURS = ["funny", "insightful"];
-const PROBLEMS = ["puzzling", "obvious", "wrong"];
+const GOOD = ["funny", "insightful"];
+const BAD = ["off", "forced"];
 const WEIGHTS = {best: 1, pass: 0.2, fail: -1};
 const DEFAULT_MIX = {families: {semantic: 685, arrays: 200, membership: 50, symbolic: 60, percent: 5},
                      types: {genres: 1, artists: 1, words: 1}};
@@ -146,7 +150,7 @@ function progress() {
 }
 const COPY = {
   pass: {ok: "It's a pass", text: "You are rating the match: do these returned labels fit this subject? You are not rating the subject, the artist, or the idea itself. Most matches here are probably a PASS — lean in with a slight bias toward passing. A match passes even when it's average, puzzling, or only slightly good; the point is mostly to filter out the fails. If the match truly shouldn't exist, that's a Fail."},
-  fail: {ok: "It shouldn't exist", text: "You are rating the match: do these returned labels fit this subject? You are not rating the subject, the artist, or the idea itself. Fail is the strong verdict — you are positively sure the match fails, that these labels shouldn't have been returned for this subject. If the match is just average, puzzling, or weak, that's a Pass with a tag (puzzling, say). Only confirm if the match shouldn't exist."},
+  fail: {ok: "It shouldn't exist", text: "You are rating the match: do these returned labels fit this subject? You are not rating the subject, the artist, or the idea itself. Fail is the strong verdict — you are positively sure the match fails, that these labels shouldn't have been returned for this subject. If the match is just average, puzzling, or weak, that's a Pass with a tag (off, say). Only confirm if the match shouldn't exist."},
   best: {ok: "It's one of the best", text: "You are rating the match: do these returned labels fit this subject? You are not rating the subject, the artist, or the idea itself. BEST is for the peak matches — insightful, interesting, funny, the best of the best. Most good matches are a Pass; BEST is the rare one you'd show someone. It still counts as a pass everywhere — it just carries the golden flag."}
 };
 const $modal = document.getElementById("modal");
@@ -188,7 +192,11 @@ function render() {
     const x = document.createElement("button");
     x.type = "button"; x.className = "dismiss"; x.textContent = "✕";
     x.title = "not sure / don't know them — dismiss";
-    x.addEventListener("click", () => { store.dismissed.push(id); save(); render(); });
+    x.addEventListener("click", () => {
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+      div.classList.add("leaving");
+      setTimeout(() => { store.dismissed.push(id); save(); render(); }, 190);
+    });
     div.appendChild(x);
     const h = document.createElement("h2");
     const chip = document.createElement("span"); chip.className = "chip";
@@ -224,14 +232,14 @@ function render() {
       vd.appendChild(b);
     }
     div.appendChild(vd);
-    for (const [label, group] of [["flavours", FLAVOURS], ["problems", PROBLEMS]]) {
+    for (const [label, group] of [["good", GOOD], ["bad", BAD]]) {
       const tg = document.createElement("div"); tg.className = "tags";
       const gl = document.createElement("span"); gl.className = "grouplabel"; gl.textContent = label;
       tg.appendChild(gl);
       for (const t of group) tg.appendChild(tagBtn(r, t));
       div.appendChild(tg);
     }
-    const custom = r.tags.filter(t => !FLAVOURS.includes(t) && !PROBLEMS.includes(t));
+    const custom = r.tags.filter(t => !GOOD.includes(t) && !BAD.includes(t));
     const tg = document.createElement("div"); tg.className = "tags";
     for (const t of custom) tg.appendChild(tagBtn(r, t));
     const inp = document.createElement("input");
