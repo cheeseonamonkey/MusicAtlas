@@ -47,7 +47,7 @@ window.fetch=async(...args)=>{
 
 // ---------- Prefs ----------
 const PREFS_KEY='ma-prefs';
-const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:48};
+const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:32};
 function loadPrefs(){
  try{const p={...PREFS_DEFAULTS,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')};delete p.quant;return p}catch{return {...PREFS_DEFAULTS}}
 } // delete p.quant: the removed width pref is dropped from stored prefs, not carried
