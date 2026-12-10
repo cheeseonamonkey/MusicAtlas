@@ -135,6 +135,16 @@ class MapViewer {
  constructor(el,{onNode,onLink,onFallback}){
   this.settings={layout:'interesting',spacing:78,labels:true,nodeSize:1.35,degreeSize:.6,repulsion:1.4,labelSize:1.3};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;
   this.resize=new ResizeObserver(()=>this.measure());this.resize.observe(el);
+  // Repaint on return to view: scrolling away can let the browser
+  // discard the canvas backing store, and no other lifecycle path
+  // asks the renderer to redraw on the way back -- the scene sat
+  // blank (its points still counted in the UI) until a Fit forced
+  // a repaint. A pure scroll fires no ResizeObserver, so watch
+  // intersection instead: returning to the viewport -- or the tab
+  // becoming visible again, which re-evaluates intersection --
+  // re-measures, and a renderer resize is a full redraw that
+  // preserves the current pan/zoom (unlike fit()).
+  this.intersect=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)this.measure()});this.intersect.observe(el);
  }
  measure(){
   if(this.three&&this.el.clientWidth&&this.el.clientHeight)this.three.width(this.el.clientWidth).height(this.el.clientHeight);
