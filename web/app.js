@@ -3,7 +3,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const button=(text,action,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b};
 const link=(source,text='Source')=>{const a=el('a',text);try{const u=new URL(source);if(u.protocol==='https:'){a.href=u.href;a.target='_blank';a.rel='noopener noreferrer'}}catch{}return a};
 const listen=(...terms)=>link(spotifySearch(...terms),'Spotify ↗');
-const spinner=text=>{const n=el('span',undefined,'loading');n.append(el('span',undefined,'spinner'),el('span',text));return n};
+const spinner=text=>{const n=el('span',undefined,'loading');n.append(el('span',undefined,'spinner'),el('span',text,'loading-text'));return n};
 const staticMode=!!document.querySelector('meta[name="static-graph"]');
 const assetVersion=new URL(document.currentScript.src).search;
 let worker;const pending=new Map();let requestID=0;
@@ -45,12 +45,77 @@ function applyKnob(id){
  applyingKnob=true;for(const [key,value] of Object.entries(values)){$(key).value=value;$(key).dispatchEvent(new Event('input'))}applyingKnob=false;
 }
 
-function status(text='',busy=false){$('status').replaceChildren(...(text?[busy?spinner(text):el('span',text)]:[]))}
+let readoutClock=null,wakeLock=null;
+const PHASE_LABELS={pool:'Gathering candidates',words:'Placing words',areas:'Building genre areas',finish:'Finishing the map'};
+function holdWakeLock(){
+ // Optional and harmless where unsupported: keep the screen
+ // awake during a computation (the screen-sleep half of the
+ // backgrounded-tab problem). Chrome drops the lock when the
+ // tab hides; begin() and the visibility handler re-acquire it.
+ try{const p=navigator.wakeLock?.request('screen');if(p)p.then(w=>{wakeLock=w;w.addEventListener?.('release',()=>{if(wakeLock===w)wakeLock=null})},()=>{})}catch{}
+}
+function dropWakeLock(){const w=wakeLock;wakeLock=null;try{w?.release()}catch{}}
+function status(text='',busy=false,cls){if(readoutClock){clearInterval(readoutClock);readoutClock=null}dropWakeLock();$('status').replaceChildren(...(text?[busy?spinner(text):el('span',text,cls)]:[]))}
+function fail(opt,text,phase){
+ // The persistent error state: plain words, error styling, and
+ // it stays in the status line until the next run replaces it --
+ // never a spinner that just stops or a message that vanishes.
+ if(opt.signal.aborted)return;
+ $('submit').disabled=false;$('grow').disabled=false;
+ status('Failed'+(phase?' during '+phase:'')+': '+text,false,'status-error');
+}
 function begin(text){
  clearTimeout(refreshTimer);operation?.abort();operation=new AbortController();const signal=operation.signal;
- status(text,true);$('status').append(button('Cancel',()=>{operation.abort();$('submit').disabled=false;$('grow').disabled=false;status('Cancelled')}));
+ status(text,true);holdWakeLock();
+ // The readout beside the spinner: the current phase name, then --
+ // gray and small -- its counter (n of max where the engine knows
+ // a max, a bare count where it doesn't), the run's block total,
+ // elapsed seconds, and an ETA only when the current counter's own
+ // measured rate supports one. The interval re-renders the last
+ // real progress event; it never invents progress.
+ const state={t0:Date.now(),label:text,unit:null,visited:null,total:null,blocks:null,key:'',samples:[]};
+ const loading=$('status').querySelector('.loading'),main=loading?.querySelector('.loading-text'),prog=loading?el('span',undefined,'prog'):null;
+ if(prog)loading.append(prog);
+ const fmt=n=>n.toLocaleString();
+ const render=()=>{
+  if(!prog||signal.aborted)return;
+  const parts=[];
+  if(state.visited!=null)parts.push((state.unit?state.unit+' ':'')+fmt(state.visited)+(state.total!=null?'/'+fmt(state.total):''));
+  if(state.blocks!=null)parts.push('blocks '+fmt(state.blocks));
+  parts.push(Math.round((Date.now()-state.t0)/1000)+'s');
+  const s=state.samples;
+  if(state.total!=null&&s.length>=4){
+   // ETA only from a demonstrably steady rate: the retained
+   // window's two halves must agree within a factor of two. A
+   // phase whose early units pay one-off fetch costs (seed
+   // blocks, the grounder download) has a rate still in motion,
+   // and extrapolating it prints a wild number -- measured live,
+   // an ungated rule briefly claimed ~700s for a step that ended
+   // in ~8s. The newer half's rate is the estimate.
+   const mid=s.length>>1,a=s[0],m=s[mid],b=s[s.length-1];
+   const r1=m.t>a.t?(m.v-a.v)/((m.t-a.t)/1000):0,r2=b.t>m.t?(b.v-m.v)/((b.t-m.t)/1000):0;
+   if(r1>0&&r2>0&&Math.max(r1,r2)/Math.min(r1,r2)<=2&&state.total>b.v){
+    const eta=(state.total-b.v)/r2-(Date.now()-b.t)/1000;
+    if(eta>0.5&&eta<900)parts.push('~'+Math.max(1,Math.round(eta))+'s left in this step');
+   }
+  }
+  prog.textContent=' · '+parts.join(' · ');
+ };
+ readoutClock=setInterval(render,500);
+ const opt={signal,phase:'',progress:p=>{
+  if(signal.aborted)return;
+  state.label=(p.phase&&PHASE_LABELS[p.phase])||p.message||state.label;
+  if(main)main.textContent=state.label;
+  if(p.phase||p.message)opt.phase=state.label.replace(/^./,c=>c.toLowerCase());
+  const key=(p.phase||'')+'|'+(p.unit||'')+'|'+(p.total??'');
+  if(key!==state.key){state.key=key;state.samples=[];state.unit=p.unit||null;state.visited=null;state.total=null}
+  if(p.visited!=null){state.visited=p.visited;state.total=p.total??null;state.samples.push({t:Date.now(),v:p.visited});if(state.samples.length>24)state.samples.shift()}
+  if(p.blocks!=null)state.blocks=p.blocks;
+  render();
+ }};
+ $('status').append(button('Cancel',()=>{operation.abort();$('submit').disabled=false;$('grow').disabled=false;status(opt.phase?'Stopped during '+opt.phase:'Cancelled')}));
  $('submit').disabled=true;$('grow').disabled=true;
- return {signal,progress:p=>{if(!signal.aborted){const n=$('status').querySelector('.loading span:last-child');if(n)n.textContent=p.message+(p.visited?' · '+p.visited.toLocaleString():'')}}};
+ return opt;
 }
 function finish(opt,text=''){if(!opt.signal.aborted){$('submit').disabled=false;$('grow').disabled=false;status(text)}}
 function inspect(){inspection?.abort();inspection=new AbortController();$('records').replaceChildren();return inspection}
@@ -169,6 +234,7 @@ function setMode(next,clear=true){
  mode=next;$('destination').hidden=next==='explore';$('to').required=next==='path';
  $('generation-settings').hidden=next==='path'||!staticMode;$('advanced-generation').hidden=next==='path'||!staticMode;$('submit').textContent=next==='path'?'Find connections':'Explore';
  $('search').hidden=next==='arithmetic';$('arithmetic').hidden=next!=='arithmetic';
+ const fastSlot=$('fast-slot');if(fastSlot)fastSlot.hidden=next!=='arithmetic';
  // The visual controls (layout, spread, labels, node and label
  // sizes) live in the search form's Settings panel, which the
  // arithmetic tab hides wholesale -- so in arithmetic mode the
@@ -240,7 +306,7 @@ function refreshGraph(){
  refreshTimer=setTimeout(async()=>{
   if(rootID!==id)return;
   const opt=begin('Updating map…');
-  try{await openArtist(id,opt,true)}catch(e){finish(opt,e.message)}
+  try{await openArtist(id,opt,true)}catch(e){fail(opt,e.message)}
  },180)
 }
 function renderRoute(index){
@@ -323,7 +389,7 @@ async function extendMap(id,frontier){
   if(model.links.size>before+added)draw(false);
   if(!added)selectNode(frontier&&model.nodes.has(selectedID)?selectedID:id);
   finish(opt,model.links.size>before?'Added '+(model.links.size-before).toLocaleString()+' links':frontier?'No new artists in this round. Try Grow map again or expand an artist.':'No more connections in this batch.')
- }catch(e){finish(opt,e.message)}
+ }catch(e){fail(opt,e.message)}
 }
 function expandNode(id){return extendMap(id)}
 $('grow').onclick=async()=>{
@@ -401,7 +467,7 @@ async function submit(){
  try{
   if(mode==='path'){const [from,to]=await Promise.all([picked('from',opt),picked('to',opt)]);if(!opt.signal.aborted){await findPath(from,to,opt);if(!opt.signal.aborted)writePathParams(from,to)}}
   else{const from=await picked('from',opt);if(!opt.signal.aborted)await openArtist(from,opt)}
- }catch(e){finish(opt,e.message)}
+ }catch(e){fail(opt,e.message)}
 }
 function searchArtist(a){setMode('explore');$('from').value=a.name;$('from').dataset.id=a.id;submit()}
 $('search').onsubmit=e=>{e.preventDefault();submit()};
@@ -467,7 +533,7 @@ let arithRun=null,arithDirections=null,arithModifiers=[],arithQuantityAliases=[]
 // seen making compute progress, the flight that was in progress
 // when the document was hidden, and the query text the one
 // automatic restart has already been spent on.
-let arithProgressAt=0,arithHiddenFlight=null,arithRetriedFor=null;
+let arithProgressAt=0,arithHiddenFlight=null,arithRetriedFor=null,arithFailedAway=null;
 // The query box is the user's text, not the tab's: no code path
 // may ever rewrite it unbidden -- no example card replacing a
 // half-typed query, no URL fill over typed text, no rewrite
@@ -593,7 +659,7 @@ function closeArithSuggestions(){
  $('arith-suggest').replaceChildren();$('arith-input').setAttribute('aria-expanded','false');$('arith-input').removeAttribute('aria-activedescendant');
 }
 function invalidateArith(){
- arithLastRender=null;arithPlacementView=null;arithHiddenFlight=null;arithRetriedFor=null;
+ arithLastRender=null;arithPlacementView=null;arithHiddenFlight=null;arithRetriedFor=null;arithFailedAway=null;
  if(model.projection)clearMap();
  if(arithRun&&arithRun===operation){arithRun.abort();$('submit').disabled=false;$('grow').disabled=false;status()}
  arithRun=null;arithSeq++;arithParsed=null;clearTimeout(arithTimer);
@@ -1251,7 +1317,7 @@ async function runPlacement(text,items){
   renderPlacement(out);
   writeArithParams(text);
   finish(opt);
- }catch(e){finish(opt,e.message)}
+ }catch(e){if(document.hidden||arithHiddenFlight?.text===text)arithFailedAway=text;fail(opt,e.message,opt.phase)}
  finally{if(arithRun===run)arithRun=null}
 }
 function filterEdges(edges,keep){return (edges||[]).filter(e=>keep.has(e.from.id)&&keep.has(e.to.id))}
@@ -1415,7 +1481,7 @@ async function embedNeighbourhood(n){
   drawProjection(out,memberIds,edges);
   if(basePoint)selectNode(basePoint.id);
   finish(opt,'Neighbourhood of '+n.name+' — Back returns to the expression result');
- }catch(e){finish(opt,e.message)}
+ }catch(e){fail(opt,e.message)}
 }
 function backToExpression(){
  const prev=arithViewStack.pop();if(!prev)return;
@@ -1481,9 +1547,9 @@ async function runArith(){
   }
   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   writeArithParams(text);
-  noteSearchCompleted(arithFast);
+  noteSearchCompleted(arithFast,text);
   finish(opt);
- }catch(e){finish(opt,e.message)}
+ }catch(e){if(document.hidden||arithHiddenFlight?.text===text)arithFailedAway=text;fail(opt,e.message,opt.phase)}
  finally{if(arithRun===run)arithRun=null}
 }
 $('arith-input').addEventListener('input',()=>{arithDirty=true});
@@ -1518,20 +1584,37 @@ if(fastToggle){fastToggle.checked=arithFast;fastToggle.addEventListener('change'
 // it still has made no progress since hiding, restart it ONCE
 // from the current query text. The restart reads the input; it
 // never writes it. A second stall is left alone -- the UI keeps
-// its honest state (status line, Cancel, query intact).
+// its honest state (status line, Cancel, query intact). A run
+// that FAILED while the tab was away (its catch marked
+// arithFailedAway) is resumed once on return the same way.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   if(arithRun)arithHiddenFlight={text:$('arith-input').value,at:Date.now()};
   return;
  }
  const flight=arithHiddenFlight;arithHiddenFlight=null;
- if(!flight)return;
+ const failed=arithFailedAway;arithFailedAway=null;
+ if(operation&&!operation.signal.aborted)holdWakeLock();
+ if(!flight&&!failed)return;
  setTimeout(()=>{
-  if(!arithRun||$('arith-input').value!==flight.text)return;
-  if(arithProgressAt>flight.at||arithRetriedFor===flight.text)return;
-  arithRetriedFor=flight.text;
-  arithRun.abort();
-  runArith();
+  const target=flight?.text??failed;
+  if($('arith-input').value!==target||arithRetriedFor===target)return;
+  if(arithRun){
+   // Still in flight: restart only if it made no progress at
+   // all while hidden (the pre-existing stall rule).
+   if(!flight||arithProgressAt>flight.at)return;
+   arithRetriedFor=target;
+   arithRun.abort();
+   runArith();
+  }else if(failed){
+   // The run died while the tab was away (a suspended fetch
+   // that exhausted even the client's retries): resume it once
+   // instead of leaving the failure on screen. The restarted
+   // run reuses the client's block caches -- it does not start
+   // from zero.
+   arithRetriedFor=target;
+   runArith();
+  }
  },3000);
 });
 dealSuggestions();
