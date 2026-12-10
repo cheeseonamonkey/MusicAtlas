@@ -107,8 +107,14 @@ function layoutData(model,settings){
  for(const n of nodes)for(const axis of ['x','y','z'])if(!Number.isFinite(n.initial[axis]))n.initial[axis]=0;
  return {nodes,links};
 }
+// The points the user actually entered -- the query's subjects
+// (root, origin, operands) and its direct result -- outrank the
+// surrounding context points: in 2D a higher z-index with labels
+// always on (see the style block in mode()), in 3D a later label
+// render order (labels there are already depth-test-free).
+const enteredNode=n=>!!n.root||['origin','result','placed','target','concept'].includes(n.role);
 function labelSprite(n,s){
- const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=100;t.visible=s.labels&&n.labelled!==false;return t
+ const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=enteredNode(n)?101:100;t.visible=s.labels&&n.labelled!==false;return t
 }
 const safeLabel=value=>{const el=document.createElement('span');el.textContent=value;return el};
 function hoverText(model,item,edge=false){
@@ -127,7 +133,7 @@ function hoverText(model,item,edge=false){
 }
 class MapViewer {
  constructor(el,{onNode,onLink,onFallback}){
-  this.settings={layout:'interesting',spacing:65,labels:true,nodeSize:1,degreeSize:.6,repulsion:1.4,labelSize:1};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;
+  this.settings={layout:'interesting',spacing:78,labels:true,nodeSize:1.35,degreeSize:.6,repulsion:1.4,labelSize:1.3};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;
   this.resize=new ResizeObserver(()=>this.measure());this.resize.observe(el);
  }
  measure(){
@@ -171,6 +177,7 @@ class MapViewer {
      width:n=>size(n.data(),this.settings)*2.4,height:n=>size(n.data(),this.settings)*2.4
     }},
     {selector:'node[root]',style:{'border-width':2,'border-color':'#b8a0eb','font-weight':600}},
+    {selector:'node[root],node[role = "origin"],node[role = "result"],node[role = "placed"],node[role = "target"],node[role = "concept"]',style:{'z-index':6,label:n=>this.settings.labels?n.data('name'):''}},
     {selector:'node[member]',style:{'border-width':2.5,'border-style':'dashed','border-color':memberRing}},
     {selector:'node[isArea]',style:{'shape':'round-rectangle','background-color':n=>areaColor(n.data('name')),'background-opacity':.1,'border-width':1,'border-color':n=>areaColor(n.data('name')),'border-opacity':.45,'label':n=>n.data('name'),'font-size':11,'font-weight':400,'color':getComputedStyle(document.body).color,'text-opacity':.6,'text-valign':'top','text-halign':'center','text-margin-y':2,'padding':18,'z-index':0,'events':'no'}},
     {selector:'node:selected',style:{label:n=>this.settings.labels?n.data('name'):'','underlay-color':'#b8a0eb','underlay-opacity':.24,'underlay-padding':5,'border-width':2,'border-color':'#b8a0eb','z-index':10}},
@@ -325,7 +332,12 @@ class MapViewer {
    const canonical=new Map(nodes.map(n=>[n.id,n.initial]));
    // Compute targets from canonical coordinates, then animate from the actual current view.
    this.cy.nodes().positions(n=>canonical.get(n.id()));
-   if(!cluster&&!radial&&nodes.length>1)this.cy.layout({name:'cose',animate:false,randomize:false,fit:false,idealEdgeLength:spacing,nodeRepulsion:spacing*100*this.settings.repulsion}).run();
+   // cose attraction is the edge springs (edgeElasticity): it
+   // was previously left to the bundled default (32 per edge),
+   // so repulsion was the only force this call actually named.
+   // Pinned explicitly at twice that -- connected nodes pull
+   // together against the named repulsion.
+   if(!cluster&&!radial&&nodes.length>1)this.cy.layout({name:'cose',animate:false,randomize:false,fit:false,idealEdgeLength:spacing,nodeRepulsion:spacing*100*this.settings.repulsion,edgeElasticity:64}).run();
    const target=Object.fromEntries(this.cy.nodes().map(n=>[n.id(),{...n.position()}]));
    if(animate&&!reset)this.cy.nodes().positions(n=>old.get(n.id())||target[n.id()]);
    this.layout=this.cy.layout({name:'preset',positions:target,fit:reset,padding:35,animate:animate&&!reset,animationDuration:240});
