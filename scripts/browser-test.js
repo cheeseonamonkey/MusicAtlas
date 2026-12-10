@@ -218,6 +218,24 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     // point at one height, labels stacked on a single row.)
     const spread=await page.evaluate(()=>{const ps=[...model.nodes.values()].map(n=>n.position).filter(p=>Array.isArray(p));const mx=ps.reduce((s,p)=>s+p[0],0)/ps.length,my=ps.reduce((s,p)=>s+p[1],0)/ps.length;return {n:ps.length,sx:Math.sqrt(ps.reduce((s,p)=>s+(p[0]-mx)**2,0)/ps.length),sy:Math.sqrt(ps.reduce((s,p)=>s+(p[1]-my)**2,0)/ps.length)}});
     assert.ok(spread.sx>0&&spread.sy>0.05*spread.sx,'the projection spreads in both axes (n='+spread.n+', sx='+spread.sx.toFixed(3)+', sy='+spread.sy.toFixed(3)+')');
+    // TEMPORARY DIAGNOSTIC (projection rendered-geometry investigation):
+    // dump what the renderer actually holds versus what fit frames.
+    const diag=await page.evaluate(()=>{
+     const cy=viewer.cy,out={};
+     out.container=[document.querySelector('#network').clientWidth,document.querySelector('#network').clientHeight];
+     out.cySize=[cy.width(),cy.height()];
+     out.zoom=cy.zoom();out.pan=cy.pan();
+     const bb=els=>{const b=els.boundingBox();return [Math.round(b.x1),Math.round(b.y1),Math.round(b.x2),Math.round(b.y2),Math.round(b.w),Math.round(b.h)]};
+     out.nodesBox=bb(cy.nodes());
+     out.elesBox=bb(cy.elements());
+     try{out.elesBoxNoLabels=bb(cy.elements().boundingBox({includeLabels:false})),out.nodesBoxNoLabels=bb(cy.nodes().boundingBox({includeLabels:false}))}catch(e){out.bbErr=String(e)}
+     out.parents=cy.nodes('[isArea]').map(n=>[n.id(),bb(n)]);
+     out.extremes=cy.nodes().map(n=>{const p=n.position();return [n.id(),Math.round(p.x),Math.round(p.y),n.data('parent')||'']}).sort((a,b)=>(Math.abs(b[1])+Math.abs(b[2]))-(Math.abs(a[1])+Math.abs(a[2]))).slice(0,6);
+     const rp=cy.nodes().map(n=>n.renderedPosition());
+     out.renderedBox=[Math.round(Math.min(...rp.map(p=>p.x))),Math.round(Math.min(...rp.map(p=>p.y))),Math.round(Math.max(...rp.map(p=>p.x))),Math.round(Math.max(...rp.map(p=>p.y)))];
+     return out;
+    });
+    console.log('PROJDIAG',JSON.stringify(diag));
     // A reload restores the finished view with identical text:
     // same list markup, same visible mirror text, same set of
     // graph labels at the fitted zoom.
