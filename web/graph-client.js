@@ -76,16 +76,15 @@ async function graphClient(manifestURL){
   rescore:[60,120,240].includes(p?.rescore)?p.rescore:120,
   preloadMB:[0,16,32,48,100].includes(p?.preloadMB)?p.preloadMB:16
  });
- let preloadMB=16,preloadConfigured=false,preloadStorageFailed=false;
+ let preloadMB=16,preloadConfigured=false,preloadStorageFailed=false,preloadEpoch=0;
  // Profile blocks are used exactly as downloaded -- full width, no
  // quantisation step. (A width pref existed briefly; the user
  // removed the setting, so blocks pass through untouched and every
  // consumer reads the same full-fidelity rows.)
  // The manifest itself is never disk-cached: it is the freshness anchor
  // that names the current snapshot. Everything under data/<snapshot>/ is
- // immutable, so once the snapshot id is known its bytes can be cached
- // forever; a new snapshot id rotates the cache name and the sweep below
- // deletes the previous snapshot's cache.
+ // immutable and content-keyed. Old tabs cannot retire newer snapshots;
+ // eviction is coordinated, and each new snapshot has its own cache name.
  const cacheName=manifest.snapshot?'musicatlas-ranges-'+manifest.layout+'-'+manifest.snapshot:null;
  const diskCache=async()=>{
   if(!cacheName||typeof caches==='undefined')return null;
@@ -272,16 +271,19 @@ async function graphClient(manifestURL){
   try{const hit=await disk.match(preloadKey());return hit?await hit.json():null}catch{return null}
  }
  async function popularityWalk(targetBytes,progress,warm=true){
-  for(const name of Object.keys(manifest.sections))await index(name,warm);
+  const epoch=preloadEpoch;
+  const current=()=>{if(warm&&epoch!==preloadEpoch)throw Error('Preload settings changed')};
+  preloadStorageFailed=false;
+  for(const name of Object.keys(manifest.sections)){await index(name,warm);current()}
   for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,warm);
   const rank=manifest.ranking?await resource(manifest.ranking,warm):null;
   let fetched=PRELOAD_STRUCTURE_BYTES;
   const note=async done=>{
+   current();
    if(done&&preloadStorageFailed)throw Error('Index download completed but could not be saved to this device');
    await writeSentinel({target:targetBytes,bytes:fetched,done});
    progress?.({phase:'preload',message:done?'Index ready':'Downloading the index',visited:fetched,total:targetBytes});
   };
-  preloadStorageFailed=false;
   await note(false);
   const pe=manifest.sections.profile_embedding,sg=manifest.sections.signals;
   if(!rank||!Array.isArray(rank.degree)||!pe||!sg)throw Error('Incomplete preload index');
@@ -317,7 +319,7 @@ async function graphClient(manifestURL){
   await note(true);
   return fetched;
  }
- let preloadStarted=false;
+ let preloadStarted=false,preloadAgain=false;
  async function preload(){
   if(!await diskCache())return; // no Cache Storage (Node, private mode): nothing to preload into
   if(!preloadMB)return;
@@ -330,10 +332,14 @@ async function graphClient(manifestURL){
   if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
   await popularityWalk(target,null,true);
  }
- function ensurePreload(){if(!preloadStarted){
+ function ensurePreload(){
+  if(preloadStarted){preloadAgain=true;return}
   preloadStarted=true;
-  preload().catch(()=>{}).finally(()=>{preloadStarted=false});
- }}
+  preload().catch(()=>{}).finally(()=>{
+   preloadStarted=false;
+   if(preloadAgain){preloadAgain=false;ensurePreload()}
+  });
+ }
  let catalog;
  const conceptCatalog=()=>catalog??=(read(url('../../directions.json')).then(r=>r.json()).then(d=>Object.fromEntries(d.directions.map(a=>[a.name,{...a,aliases:[...(a.aliases||[]),...(a.phrase?[a.phrase]:[])]}]))).catch(e=>{catalog=null;throw e}));
  const hasConcept=node=>node?.base?.kind==='concept'||(node?.ops||[]).some(o=>o.kind==='concept'||(o.kind==='expr'&&hasConcept(o.target)));
@@ -352,7 +358,11 @@ async function graphClient(manifestURL){
    case '/api/neighbors':return graph.neighbors(params.artist,relationshipMask(params),params.offset,progress);
    case '/api/generate':return graph.generate(params.artist,relationshipMask(params),params,progress);
    case '/api/arithmetic':{const prefs=validPrefs(params.prefs);return graph.arithmetic(params.ast,await conceptCatalog(),progress,{fast:!!params.fast,expansion:prefs.expansion,rescore:prefs.rescore})}
-   case '/api/preload-config':{preloadMB=validPrefs({preloadMB:params.preloadMB}).preloadMB;preloadConfigured=true;ensurePreload();return {ok:true}}
+   case '/api/preload-config':{
+    const next=validPrefs({preloadMB:params.preloadMB}).preloadMB;
+    if(preloadConfigured&&next!==preloadMB)preloadEpoch++;
+    preloadMB=next;preloadConfigured=true;ensurePreload();return {ok:true};
+   }
    case '/api/preload-more':{const bytes=await popularityWalk(PRELOAD_MORE_BYTES,progress,false);return {ok:true,bytes}}
    case '/api/arith-context':return graph.arithContext(params.base,await conceptCatalog());
    case '/api/inspect':return graph.inspect(params.req,await conceptCatalog(),progress);
@@ -363,11 +373,8 @@ async function graphClient(manifestURL){
    default:throw Error('Unknown graph operation');
   }
  };
- // The preload starts at construction (page open). The first
- // completed user operation re-checks it as a safety net, in case
- // construction raced a storage hiccup; ensurePreload is one-shot,
- // and a completed preload is skipped by its sentinel, so the net
- // costs nothing when the preload already ran.
+ // The page configures preload after restoring its preferences.
+ // User operations can retry an interrupted warm-up.
  const USER_OPS=new Set(['/api/artists','/api/profile','/api/path','/api/neighbors','/api/generate','/api/arithmetic','/api/inspect','/api/placement','/api/map-links','/api/evidence']);
  return async(path,params={},progress)=>{
   const value=await dispatch(path,params,progress);
