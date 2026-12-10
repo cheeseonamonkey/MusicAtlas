@@ -106,8 +106,8 @@ with the site's own grounder (loads on first use, ~2.5 MB). Your additions are m
 <p><button type="button" id="addbtn">Add and compute</button> <span id="ownstatus" class="muted"></span></p>
 </details>
 <div id="items"></div>
-<footer>Tags — flavours: funny · insightful · surprising · unhinged · weird · gross · dark.
-Problems: obvious · bland · puzzling · wrong. Add your own with the + field on any item.
+<footer>Tags — flavours: funny · insightful. Problems: puzzling · obvious · wrong.
+Add your own with the + field on any item.
 Ratings are stored only in this browser until you export. Prompt IDs are the same for
 everyone, so CSVs merge cleanly by prompt_id.</footer>
 </main>
@@ -119,8 +119,8 @@ everyone, so CSVs merge cleanly by prompt_id.</footer>
 "use strict";
 const DATA = JSON.parse(document.getElementById("battery").textContent);
 const POOL = new Map(DATA.pool.map(it => [it.prompt_id, it]));
-const FLAVOURS = ["funny", "insightful", "surprising", "unhinged", "weird", "gross", "dark"];
-const PROBLEMS = ["obvious", "bland", "puzzling", "wrong"];
+const FLAVOURS = ["funny", "insightful"];
+const PROBLEMS = ["puzzling", "obvious", "wrong"];
 const WEIGHTS = {best: 1, pass: 0.2, fail: -1};
 const DEFAULT_MIX = {families: {semantic: 685, arrays: 200, membership: 50, symbolic: 60, percent: 5},
                      types: {genres: 1, artists: 1, words: 1}};
