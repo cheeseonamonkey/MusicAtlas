@@ -203,8 +203,15 @@ if($('clear-data'))$('clear-data').addEventListener('click',async()=>{
  if(btn){btn.disabled=true;btn.textContent='Clearing\u2026'}
  if(sum)sum.textContent=' \u00b7 clearing\u2026';
  try{moreWorker?.terminate()}catch{}
- window.MAWorker?.stop?.();
- try{for(const k of await caches.keys())if(k.startsWith('musicatlas-'))await caches.delete(k)}catch{}
+ window.MAWorker?.broadcastClear?.();
+ try{
+  for(const k of await caches.keys())if(k.startsWith('musicatlas-')){
+   const remove=()=>caches.delete(k);
+   if(k.startsWith('musicatlas-ranges-')&&navigator.locks?.request)
+    await navigator.locks.request(k+'-trim',remove);
+   else await remove();
+  }
+ }catch(e){log('data','cache deletion failed: '+e.message)}
  for(const store of [localStorage,sessionStorage]){
   try{for(let i=store.length-1;i>=0;i--){const key=store.key(i);if(key&&(key.startsWith('musicatlas-')||['ma-prefs','ma-deck-hidden','ma-graph-settings-v1'].includes(key)))store.removeItem(key)}}catch{}
  }

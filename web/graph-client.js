@@ -333,7 +333,7 @@ async function graphClient(manifestURL){
   await popularityWalk(target,null,true);
  }
  function ensurePreload(){
-  if(preloadStarted){preloadAgain=true;return}
+  if(preloadStarted)return;
   preloadStarted=true;
   preload().catch(()=>{}).finally(()=>{
    preloadStarted=false;
@@ -360,7 +360,10 @@ async function graphClient(manifestURL){
    case '/api/arithmetic':{const prefs=validPrefs(params.prefs);return graph.arithmetic(params.ast,await conceptCatalog(),progress,{fast:!!params.fast,expansion:prefs.expansion,rescore:prefs.rescore})}
    case '/api/preload-config':{
     const next=validPrefs({preloadMB:params.preloadMB}).preloadMB;
-    if(preloadConfigured&&next!==preloadMB)preloadEpoch++;
+    if(preloadConfigured&&next!==preloadMB){
+     preloadEpoch++;
+     if(preloadStarted)preloadAgain=true;
+    }
     preloadMB=next;preloadConfigured=true;ensurePreload();return {ok:true};
    }
    case '/api/preload-more':{const bytes=await popularityWalk(PRELOAD_MORE_BYTES,progress,false);return {ok:true,bytes}}

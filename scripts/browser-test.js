@@ -821,6 +821,16 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    const foreign=await caches.open('foreign-app-cache');
    await foreign.put('/foreign-cache-entry',new Response('keep'));
   });
+  // Cross-tab cache reset must stop running graph workers.
+  const broadcastStopsWorker=await cpage.evaluate(async()=>{
+   const sender=new BroadcastChannel('musicatlas-cache-clear');
+   sender.postMessage({type:'clear'});
+   await new Promise(resolve=>setTimeout(resolve,50));
+   sender.close();
+   try{await window.MAWorker.send('/api/stats');return false}
+   catch(e){return e.name==='AbortError'}
+  });
+  assert.equal(broadcastStopsWorker,true,'cache reset broadcasts stop active workers');
   cpage.once('dialog',dialog=>dialog.accept());
   const reloaded=cpage.waitForNavigation({waitUntil:'load'});
   await cpage.locator('#clear-data').evaluate(el=>el.click());

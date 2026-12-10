@@ -27,14 +27,23 @@ async function api(path,params={},options={}){
  });
 }
 
+const cacheResetChannel=staticMode&&typeof BroadcastChannel==='function'
+ ?new BroadcastChannel('musicatlas-cache-clear'):null;
 window.MAWorker={
  send:(path,params)=>api(path,params),
+ broadcastClear(){
+  cacheResetChannel?.postMessage({type:'clear'});
+  this.stop();
+ },
  stop(){
   workerStopped=true;worker?.terminate();worker=null;
   for(const p of pending.values()){p.clean();p.reject(new DOMException('Aborted','AbortError'))}
   pending.clear();
  }
 };
+cacheResetChannel?.addEventListener('message',e=>{
+ if(e.data?.type==='clear')window.MAWorker.stop();
+});
 const model=new AtlasMap(),pages=new Map();
 const growth=new Map(),spent=new Set();
 let mode='path',dimension='2D',operation,inspection,routeSet=[],routeIndex=0,seed=0,rootID=null,rootTotal=0,selectedID=null,refreshTimer;
