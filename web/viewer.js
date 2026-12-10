@@ -97,8 +97,24 @@ function layoutData(model,settings){
   e.strength=settings.layout==='interesting'?Math.max(.12,.8/Math.sqrt(Math.max(1,Math.min(a?.degree||1,b?.degree||1)))):undefined;
  }
  if(model.projection){
-  const extent=Math.max(.01,...nodes.map(n=>Math.hypot(...n.position)));
-  for(const n of nodes){const [x,y,z]=n.position.map(v=>(Number.isFinite(v)?v:0)*spacing*4/extent);n.initial={x,y,z};}
+  const radii=nodes.map(n=>Math.hypot(...n.position));
+  const extent=Math.max(.01,...radii);
+  // Robust extent (view normalisation): fit frames every point,
+  // so a max-radius scale lets one or two far operand points --
+  // the origin, a grounded phrase -- set the scale and crush the
+  // answer cluster into the centre of the canvas (the live
+  // failure: the result neighbourhood rendering inside ~15% of
+  // the frame). Scale instead so the 85th-percentile radius
+  // fills the frame, and clamp any radius past 1.25x that to
+  // the rim: direction and radial order are preserved, outliers
+  // stay in frame at the edge, and the bulk gets the canvas.
+  const sorted=[...radii].sort((a,b)=>a-b);
+  const robust=Math.max(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.85)-1)]||0,extent*.05);
+  const scale=spacing*4/robust,cap=spacing*4*1.25;
+  for(const n of nodes){
+   const r=Math.hypot(...n.position),k=r>0?Math.min(r*scale,cap)/r:scale;
+   const [x,y,z]=n.position.map(v=>(Number.isFinite(v)?v:0)*k);n.initial={x,y,z};
+  }
  }
  // Finite guard (composition rule): no layout path hands the
  // renderers a NaN -- a degenerate coordinate becomes the
