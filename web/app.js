@@ -40,8 +40,7 @@ function applyKnob(id){
  const t=Number($(id).value)/100,round=(v,n=0)=>Number(v.toFixed(n));
  const values=id==='growth-amount'?{
   fraction:round(.05+.9*t,2),decay:round(.4+.55*t,2),depth:1+Math.round(5*t), 'max-branch':Math.round(4+56*t*t),'max-connections':Math.round(10+450*t*t)
- }:id==='discovery'?{variation:round(.05+.95*t,2),ranking:t>.7?'balanced':'popular'}
- :id==='spread'?{spacing:Math.round(35+85*t),repulsion:round(.6+1.7*t,1),'node-size':round(.8+.4*t,1),'degree-size':round(.4+.4*t,1)}:{};
+ }:id==='discovery'?{variation:round(.05+.95*t,2),ranking:t>.7?'balanced':'popular'}:{};
  applyingKnob=true;for(const [key,value] of Object.entries(values)){$(key).value=value;$(key).dispatchEvent(new Event('input'))}applyingKnob=false;
 }
 
@@ -474,7 +473,7 @@ $('search').onsubmit=e=>{e.preventDefault();submit()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode)setMode(b.dataset.mode)};
 $('reset').onclick=()=>{
  setMode('path');arithResultClear();for(const id of ['from','to']){$(id).value='';delete $(id).dataset.id}
- $('search').reset();for(const e of $('settings').querySelectorAll('input,select')){if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue}for(const id of ['growth-amount','discovery','spread'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();$('from').focus()
+ $('search').reset();for(const e of $('settings').querySelectorAll('input,select')){if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue}for(const id of ['growth-amount','discovery'])applyKnob(id);seed=0;$('generation-summary').textContent='';$('settings-summary').textContent='';$('filter-options').onchange();layoutSettings();$('settings').open=false;$('advanced').open=false;$('filters').open=false;dimension='2D';syncDimension();saveGraphPrefs();$('from').focus()
 };
 let bundle,dimensionRequest=0;
 $('dimension').onclick=async e=>{
@@ -483,11 +482,11 @@ $('dimension').onclick=async e=>{
   try{bundle ||= new Promise((resolve,reject)=>{const script=el('script');script.src='force-graph-3d.min.js';script.onload=resolve;script.onerror=()=>reject(Error('3D unavailable'));document.head.append(script)});await bundle}catch(e){bundle=null;status(e.message);return}
  }
  if(request!==dimensionRequest||!model.nodes.size)return;
- dimension=next;syncDimension();draw(true)
+ dimension=next;syncDimension();draw(true);saveGraphPrefs()
 };
 $('fit').onclick=()=>viewer.fit();
 function layoutSettings(event){
- if(event?.type==='input'&&['spacing','repulsion','spread'].includes(event.target.id))return;
+ if(event?.type==='input'&&['spacing','repulsion'].includes(event.target.id))return;
  const previous=viewer.settings;
  const next={layout:$('layout-mode').value,spacing:Number($('spacing').value),labels:$('labels').checked,nodeSize:Number($('node-size').value),degreeSize:Number($('degree-size').value),repulsion:Number($('repulsion').value),labelSize:Number($('label-size').value)};
  if(Object.keys(next).every(k=>previous[k]===next[k]))return;
@@ -503,11 +502,11 @@ function bindRanges(){
  }
 }
 bindRanges();
-const appearance=new Set(['layout-mode','spacing','labels','node-size','degree-size','repulsion','label-size','spread']);
+const appearance=new Set(['layout-mode','spacing','labels','node-size','degree-size','repulsion','label-size']);
 $('settings').addEventListener('input',e=>{if(!applyingKnob&&appearance.has(e.target.id))layoutSettings(e)});
 $('settings').addEventListener('change',e=>{
  const id=e.target.id;if(!id)return;
- if(['growth-amount','discovery','spread'].includes(id))applyKnob(id);
+ if(['growth-amount','discovery'].includes(id))applyKnob(id);
  if(appearance.has(id))layoutSettings(e);
  else refreshGraph()
 });
@@ -524,7 +523,44 @@ function filters(categories){
 }
 filters(relationshipTypes);$('generation-settings').hidden=!staticMode;
 api('/api/stats').then(s=>$('stats').textContent=s.artist.toLocaleString()+' artists · '+s.fact.toLocaleString()+' evidence records').catch(e=>$('stats').textContent=e.message);
-for(const id of ['growth-amount','discovery','spread'])applyKnob(id);layoutSettings();
+// Graph settings persistence: the settings panel's controls and
+// the map dimension are this device's preferences -- saved to
+// localStorage on change, restored here on load. Fast mode is
+// the standing exception: it always starts off and is never
+// stored. (Performance prefs have their own store in panel.js.)
+const GRAPH_PREFS_KEY='ma-graph-settings-v1';
+const graphPrefIds=['growth-amount','discovery','weave','layout-mode','labels','ranking','fraction','decay','depth','max-branch','max-connections','variation','spacing','node-size','degree-size','repulsion','label-size'];
+let restoringPrefs=false;
+function saveGraphPrefs(){
+ if(restoringPrefs)return;
+ const state={dimension};
+ for(const id of graphPrefIds){const e=$(id);if(e)state[id]=e.type==='checkbox'?e.checked:e.value}
+ try{localStorage.setItem(GRAPH_PREFS_KEY,JSON.stringify(state))}catch{}
+}
+async function restoreDimension3D(){
+ if(typeof ForceGraph3D==='undefined'){
+  try{bundle ||= new Promise((resolve,reject)=>{const script=el('script');script.src='force-graph-3d.min.js';script.onload=resolve;script.onerror=()=>reject(Error('3D unavailable'));document.head.append(script)});await bundle}catch{bundle=null;return}
+ }
+ dimension='3D';syncDimension();saveGraphPrefs();if(model.nodes.size)draw(true);
+}
+function restoreGraphPrefs(){
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(GRAPH_PREFS_KEY)||'null')}catch{}
+ if(!saved||typeof saved!=='object')return;
+ restoringPrefs=true;
+ for(const id of graphPrefIds){
+  if(!(id in saved))continue;const e=$(id);if(!e)continue;
+  if(e.type==='checkbox')e.checked=!!saved[id];else e.value=saved[id];
+  // Refresh the range readouts; appearance controls re-apply
+  // themselves through the settings input listener.
+  e.dispatchEvent(new Event('input'));
+ }
+ restoringPrefs=false;
+ layoutSettings();
+ if(saved.dimension==='3D'&&dimension!=='3D')restoreDimension3D();
+}
+$('settings').addEventListener('input',saveGraphPrefs);
+$('settings').addEventListener('change',saveGraphPrefs);
+for(const id of ['growth-amount','discovery'])applyKnob(id);layoutSettings();restoreGraphPrefs();
 
 
 // --- Artist arithmetic ---
