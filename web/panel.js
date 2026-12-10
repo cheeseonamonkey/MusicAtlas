@@ -51,12 +51,19 @@ const PREFS_DEFAULTS={expansion:1,rescore:120,preloadMB:16};
 function loadPrefs(){
  try{const p={...PREFS_DEFAULTS,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')};delete p.quant;return p}catch{return {...PREFS_DEFAULTS}}
 } // delete p.quant: the removed width pref is dropped from stored prefs, not carried
-async function storePrefs(p){
- try{localStorage.setItem(PREFS_KEY,JSON.stringify(p))}catch{}
- try{
-  const store=await caches.open('musicatlas-prefs-v1');
-  await store.put(new URL('ma-prefs.json',new URL('api/v1/manifest.json',location.href)),new Response(JSON.stringify(p),{headers:{'content-type':'application/json'}}));
- }catch{}
+let prefsWrite=Promise.resolve();
+function storePrefs(p){
+ const snapshot=JSON.stringify(p);
+ try{localStorage.setItem(PREFS_KEY,snapshot)}catch{}
+ prefsWrite=prefsWrite.then(async()=>{
+  try{
+   const store=await caches.open('musicatlas-prefs-v1');
+   await store.put(new URL('ma-prefs.json',new URL('api/v1/manifest.json',location.href)),new Response(snapshot,{headers:{'content-type':'application/json'}}));
+  }catch(e){log('prefs','worker preference store unavailable: '+e.message)}
+ });
+ // Arithmetic dispatch must observe the latest completed worker-side write.
+ window.MAPrefsReady=prefsWrite;
+ return prefsWrite;
 }
 function clearArithResults(){
  // The result cache keys do not carry the prefs, so a prefs change

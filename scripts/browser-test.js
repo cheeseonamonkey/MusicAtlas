@@ -712,8 +712,8 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    return hit?await hit.json():null;
   },snapCache);
   await cpage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('ma-preload.json'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))&&ks.some(u=>u.includes('signals')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
-  await cpage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true},snapCache,{timeout:WAIT,polling:200});
-  const sentinel=await preloadSentinel();
+  const sentinelHandle=await cpage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done?s:false},snapCache,{timeout:WAIT,polling:200});
+  const sentinel=await sentinelHandle.jsonValue();
   assert.equal(sentinel.snapshot,snapID,'the preload sentinel is keyed to this snapshot');
   assert.equal(sentinel.target,16*1024*1024,'the preload target is the shipped default size');
   const rangesAfterPreload=metrics().rangeRequests;
@@ -789,6 +789,37 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   await spage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true&&s.target===16*1024*1024},snapCache,{timeout:WAIT,polling:200});
   assert.deepEqual(serrors,[]);
   await spage.close();
+  // Two rapid preference changes must commit in order, even when the first
+  // Cache Storage write stalls after capturing its old value.
+  const prefRace=await cpage.evaluate(async()=>{
+   const original=Cache.prototype.put;
+   const pref=$('pref-expansion'),cache=await caches.open('musicatlas-prefs-v1');
+   const target=new URL('ma-prefs.json',new URL('api/v1/manifest.json',location.href));
+   let entered,release;
+   const first=new Promise(r=>{entered=r});
+   const gate=new Promise(r=>{release=r});
+   let writes=0;const captured=[];
+   Cache.prototype.put=async function(request,response){
+    if((request.url||String(request))===target.href){
+     captured.push((await response.clone().json()).expansion);
+     if(++writes===1){entered();await gate}
+    }
+    return original.call(this,request,response);
+   };
+   try{
+    pref.value='0.5';pref.dispatchEvent(new Event('change',{bubbles:true}));
+    await first;
+    pref.value='1.5';pref.dispatchEvent(new Event('change',{bubbles:true}));
+    await new Promise(r=>setTimeout(r,75));
+    release();
+    await window.MAPrefsReady;
+    const remote=await cache.match(target);
+    return {value:(await remote.json()).expansion,local:JSON.parse(localStorage.getItem('ma-prefs')).expansion,captured,ready:typeof window.MAPrefsReady?.then==='function'};
+   }finally{
+    release?.();Cache.prototype.put=original;
+   }
+  });
+  assert.deepEqual(prefRace,{value:1.5,local:1.5,captured:[0.5,1.5],ready:true},'racing preference writes preserve their snapshots and the newest worker-visible value');
   // Clear Data must not erase unrelated origin storage.
   await cpage.evaluate(async()=>{
    localStorage.setItem('foreign-app-setting','keep');
@@ -797,7 +828,9 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
    await foreign.put('/foreign-cache-entry',new Response('keep'));
   });
   cpage.once('dialog',dialog=>dialog.accept());
-  await Promise.all([cpage.waitForNavigation({waitUntil:'load'}),cpage.locator('#clear-data').click({force:true})]);
+  const reloaded=cpage.waitForNavigation({waitUntil:'load'});
+  await cpage.locator('#clear-data').evaluate(el=>el.click());
+  await reloaded;
   assert.deepEqual(await cpage.evaluate(async()=>({
    local:localStorage.getItem('foreign-app-setting'),
    session:sessionStorage.getItem('foreign-app-session'),
