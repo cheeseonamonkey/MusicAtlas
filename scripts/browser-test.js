@@ -198,10 +198,11 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await page.locator('[data-mode=arithmetic]').click();
     await editor.fill('Tom Morello but more like David Bowie');
     // The status line must SHOW the run while it runs: a spinner,
-    // and the phase readout's n/max counter. Mutation records,
-    // not current state -- a fast phase may add and replace the
-    // spinner inside one task.
-    await page.evaluate(()=>{window.__sawSpinner=false;window.__sawCounter=false;new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.classList?.contains('spinner')||n.querySelector?.('.spinner'))window.__sawSpinner=true;if(/artists \d+\s*\/\s*\d+/.test(n.textContent||''))window.__sawCounter=true}}).observe(document.querySelector('#status'),{subtree:true,childList:true})});
+    // and the phase readout's n/max counter. The readout mutates
+    // one persistent span's text, so the observer watches the
+    // status element's aggregate state on every mutation,
+    // character data included.
+    await page.evaluate(()=>{window.__sawSpinner=false;window.__sawCounter=false;new MutationObserver(()=>{const s=document.querySelector('#status');if(!s)return;if(s.querySelector('.spinner'))window.__sawSpinner=true;if(/artists \d+\s*\/\s*\d+/.test(s.textContent||''))window.__sawCounter=true}).observe(document.querySelector('#status'),{subtree:true,childList:true,characterData:true})});
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>model.projection&&viewer.cy?.nodes().length>2,null,{timeout:WAIT});
     assert.equal(await page.evaluate(()=>window.__sawSpinner),true,'the status line shows its spinner while a computation runs');
