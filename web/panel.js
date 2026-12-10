@@ -6,6 +6,7 @@
 // the prefs entry in Cache Storage -- the one store both sides can
 // reach (see graph-client.js readPrefs). Defaults everywhere are the
 // shipped behaviour.
+{ // Block scope: app.js already owns the top-level name $, and a second top-level const $ is a SyntaxError that kept this whole file from ever executing.
 const $=id=>document.getElementById(id);
 const PANEL_VERSION=new URL(document.currentScript.src).search;
 const MB=1024*1024;
@@ -203,3 +204,5 @@ if($('copy-log'))$('copy-log').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(ta.value);log('ui','debug log copied')}catch{ta.select();document.execCommand?.('copy');log('ui','debug log selected for copying')}
 });
 log('page','panel ready');
+
+}
