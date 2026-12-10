@@ -772,9 +772,25 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
   await scdp.send('Network.emulateNetworkConditions',{offline:false,latency:250,downloadThroughput:Math.floor(500*1024/8),uploadThroughput:Math.floor(500*1024/8)});
   await spage.goto(corigin+'/');
   await spage.waitForFunction(async name=>{const c=await caches.open(name);const ks=(await c.keys()).map(k=>k.url);return ks.some(u=>u.includes('profile_embedding')&&u.includes('.index.json.gz'))&&ks.some(u=>u.includes('profile_embedding')&&u.includes('?range='))},snapCache,{timeout:WAIT,polling:200});
-  await spage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true&&s.target===48*1024*1024},snapCache,{timeout:WAIT,polling:200});
+  await spage.waitForFunction(async name=>{const c=await caches.open(name);const key=(await c.keys()).map(k=>k.url).find(u=>u.includes('ma-preload.json'));if(!key)return false;const hit=await c.match(key);if(!hit)return false;const s=await hit.json();return s.done===true&&s.target===16*1024*1024},snapCache,{timeout:WAIT,polling:200});
   assert.deepEqual(serrors,[]);
   await spage.close();
+  // Clear Data must not erase unrelated origin storage.
+  await cpage.evaluate(async()=>{
+   localStorage.setItem('foreign-app-setting','keep');
+   sessionStorage.setItem('foreign-app-session','keep');
+   const foreign=await caches.open('foreign-app-cache');
+   await foreign.put('/foreign-cache-entry',new Response('keep'));
+  });
+  cpage.once('dialog',dialog=>dialog.accept());
+  await cpage.locator('#clear-data').evaluate(el=>el.click());
+  await cpage.waitForLoadState('load');
+  assert.deepEqual(await cpage.evaluate(async()=>({
+   local:localStorage.getItem('foreign-app-setting'),
+   session:sessionStorage.getItem('foreign-app-session'),
+   cache:(await caches.keys()).includes('foreign-app-cache')
+  })),{local:'keep',session:'keep',cache:true},
+   'clearing MusicAtlas data preserves unrelated origin storage');
   await cpage.close();
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

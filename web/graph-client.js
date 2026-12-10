@@ -260,15 +260,15 @@ async function graphClient(manifestURL){
   try{const hit=await disk.match(preloadKey());return hit?await hit.json():null}catch{return null}
  }
  async function popularityWalk(targetBytes,progress,warm=true){
-  for(const name of Object.keys(manifest.sections))await index(name,warm).catch(()=>{});
-  for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,warm).catch(()=>{});
-  let rank=null;
-  if(manifest.ranking)rank=await resource(manifest.ranking,warm).catch(()=>null);
+  for(const name of Object.keys(manifest.sections))await index(name,warm);
+  for(const name of ['search_directory','artist_starts'])if(typeof manifest[name]==='string')await directory(name,warm);
+  const rank=manifest.ranking?await resource(manifest.ranking,warm):null;
   let fetched=PRELOAD_STRUCTURE_BYTES;
   const note=async done=>{await writeSentinel({target:targetBytes,bytes:fetched,done});progress?.({phase:'preload',message:done?'Index ready':'Downloading the index',visited:fetched,total:targetBytes})};
   await note(false);
   const pe=manifest.sections.profile_embedding,sg=manifest.sections.signals;
-  if(!rank||!Array.isArray(rank.degree)||!pe||!sg||targetBytes<=fetched){await note(true);return fetched}
+  if(!rank||!Array.isArray(rank.degree)||!pe||!sg)throw Error('Incomplete preload index');
+  if(targetBytes<=fetched){await note(true);return fetched}
   const [peIdx,sgIdx]=await Promise.all([index('profile_embedding',warm),index('signals',warm)]);
   const queued=new Set(),work=[];
   let planned=fetched;
@@ -292,8 +292,8 @@ async function graphClient(manifestURL){
   }
   for(let i=0;i<work.length;i+=48){
    const chunk=work.slice(i,i+48);
-   await blocks('profile_embedding',chunk.map(([b])=>b),warm).catch(()=>{});
-   await blocks('signals',chunk.map(([b])=>b),warm).catch(()=>{});
+   await blocks('profile_embedding',chunk.map(([b])=>b),warm);
+   await blocks('signals',chunk.map(([b])=>b),warm);
    for(const [,n] of chunk)fetched+=n;
    await note(false);
   }
@@ -310,13 +310,14 @@ async function graphClient(manifestURL){
   if(tier==='skip')return;
   warmMax=tier==='slow'?1:2;
   const target=prefs.preloadMB*1024*1024; // every link: the chosen size, never shrunk
-  try{
-   const prior=await readSentinel();
-   if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
-   await popularityWalk(target,null,true);
-  }catch{}
+  const prior=await readSentinel();
+  if(prior&&prior.done&&prior.target>=target)return; // one-time per snapshot, already done
+  await popularityWalk(target,null,true);
  }
- function ensurePreload(){if(!preloadStarted){preloadStarted=true;preload()}}
+ function ensurePreload(){if(!preloadStarted){
+  preloadStarted=true;
+  preload().catch(()=>{}).finally(()=>{preloadStarted=false});
+ }}
  let catalog;
  const conceptCatalog=()=>catalog??=(read(url('../../directions.json')).then(r=>r.json()).then(d=>Object.fromEntries(d.directions.map(a=>[a.name,{...a,aliases:[...(a.aliases||[]),...(a.phrase?[a.phrase]:[])]}]))).catch(e=>{catalog=null;throw e}));
  const hasConcept=node=>node?.base?.kind==='concept'||(node?.ops||[]).some(o=>o.kind==='concept'||(o.kind==='expr'&&hasConcept(o.target)));

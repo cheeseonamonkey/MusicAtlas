@@ -193,10 +193,10 @@ if($('clear-data'))$('clear-data').addEventListener('click',async()=>{
  if(btn){btn.disabled=true;btn.textContent='Clearing\u2026'}
  if(sum)sum.textContent=' \u00b7 clearing\u2026';
  try{moreWorker?.terminate()}catch{}
- try{for(const k of await caches.keys())await caches.delete(k)}catch{}
- try{localStorage.clear()}catch{}
- try{sessionStorage.clear()}catch{}
- try{if(indexedDB.databases)for(const d of await indexedDB.databases())if(d.name)indexedDB.deleteDatabase(d.name)}catch{}
+ try{for(const k of await caches.keys())if(k.startsWith('musicatlas-'))await caches.delete(k)}catch{}
+ for(const store of [localStorage,sessionStorage]){
+  try{for(let i=store.length-1;i>=0;i--){const key=store.key(i);if(key&&(key.startsWith('musicatlas-')||key.startsWith('ma-')))store.removeItem(key)}}catch{}
+ }
  location.reload();
 });
 if($('copy-log'))$('copy-log').addEventListener('click',async()=>{
