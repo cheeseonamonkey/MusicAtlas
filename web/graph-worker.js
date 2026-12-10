@@ -1,11 +1,6 @@
 importScripts(...['relationships.js','grounding.js','graph.js','graph-client.js'].map(p=>p+self.location.search));
-// Construct the client at worker start (page open), not at the first
-// query. Its only load-time fetch is the manifest -- the app's own
-// stats call would construct it at load anyway -- and the snapshot
-// cache sweep is local storage only. The background warm-up does NOT
-// start here: the client gates it on the first completed user
-// operation. A failed construction still retries lazily on the next
-// message via the ||= below.
+// Construct the immutable graph client once. Preloading is configured
+// by the page rather than starting against default settings prematurely.
 let client=graphClient(new URL('api/v1/manifest.json',self.location.href)).catch(e=>{client=undefined;throw e});
 const active=new Map();
 self.onmessage=async ({data:{id,path,params,cancel}})=>{
@@ -13,7 +8,9 @@ self.onmessage=async ({data:{id,path,params,cancel}})=>{
  const state={cancelled:false};active.set(id,state);
  try{
   client ||= graphClient(new URL('api/v1/manifest.json',self.location.href)).catch(e=>{client=undefined;throw e});
-  const value=await (await client)(path,params,progress=>{
+  const instance=await client;
+  if(state.cancelled)return;
+  const value=await instance(path,params,progress=>{
    if(state.cancelled)throw Error('Cancelled');
    self.postMessage({id,progress})
   });
