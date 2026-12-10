@@ -535,44 +535,6 @@ function createGraph(store){
   }
   return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
  }
- // The same centered PCA as projectPoints, but keeping the frame
- // (eigenbasis, row means, grand mean) so a later point can be
- // extended into it: Gower's interpolation places a new point from
- // its similarities to the frame's points alone, in the frame's own
- // coordinates, so a position already shown never moves when more
- // points arrive. arithmetic()'s provisional snapshots use this --
- // the expression's own points form the frame before scoring
- // starts, and each scored candidate is extended into it.
- function mdsFrame(points){
-  const n=points.length,g=points.map(a=>points.map(b=>hdot(a.vector,b.vector)));
-  const mean=g.map(row=>row.reduce((a,b)=>a+b,0)/n),grand=mean.reduce((a,b)=>a+b,0)/n;
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++)g[i][j]+=grand-mean[i]-mean[j];
-  const basis=[],coordinates=points.map(()=>[0,0,0]);
-  const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
-  for(let k=0;k<3;k++){
-   let v=Array.from({length:n},(_,i)=>Math.sin((i+1)*(k+1)*1.618));
-   for(let t=0;t<80;t++){
-    let next=g.map(row=>dot(row,v));
-    for(const b of basis){const d=dot(next,b.v);next=next.map((x,i)=>x-d*b.v[i])}
-    const norm=Math.hypot(...next);
-    if(norm<1e-10){v=null;break}
-    v=next.map(x=>x/norm);
-   }
-   if(!v)break;
-   const lambda=Math.max(0,dot(v,g.map(row=>dot(row,v))));
-   if(lambda<1e-10)break;
-   const sign=v.find(x=>Math.abs(x)>1e-8)<0?-1:1;
-   basis.push({v,lambda,sign});
-   v.forEach((x,i)=>coordinates[i][k]=x*Math.sqrt(lambda)*sign);
-  }
-  return {coordinates,basis,mean,grand};
- }
- function mdsExtend(frame,points,vector){
-  const s=points.map(p=>hdot(vector,p.vector)),ms=s.reduce((a,b)=>a+b,0)/points.length;
-  const out=[0,0,0];
-  frame.basis.forEach((ax,k)=>{out[k]=ax.sign*ax.v.reduce((sum,x,i)=>sum+x*(s[i]-frame.mean[i]-ms+frame.grand),0)/Math.sqrt(ax.lambda)});
-  return out;
- }
  // The parser's phrase-key rule (arithmetic.js normalizeName),
  // replicated: NFKC, lowercase, dashes become spaces, whitespace
  // collapsed. embeddings.py phrase_normalise is the third copy; the
@@ -974,66 +936,17 @@ function createGraph(store){
   prog({message:'Gathering candidates',unit:'artists',visited:cand.length});
   if(!rn){ioBlocks=null;return {available:true,results:[],pool:cand.length,limited:!manifest.sections.neighbors,warnings:[...warnings,'The expression evaluates to a zero vector.']}}
   const unit={idx:v.idx,val:v.val.map(x=>x/rn),sig:v.sig.map(x=>x/rn)};
-  // Progressive results: the expression's own points (origin,
-  // targets, concepts, the result) are fixed before scoring
-  // starts, so they are built once here -- the final payload
-  // below reuses the same array -- and projected into an anchor
-  // frame (mdsFrame). Candidates scored later are extended into
-  // that frame, so a provisional point's position never moves
-  // once shown. The final payload still projects the full point
-  // set exactly as before; the frame serves only the snapshots.
-  const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
-  const staticPoints=[{...originArtist,root:true,role:'origin',vector:origin},
-   ...await Promise.all(otherArtists.map(async(a,i)=>({...a,role:'target',vector:await joint(otherIDs[i])}))),
-   ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
-   {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v}];
-  const frame=mdsFrame(staticPoints);
-  const anchorPoints=staticPoints.map(({vector,...p},i)=>({...p,position:frame.coordinates[i]}));
-  // A provisional snapshot of the scan so far, emitted as a
-  // progress event the page renders early and grows: the best
-  // candidates scored up to now, with their true cosines. First
-  // at 40% of the pass, then every further 15 points of it, never
-  // on the last batch (the real payload follows immediately),
-  // and skipped when the leading set has not changed. A pass
-  // scored against a truncated vector (fast mode's rough pass)
-  // passes exact=true: its leaders are re-scored exactly against
-  // the full result vector from this run's cached rows first, so
-  // a shown score is never the rough pass's estimate.
-  let partialFrac=0,partialKey='',partialOut=null;
-  const emitPartial=async(out,done,total,label='Scoring candidates',exact=false)=>{
-   if(out!==partialOut){partialOut=out;partialFrac=0;partialKey=''}
-   const frac=total?done/total:0;
-   if(frac<.4||done>=total||(partialFrac>0&&frac-partialFrac<.15))return;
-   let lead=[...out].sort((a,b)=>b[1]-a[1]).slice(0,20)
-    .map(([id,s])=>({id,s}));
-   if(!lead.length)return;
-   const vecs=await jointMany(lead.map(e=>e.id));
-   lead=lead.map((e,i)=>({...e,vec:vecs[i]}));
-   if(exact){
-    lead=lead.map(e=>{const cn=hnorm(e.vec);return cn?{...e,s:hdot(unit,e.vec)/cn}:null}).filter(Boolean).sort((a,b)=>b.s-a.s);
-    if(!lead.length)return;
-   }
-   const key=lead.map(e=>e.id).join(',');
-   if(key===partialKey)return;
-   partialFrac=frac;partialKey=key;
-   const r4=x=>Math.round(x*10000)/10000,people=await artists(lead.map(e=>e.id));
-   prog({partial:true,message:label,unit:'artists',visited:done,total,
-    results:people.map((a,i)=>({...a,kind:'artist',score:r4(lead[i].s)})),
-    projection:[...anchorPoints,
-     ...people.map((a,i)=>({...a,role:'neighbor',score:r4(lead[i].s),position:mdsExtend(frame,staticPoints,lead[i].vec)}))]});
-  };
   const scored=[];
   // One batch per group of 48 rows, with progress/cancellation between
   // groups. Batch block calls let the transport exploit its concurrency
   // and range coalescing instead of issuing a request per artist.
-  const scoreWith=async(unitVec,ids,out,label='Scoring candidates',partial=null)=>{
+  const scoreWith=async(unitVec,ids,out,label='Scoring candidates')=>{
    for(let i=0;i<ids.length;i+=48){
     prog({message:label,unit:'artists',visited:i,total:ids.length});
     const batch=await jointMany(ids.slice(i,i+48));
     for(let j=0;j<batch.length;j++){
      const cv=batch[j],cn=hnorm(cv);if(cn)out.push([ids[i+j],hdot(unitVec,cv)/cn]);
     }
-    if(partial)await partial(out,Math.min(i+48,ids.length),ids.length);
    }
   };
   stage='scoring';
@@ -1049,10 +962,10 @@ function createGraph(store){
    const keep=[...unit.idx.keys()].sort((a,b)=>Math.abs(unit.val[b])-Math.abs(unit.val[a])).slice(0,coarseKeep)
     .map(k=>[unit.idx[k],unit.val[k]]).sort((a,b)=>a[0]-b[0]);
    const coarseUnit={idx:Uint32Array.from(keep.map(p=>p[0])),val:Float32Array.from(keep.map(p=>p[1])),sig:unit.sig};
-   const coarse=[];await scoreWith(coarseUnit,cand,coarse,'Scoring candidates (rough pass)',(out,done,total)=>emitPartial(out,done,total,'Scoring candidates (rough pass)',true));
+   const coarse=[];await scoreWith(coarseUnit,cand,coarse,'Scoring candidates (rough pass)');
    coarse.sort((a,b)=>b[1]-a[1]);
-   await scoreWith(unit,coarse.slice(0,rescoreN).map(([id])=>id),scored,'Scoring candidates (final pass)',emitPartial);
-  }else await scoreWith(unit,cand,scored,'Scoring candidates',emitPartial);
+   await scoreWith(unit,coarse.slice(0,rescoreN).map(([id])=>id),scored,'Scoring candidates (final pass)');
+  }else await scoreWith(unit,cand,scored);
   phase('scoring');stage='finish';prog({message:'Finishing the map'});
   scored.sort((a,b)=>b[1]-a[1]);
   // Neighbourhood dispersion of the result, in the full space: the
@@ -1072,7 +985,11 @@ function createGraph(store){
    }
   }
   const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await jointMany(top.map(([id])=>id));
-  const points=[...staticPoints,
+  const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
+  const points=[{...originArtist,root:true,role:'origin',vector:origin},
+   ...await Promise.all(otherArtists.map(async(a,i)=>({...a,role:'target',vector:await joint(otherIDs[i])}))),
+   ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
+   {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
   // Word fill (see descriptorFillPoints above): the word
   // class of the projection's neighbourhood. Descriptor
