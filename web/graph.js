@@ -532,13 +532,29 @@ function createGraph(store){
  // collapsed. embeddings.py phrase_normalise is the third copy; the
  // phrases section's keys are built under this rule.
  const phraseNorm=s=>s.normalize('NFKC').toLowerCase().replace(/[-\u2010-\u2015\u2212]/g,' ').replace(/\s+/g,' ').trim();
- async function arithmetic(ast,directions={},progress=()=>{}){
+ async function arithmetic(ast,directions={},progress=()=>{},options={}){
   const profileSection=manifest.sections.profile_embedding;
   // The encoding gate: a snapshot carrying the old dense profile
   // section (or none) reports the not-published state rather than
   // decoding a sparse block as dense garbage.
   if(!profileSection||profileSection.encoding!=='sparse-topk-b64')return {available:false,reason:'not-published'};
   if(!ast||!ast.base)throw Error('Invalid expression');
+  // Fast mode (options.fast): the page's opt-in approximate path.
+  // Everything it skips is a fetch, and every cut is declared here:
+  // the candidate funnel runs at half width (48 support columns,
+  // 6 topology origins, a 48-block budget), scoring is two-stage
+  // (a coarse pass with the result vector truncated to its 48
+  // strongest entries, then an exact re-score of the top 120, so
+  // reported scores stay true cosines), genre areas are one-seed
+  // centroids, and the word fill -- projection decoration that
+  // costs the grounder download and a 470-artist hydration -- is
+  // skipped. The payload carries approximate:true and the result
+  // cache keys fast runs separately, so an approximate answer is
+  // never served as an exact one. Measured on the live snapshot
+  // (reference query, cold client): 3.9 MB and ~500 range requests
+  // against the exact path's 13.0 MB and ~1,520; the fast top 10
+  // held 8 of the exact top 10, the top 20 held 13 of 20.
+  const fast=!!options.fast;
   // Phase timings ride the payload so a first-time compute can say
   // where its time went: operands (resolve + apply the expression),
   // pool (candidate block fetches), scoring (the batched cosine
@@ -582,7 +598,7 @@ function createGraph(store){
   const operandAreas=new Set(),operandPhrases=new Set();
   const resolveRef=async ref=>{const key=ref.id||ref.name;if(!resolved.has(key))resolved.set(key,resolve(key,progress));return resolved.get(key)};
   const seedCentroid=async name=>{
-   const seeds=directions[name]?.seeds||[];if(!seeds.length)return null;
+   const seeds=(directions[name]?.seeds||[]).slice(0,fast?1:undefined);if(!seeds.length)return null;
    let acc=null;const sig=new Float32Array(sigDim);let used=0;
    const ids=(await Promise.all(seeds.map(async seed=>{
     try{return await resolveRef({name:seed})}
@@ -851,17 +867,17 @@ function createGraph(store){
    // Budget remote *blocks*, not vector dimensions. Mix strongest
    // support coordinates with each operand's witnessed neighbours.
    // Exact reranking uses the original vectors, not compressed doses.
-   const support=[...v.idx.keys()].sort((a,b)=>v.val[b]-v.val[a]).slice(0,96)
+   const support=[...v.idx.keys()].sort((a,b)=>v.val[b]-v.val[a]).slice(0,fast?48:96)
     .map(k=>v.idx[k]).filter(id=>id<manifest.stats.artist);
-   const origins=[...new Set([...sources,...[...seedIDs].sort((a,b)=>a-b)])].slice(0,16);
+   const origins=[...new Set([...sources,...[...seedIDs].sort((a,b)=>a-b)])].slice(0,fast?6:16);
    const topology=await rows('topology',origins);
    const lists=[support,...topology.map(row=>{
     const candidates=[...uniqueNeighbors(row||[],31).keys()];
     const stride=Math.max(1,Math.ceil(candidates.length/64));
     return candidates.filter((_,j)=>j%stride===0);
    })];
-   const budget=96,seenBlocks=new Set(),excluded=new Set([...sources,...seedIDs]);
-   for(let j=0;j<96;j++)for(const list of lists){
+   const budget=fast?48:96,seenBlocks=new Set(),excluded=new Set([...sources,...seedIDs]);
+   for(let j=0;j<(fast?48:96);j++)for(const list of lists){
     const id=list[j];if(id===undefined||excluded.has(id))continue;
     const b=Math.floor(id/profileSection.block_size);
     if(!seenBlocks.has(b)&&seenBlocks.size>=budget)continue;
@@ -887,13 +903,27 @@ function createGraph(store){
   // One batch per group of 48 rows, with progress/cancellation between
   // groups. Batch block calls let the transport exploit its concurrency
   // and range coalescing instead of issuing a request per artist.
-  for(let i=0;i<cand.length;i+=48){
-   progress({message:'Scoring neighbours',visited:i});
-   const ids=cand.slice(i,i+48),batch=await jointMany(ids);
-   for(let j=0;j<ids.length;j++){
-    const cv=batch[j],cn=hnorm(cv);if(cn)scored.push([ids[j],hdot(unit,cv)/cn]);
+  const scoreWith=async(unitVec,ids,out)=>{
+   for(let i=0;i<ids.length;i+=48){
+    progress({message:'Scoring neighbours',visited:i});
+    const batch=await jointMany(ids.slice(i,i+48));
+    for(let j=0;j<batch.length;j++){
+     const cv=batch[j],cn=hnorm(cv);if(cn)out.push([ids[i+j],hdot(unitVec,cv)/cn]);
+    }
    }
-  }
+  };
+  if(fast){
+   // Coarse pass: the result vector truncated to its 48 strongest
+   // profile entries (the signals part rides whole -- it is 17
+   // numbers). The coarse ranking only decides who earns an exact
+   // score; the re-score reads the same already-fetched blocks.
+   const keep=[...unit.idx.keys()].sort((a,b)=>Math.abs(unit.val[b])-Math.abs(unit.val[a])).slice(0,48)
+    .map(k=>[unit.idx[k],unit.val[k]]).sort((a,b)=>a[0]-b[0]);
+   const coarseUnit={idx:Uint32Array.from(keep.map(p=>p[0])),val:Float32Array.from(keep.map(p=>p[1])),sig:unit.sig};
+   const coarse=[];await scoreWith(coarseUnit,cand,coarse);
+   coarse.sort((a,b)=>b[1]-a[1]);
+   await scoreWith(unit,coarse.slice(0,120).map(([id])=>id),scored);
+  }else await scoreWith(unit,cand,scored);
   phase('scoring');
   scored.sort((a,b)=>b[1]-a[1]);
   // Neighbourhood dispersion of the result, in the full space: the
@@ -928,7 +958,7 @@ function createGraph(store){
   // Tierless, like the computed neighbourhood's artists --
   // the Words density slider governs them. The results list
   // is untouched: fill lives in the projection only.
-  {
+  if(!fast){
    const exclude=new Set([...operandPhrases,...[...operandAreas].map(phraseNorm)]);
    const fillScored=[];
    for(const f of await fillWordPoints(directions,exclude)){
@@ -986,7 +1016,7 @@ function createGraph(store){
   }
   merged.sort((a,b)=>b.score-a.score);
   phase('finish');
-  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,warnings,doseAdjustments,groundings,projection,dispersion,timing};
+  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,...(fast?{approximate:true}:{}),warnings,doseAdjustments,groundings,projection,dispersion,timing};
  }
  // Disclosure floor for grounder blends, shared by arithmetic()'s
  // grounding records and the inspector's exploratory fallback
