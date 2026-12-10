@@ -6,7 +6,7 @@ Alexander Huso (cheeseonamonkey) · MusicAtlas · December 2026
 
 ## Abstract
 
-MusicAtlas is an evidence graph of 1,595,768 artists, and this note is about its chains: the paths the site finds between artists, and the paths it fails to find. The measurements: a giant component of 85.77%, a sampled mean distance of 6.30, and a diameter known only to be at least 38 — my prediction was 8–12, wrong by a factor of three. Memberships, not covers, hold the graph together. The note also describes how the paths are measured, and how the work was made citable — dataset and paper records on Zenodo, cross-linked, under an ORCID iD — because "no path found" is six different statements, and a measurement nobody can cite is a rumour. The full graph treatment, and the resemblance arithmetic built on the same evidence, are in the companion papers [1, 2].
+MusicAtlas is an evidence graph of 1,595,768 artists, and this note is about its chains: the paths the site finds between artists, and the paths it fails to find. The measurements: a giant component of 85.77%, a sampled mean distance of 6.30, and a diameter known only to be at least 38 — my prediction was 8–12, wrong by a factor of three. Memberships, not covers, hold the graph together. The note also describes how the paths are measured, and how the work was made citable — dataset and paper records on Zenodo, cross-linked, under an ORCID iD — because "no path found" is six different statements, and a measurement nobody can cite is a rumour. The resemblance arithmetic built on the same evidence is in the companion paper [1].
 
 ## 1. What a chain is here
 
@@ -30,7 +30,7 @@ A measurement nobody can cite is a rumour. The atlas's own citation history made
 
 So the atlas was given records that the machinery can see. The dataset and ontology are deposited on Zenodo as 10.5281/zenodo.24992618, CC0-1.0: the full ontology (relations, shapes, vocabularies), the seed graph, and the corpus files the repository holds. One plain note is on the record because it is true: the repository never held the full 1.6-million-artist corpus — that is served as range-addressable data packs from the site, and the record says so rather than pretending the deposit is the whole thing.
 
-The companion paper [1] is a separate record, 10.5281/zenodo.24992598, CC-BY-4.0. The two records point at each other — the dataset is documented by the paper; the paper is derived from the dataset — and both point at the repository and the site. Both are under my ORCID iD, 0009-0005-9369-1297, which is the join key that keeps one person's work from splitting across the several names it appears under. That splitting is not hypothetical; it is the default outcome, and it is most of why the counting machinery missed the earlier work.
+The companion paper [1], on the arithmetic built over this graph, is a separate record, 10.5281/zenodo.25021224, CC-BY-4.0. The records point at each other — the dataset is documented by the two papers; the papers are derived from the dataset — and all of them point at the repository and the site. All are under my ORCID iD, 0009-0005-9369-1297, which is the join key that keeps one person's work from splitting across the several names it appears under. That splitting is not hypothetical; it is the default outcome, and it is most of why the counting machinery missed the earlier work.
 
 None of this makes the measurements better. It makes them attributable, versioned, and findable by the systems that decide what exists. Those are different virtues, and the second set is the one that was missing.
 
@@ -75,11 +75,10 @@ Collaboration networks have been studied in jazz (Gleiser and Danon, 2003) and p
 
 ## References
 
-1. Huso, A. *Subtraction Is Not Removal*. MusicAtlas, December 2026. DOI: 10.5281/zenodo.24992598.
-2. Huso, A. *Musical Arithmetic: Points, Areas, and the People in Between*. MusicAtlas, December 2026.
-3. Huso, A. *MusicAtlas — music relationship ontology and dataset*. Zenodo, December 2026. DOI: 10.5281/zenodo.24992618.
-4. Gleiser, P. M. & Danon, L. (2003). Community structure in jazz. DOI: 10.1142/S0219525903001067.
-5. Cano, P. et al. (2006). Topology of music recommendation networks. DOI: 10.1063/1.2137622.
-6. Park, J. et al. (2007). The social network of contemporary popular musicians. DOI: 10.1142/S0218127407018385.
-7. South, T., Roughan, M. & Mitchell, L. (2020). Popularity and centrality in Spotify networks. DOI: 10.1093/comnet/cnaa050.
-8. Ortega, L. (2021). Cover versions as an impact indicator in popular music. DOI: 10.1371/journal.pone.0250212.
+1. Huso, A. *Musical Arithmetic: Points, Areas, and the People in Between*. MusicAtlas, December 2026. DOI: 10.5281/zenodo.25021224.
+2. Huso, A. *MusicAtlas — music relationship ontology and dataset*. Zenodo, December 2026. DOI: 10.5281/zenodo.24992618.
+3. Gleiser, P. M. & Danon, L. (2003). Community structure in jazz. DOI: 10.1142/S0219525903001067.
+4. Cano, P. et al. (2006). Topology of music recommendation networks. DOI: 10.1063/1.2137622.
+5. Park, J. et al. (2007). The social network of contemporary popular musicians. DOI: 10.1142/S0218127407018385.
+6. South, T., Roughan, M. & Mitchell, L. (2020). Popularity and centrality in Spotify networks. DOI: 10.1093/comnet/cnaa050.
+7. Ortega, L. (2021). Cover versions as an impact indicator in popular music. DOI: 10.1371/journal.pone.0250212.
