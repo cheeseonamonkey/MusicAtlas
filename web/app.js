@@ -756,9 +756,9 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  // the search stay, in plain words: where the candidates came from,
  // how many were searched, and that the expression's own artists
  // are left out.
- panel.append(el('p',out.limited
+ panel.append(el('p',(out.limited
   ?'Searched '+out.pool.toLocaleString()+' candidates from profile links and direct relationships — not a global search. Artists in the expression are left out.'
-  :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.','arith-note'));
+  :'Searched '+out.pool.toLocaleString()+' candidate neighbours. Artists in the expression are left out.')+(out.approximate?' Fast mode: approximate — a smaller candidate pool, one-seed genre areas, no word fill.':''),'arith-note'));
  for(const d of out.doseAdjustments||[])panel.append(el('p',d.method==='neighbourhood-step'
   ?'unquantified move · one neighbourhood step · ≈'+Math.round(d.applied*100)+'% of the way '+(d.relation==='away'?'away from ':'to ')+d.target
   :d.phrase+' → '+d.target+': ≈'+Math.round(d.applied*100)+'%'+(d.source==='default'?' (default degree)':' (contextual estimate)')));
@@ -1053,6 +1053,11 @@ const arithClassFilter={artist:true,genre:false,word:false};
 // way, so toggling re-renders from the stored arguments and the
 // cache key does not change.
 let arithMemberFilter=false;
+// Fast mode: the opt-in approximate compute (graph.js carries the
+// mechanism and its measured trade). A device preference, persisted
+// like the rest of the tab's state; it is NOT written to the URL --
+// a shared link must not impose the approximation on its reader.
+let arithFast=false;try{arithFast=localStorage.getItem('musicatlas-fast')==='1'}catch{}
 let arithLastRender=null,arithProjMemberCount=0;
 // The projection does NOT mirror the results list's filters.
 // The list is a ranking to read; the graph is a space to look
@@ -1429,7 +1434,7 @@ async function runArith(){
  const result=arithParsed?.text===text?arithParsed.result:await parseArith();
  if(text!==$('arith-input').value)return;
  if(!result?.ast){panel.replaceChildren(el('p','Fix the underlined part of the expression, then compute.'));return}
- const key=await arithResultKey(text,result.ast),hit=key?arithResultGet(key):null;
+ const rawKey=await arithResultKey(text,result.ast),key=rawKey&&arithFast?rawKey+'\nfast':rawKey,hit=key?arithResultGet(key):null;
  if(hit){
   try{operation?.abort();$('submit').disabled=false;$('grow').disabled=false;status();renderArithComputed(hit.out,new Set(hit.memberIds),hit.baseName,hit.edges);writeArithParams(text);return}
   catch{try{localStorage.removeItem(ARITH_CACHE_PREFIX+key)}catch{}/* A stored record the current renderer cannot replay is a miss, not a wedge: evict it and compute fresh below, so a refresh self-heals instead of breaking the same way every time. */}
@@ -1443,7 +1448,7 @@ async function runArith(){
  arithProgressAt=Date.now();
  opt.progress=p=>{arithProgressAt=Date.now();rawProgress?.(p)};
  try{
-  const out=await api('/api/arithmetic',{ast:result.ast},opt);
+  const out=await api('/api/arithmetic',{ast:result.ast,...(arithFast?{fast:true}:{})},opt);
   if(opt.signal.aborted)return;
   if(text!==$('arith-input').value){finish(opt);return}
   // Constituent exclusion: when the base is a group, its own
@@ -1476,6 +1481,7 @@ async function runArith(){
   }
   if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   writeArithParams(text);
+  noteSearchCompleted(arithFast);
   finish(opt);
  }catch(e){finish(opt,e.message)}
  finally{if(arithRun===run)arithRun=null}
@@ -1500,6 +1506,8 @@ $('arith-input').addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','Home
 document.addEventListener('click',e=>{if(!$('arith-suggest').contains(e.target)&&e.target!==$('arith-input'))closeArithSuggestions()});
 $('arith-regen').onclick=dealSuggestions;
 $('arith-run').onclick=runArith;
+const fastToggle=$('fast-mode');
+if(fastToggle){fastToggle.checked=arithFast;fastToggle.addEventListener('change',()=>{arithFast=fastToggle.checked;try{localStorage.setItem('musicatlas-fast',arithFast?'1':'0')}catch{}})}
 // Background resilience (Item 6): a discarded tab resurrects
 // through the URL -- applyURL refills the query and auto-runs, and
 // runArith answers from the result cache before computing, so a
