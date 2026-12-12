@@ -161,6 +161,7 @@ function draw(fit=false,relayout=true){
  $('export').hidden=!!model.projection;$('export-svg').hidden=!!model.projection;$('export-zip').hidden=!model.projection;
  $('proj-legend').hidden=!model.projection;
  $('proj-density').hidden=!model.projection;
+ $('proj-reset').hidden=!model.projection;
  syncProjGrow();
  viewer.mode(dimension);viewer.update(model,fit,relayout);
  $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
@@ -1202,51 +1203,69 @@ let arithLastRender=null,arithProjMemberCount=0;
 // The list is a ranking to read; the graph is a space to look
 // at, and it carries its own per-class density instead: four
 // sliders in the map-tools row (Artists / Genres / Words /
-// Members) each keep the top-K points of their class by score,
-// K set by the slider. The surfaces are deliberately decoupled
-// -- list toggles re-render the list only, slider moves
-// re-render the projection only, and neither recomputes. Caps
-// are counts, Infinity meaning "all of this class"; a fresh
-// compute resets them to the defaults (artists, genres and
-// words all shown; members none -- the constituent exclusion
-// is the graph's default too). The origin and the result are
-// the expression itself, not class members, and always stay;
-// concept points are the Words class; members are artist
-// points in the base's member set, classed apart from Artists
-// so the two caps are independent. Genre areas are not points:
-// the Genres cap limits how many of the areas the kept points
-// form are shaded, strongest affiliation first.
-// The cap is a rendering-sanity bound, not a ration: at 200 it
-// sits above every point count a current payload can carry
-// (a computed projection is ~30 points; a placed set with its
-// full grown neighbourhood is ~55), so in practice each slider's
-// max is simply the class's count in the current render.
+// Members). The surfaces are deliberately decoupled -- list
+// tabs re-render the list only, slider moves re-render the
+// projection only, and neither recomputes.
+//
+// The sliders are DEMANDS over one shared point budget, not
+// four independent caps. The budget is the untouched view's
+// total: the artist, genre and word pools at their full size
+// (members enter at zero -- the constituent exclusion is the
+// graph's default too). Each slider's value is its class's
+// demand (a fresh compute resets the demands to the defaults:
+// each class's full pool, members 0; the stored cap Infinity
+// means "this class's full pool, whatever the view holds").
+// A draw resolves the demands together -- see
+// projectionAllocation: while total demand fits the budget
+// every class simply gets its demand, but once demand exceeds
+// the budget (raising Members above zero does exactly that)
+// the classes scale down proportionally to their demands, so
+// no class is ever shown past its own slider and the total
+// class points on the graph never exceed the budget. Within
+// a class the top points by score are kept. Operand points
+// (origin, targets, the result, set operands) are the
+// expression itself, not class members: they are always kept
+// and never count against the budget. Concept points are the
+// Words class; members are artist points in the base's member
+// set, classed apart from Artists so the two demands stay
+// independent. Genre areas are not points: the genre
+// allocation also limits how many of the areas the kept
+// points form are shaded, and how many of the evaluator's
+// area clouds show, strongest affiliation first.
+// A slider's range is its class's count in the current render
+// (capped at PROJ_CLASS_MAX, a rendering-sanity bound that
+// sits above every point count a current payload can carry:
+// a computed projection is ~30 points; a placed set with its
+// full grown neighbourhood is ~55).
 const PROJ_CLASS_MAX=200;
 const arithProjCaps={artist:Infinity,genre:Infinity,word:Infinity,member:0};
 function resetProjCaps(){arithProjCaps.artist=arithProjCaps.genre=arithProjCaps.word=Infinity;arithProjCaps.member=0}
 // Grow state for placed sets: the placement payload deals its
 // neighbourhood into tiers by rank, and each Grow press reveals
 // one more tier (0 = the nearest ring only). Stored-render
-// state like the caps -- a press re-renders the current view
+// state like the slider demands -- a press re-renders the current view
 // from its stored arguments; nothing recomputes, nothing
 // refetches. Computed projections carry no tiered points (the
 // evaluator already returns its whole candidate field), so
 // Grow exists for placed sets only.
 let arithProjGrowth=0;
 const PROJ_GROWTH_MAX=2;
-// Operand points (targets) carry no score: they are part of
-// the expression, so they rank ahead of scored neighbours
-// within their class.
+// A point with no score ranks ahead of scored neighbours
+// within its class: it was named, not found.
 const projScore=p=>p.score===undefined?Infinity:p.score;
 // A placed point is the query, not density: in a placement
 // view the placed points are always kept, whatever the sliders
-// say -- the caps govern the neighbourhood around them.
+// say -- the allocation governs the neighbourhood around them.
 const placedPoint=p=>p.role==='placed'||(typeof p.id==='string'&&p.id.startsWith('placed-'));
-function projectionKeep(out,memberIds){
- const keep=new Set(),byClass={artist:[],word:[],member:[],genre:[]};
+// The class pools a draw allocates over, with the always-kept
+// operand points set apart. Tier gating applies here exactly
+// as it did in the keep: a grown tier the Grow state has not
+// revealed is not in the draw at all.
+function projectionClasses(out,memberIds){
+ const byClass={artist:[],word:[],member:[],genre:[]},always=new Set();
  for(const p of out.projection||[]){
-  if(p.role==='origin'||p.role==='result'){keep.add(p.id);continue}
-  if(out.placement&&placedPoint(p)){keep.add(p.id);continue}
+  if(p.role==='origin'||p.role==='result'||p.role==='target'){always.add(p.id);continue}
+  if(out.placement&&placedPoint(p)){always.add(p.id);continue}
   // Grown neighbourhood tiers stay hidden until Grow reveals
   // them (tierless points -- every computed projection -- are
   // never gated by this).
@@ -1254,30 +1273,93 @@ function projectionKeep(out,memberIds){
   if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){byClass.word.push(p);continue}
   // Placed genre points (placement only -- computed projections
   // carry no kind) are points in their own right, classed by the
-  // Genres cap rather than by the areas they would shade.
+  // genre allocation rather than by the areas they would shade.
   if(p.kind==='genre'){byClass.genre.push(p);continue}
-  // A set operand's centroid point is an area-class point like
-  // a placed genre point: the Genres cap governs it.
+  // A set operand's centroid point arrives as a target, so it
+  // is set apart above; a set point in any other role would be
+  // an area-class point like a placed genre point.
   if(p.kind==='set'){byClass.genre.push(p);continue}
   if(p.virtual)continue;
   byClass[memberIds.has(p.id)?'member':'artist'].push(p);
  }
- for(const cls of ['artist','word','member','genre']){
+ return {byClass,always};
+}
+// Pool sizes for the allocation and the slider ranges: the
+// same classification as projectionClasses but over the whole
+// payload (tiers included -- the sliders range over every
+// point a Grow press could reveal), plus the genre class's
+// area units: the distinct areas over the points, which the
+// genre allocation rations alongside the genre points.
+function projectionPoolCounts(out,memberIds){
+ const counts={artist:0,genre:0,word:0,member:0},areas=new Set();
+ for(const p of out?.projection||[]){
+  if(p.area&&p.kind!=='genre')areas.add(p.area);
+  if(p.role==='origin'||p.role==='result'||p.role==='target')continue;
+  if(out?.placement&&placedPoint(p))continue;
+  if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){counts.word++;continue}
+  if(p.kind==='genre'){counts.genre++;continue}
+  if(p.kind==='set'){counts.genre++;continue}
+  if(p.virtual)continue;
+  counts[memberIds.has(p.id)?'member':'artist']++;
+ }
+ counts.genre+=areas.size;
+ return counts;
+}
+// The shared-budget allocation (see the density comment
+// above): budget = the artist + genre + word pools; each
+// class's demand is its slider value (its full pool at the
+// shipped default); the allocation is the demand scaled by
+// budget/total-demand when demand overflows the budget, and
+// never more than the demand or the pool. Floors first, then
+// the leftover budget goes one point at a time to the classes
+// furthest below their exact share (largest remainder), so
+// the total tracks the budget without any class passing its
+// own slider.
+const PROJ_CLASSES=['artist','genre','word','member'];
+function projectionAllocation(out,memberIds){
+ const pool=projectionPoolCounts(out,memberIds),weight={},alloc={artist:0,genre:0,word:0,member:0};
+ let W=0;
+ for(const cls of PROJ_CLASSES){
+  const cap=arithProjCaps[cls];
+  weight[cls]=cap===Infinity?pool[cls]:Math.min(cap,pool[cls]);
+  W+=weight[cls];
+ }
+ if(!W)return alloc;
+ const budget=pool.artist+pool.genre+pool.word,frac={};
+ for(const cls of PROJ_CLASSES){
+  const share=budget*weight[cls]/W;
+  alloc[cls]=Math.min(weight[cls],pool[cls],Math.floor(share));
+  frac[cls]=share-Math.floor(share);
+ }
+ let left=budget-PROJ_CLASSES.reduce((sum,cls)=>sum+alloc[cls],0);
+ while(left>0){
+  const next=PROJ_CLASSES.filter(cls=>alloc[cls]<Math.min(weight[cls],pool[cls])).sort((a,b)=>frac[b]-frac[a]||PROJ_CLASSES.indexOf(a)-PROJ_CLASSES.indexOf(b))[0];
+  if(!next)break;
+  alloc[next]++;left--;
+ }
+ return alloc;
+}
+// The last draw's allocation, for the surfaces that report
+// what is actually shown (slider labels, the legend).
+let arithProjAlloc=null;
+function projectionKeep(out,memberIds,alloc){
+ const {byClass,always}=projectionClasses(out,memberIds),keep=new Set(always);
+ for(const cls of PROJ_CLASSES){
   const ranked=byClass[cls].sort((a,b)=>projScore(b)>projScore(a)?1:projScore(b)<projScore(a)?-1:0);
-  for(const p of ranked.slice(0,Math.min(arithProjCaps[cls],PROJ_CLASS_MAX)))keep.add(p.id);
+  for(const p of ranked.slice(0,Math.min(alloc[cls],PROJ_CLASS_MAX)))keep.add(p.id);
  }
  return keep;
 }
-// The areas the Genres cap lets through: the distinct areas
-// over the kept points, ranked by strongest affiliation.
-function projectionAreas(out,keep){
+// The areas the genre allocation lets through: the distinct
+// areas over the kept points, ranked by strongest affiliation.
+function projectionAreas(out,keep,genreAlloc){
  const best=new Map();
  for(const p of out.projection||[]){
   if(!keep.has(p.id)||!p.area)continue;
   if(!best.has(p.area)||(p.areaScore||0)>best.get(p.area))best.set(p.area,p.areaScore||0);
  }
  const ranked=[...best.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));
- return new Set(ranked.slice(0,Math.min(arithProjCaps.genre,PROJ_CLASS_MAX)).map(([name])=>name));
+ return new Set(ranked.slice(0,Math.min(genreAlloc,PROJ_CLASS_MAX)).map(([name])=>name));
 }
 // The fetch-time keep for map links: every point the sliders
 // could ever show, so a slider move never needs a refetch --
@@ -1409,14 +1491,17 @@ function pruneDanglingLinks(){
 }
 function updateProjLegend(){
  const memberChip=$('proj-member-chip'),areaChip=$('proj-area-chip');
- if(memberChip)memberChip.hidden=!(arithProjMemberCount&&arithProjCaps.member>0);
+ if(memberChip)memberChip.hidden=!(arithProjMemberCount&&(arithProjAlloc?arithProjAlloc.member>0:arithProjCaps.member>0));
  if(areaChip)areaChip.hidden=!model.genreAreas;
 }
 // --- Projection density sliders ---
 // One slider per class in the map-tools row, built once and
 // re-synced on every projection draw: the max is the class's
-// count in the current render (capped at PROJ_CLASS_MAX), the
-// value the live cap clamped to it. A move updates the cap and
+// pool in the current render (capped at PROJ_CLASS_MAX), the
+// value the live demand clamped to it, and the label the
+// count the shared-budget allocation actually shows -- the
+// two differ exactly when the budget binds, which is the
+// point of the shared budget. A move updates the demand and
 // re-renders the current view -- home or embedded -- from its
 // stored arguments.
 const projSliderEls={};
@@ -1426,7 +1511,6 @@ function projSlider(cls,label){
  input.setAttribute('aria-label',label+' shown on the graph');
  input.addEventListener('input',()=>{
   arithProjCaps[cls]=Number(input.value);
-  text.textContent=label+' '+input.value;
   const v=arithCurrentView||arithLastRender;
   if(v)drawProjection(v.out,v.memberIds,v.edges);
  });
@@ -1434,26 +1518,16 @@ function projSlider(cls,label){
  $('proj-density').append(wrap);
  return {input,text,label};
 }
-function syncProjSliders(out,memberIds){
- const counts={artist:0,genre:0,word:0,member:0},areas=new Set();
- for(const p of out?.projection||[]){
-  if(p.area&&p.kind!=='genre')areas.add(p.area);
-  if(p.role==='origin'||p.role==='result')continue;
-  // Placed points are exempt from the caps (see projectionKeep),
-  // so they are not part of what a slider ranges over either.
-  if(out?.placement&&placedPoint(p))continue;
-  if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){counts.word++;continue}
-  if(p.kind==='genre'){counts.genre++;continue}
-  if(p.kind==='set'){counts.genre++;continue}
-  if(p.virtual)continue;
-  counts[memberIds.has(p.id)?'member':'artist']++;
- }
- counts.genre+=areas.size;
+function syncProjSliders(out,memberIds,alloc){
+ // Operand points are exempt from the allocation (see
+ // projectionClasses), so they are not part of what a slider
+ // ranges over either; placed points likewise.
+ const counts=projectionPoolCounts(out,memberIds);
  for(const [cls,label] of [['artist','Artists'],['genre','Genres'],['word','Words'],['member','Members']]){
   const s=projSliderEls[cls]||(projSliderEls[cls]=projSlider(cls,label));
   const max=Math.min(counts[cls],PROJ_CLASS_MAX),value=Math.min(arithProjCaps[cls],max);
   s.input.max=String(max);s.input.value=String(value);
-  s.text.textContent=label+' '+value;
+  s.text.textContent=label+' '+(alloc?alloc[cls]:value);
  }
 }
 // Grow for placed sets: one more neighbourhood tier per press,
@@ -1477,6 +1551,16 @@ $('proj-grow').onclick=()=>{
  const v=arithCurrentView||arithLastRender;
  if(v)drawProjection(v.out,v.memberIds,v.edges);
 };
+// Reset for the projection controls: every slider demand back
+// to its shipped default (each class's full pool, members
+// none) and the Grow state back to the nearest ring, in one
+// press, re-rendered from the stored view -- nothing
+// recomputes, nothing refetches.
+$('proj-reset').onclick=()=>{
+ resetProjCaps();arithProjGrowth=0;
+ const v=arithCurrentView||arithLastRender;
+ if(v)drawProjection(v.out,v.memberIds,v.edges);
+};
 // The current map view: the expression's own compute (the home
 // view), or a neighbourhood embedded from it -- Embed
 // neighbourhood pushes the previous view and Back pops it.
@@ -1486,28 +1570,31 @@ let arithCurrentView=null,arithViewStack=[];
 function drawProjection(out,memberIds,edges){
  clearMap();
  arithProjMemberCount=memberIds.size;
- syncProjSliders(out,memberIds);
- const keep=out.projection?.length?projectionKeep(out,memberIds):new Set();
- const areas=out.projection?.length?projectionAreas(out,keep):new Set();
+ const alloc=out.projection?.length?projectionAllocation(out,memberIds):{artist:0,genre:0,word:0,member:0};
+ arithProjAlloc=alloc;
+ syncProjSliders(out,memberIds,alloc);
+ const keep=out.projection?.length?projectionKeep(out,memberIds,alloc):new Set();
+ const areas=out.projection?.length?projectionAreas(out,keep,alloc.genre):new Set();
  // The evaluator's area clouds (out.cloudAreas, strongest
- // first): the Genres cap limits how many areas show, exactly
- // as it limits the shaded areas above.
- const cloudShown=new Set((out.cloudAreas||[]).slice(0,Math.min(arithProjCaps.genre,PROJ_CLASS_MAX)));
+ // first): the genre allocation limits how many areas show,
+ // exactly as it limits the shaded areas above.
+ const cloudShown=new Set((out.cloudAreas||[]).slice(0,Math.min(alloc.genre,PROJ_CLASS_MAX)));
  model.genreAreas=areas.size>0||cloudShown.size>0;
  if(out.projection?.length){
   model.projection=true;
   for(const p of out.projection){
    if(!keep.has(p.id))continue;
    let node=memberIds.has(p.id)&&!p.virtual?{...p,member:true}:p;
-   // An area past the Genres cap loses its shading here: the
-   // renderers form areas from the points' area fields, so a
-   // point outside the shown areas carries none.
+   // An area past the genre allocation loses its shading
+   // here: the renderers form areas from the points' area
+   // fields, so a point outside the shown areas carries none.
    if(node.area&&!areas.has(node.area))node={...node,area:undefined};
    model.addNode(node);
   }
   // Cloud samples are not class points -- the keep machinery
   // above never sees them. They enter the model directly, for
-  // the areas the evaluator selected and the cap lets through:
+  // the areas the evaluator selected and the allocation lets
+  // through:
   // the 3D renderer draws them as the area's particle cloud,
   // the 2D renderer ignores them (its areas stay the compound
   // shading), and the scene exports carry them with the areas.
@@ -1655,7 +1742,7 @@ async function runArith(){
    // keep: appendLinks materialises endpoint nodes, so an edge
    // fetched for a point the sliders currently hide (a member
    // at cap 0) would otherwise put that point back on the map.
-   appendLinks(filterEdges(edges,projectionKeep(out,memberIds)));pruneDanglingLinks();draw(true);
+   appendLinks(filterEdges(edges,projectionKeep(out,memberIds,projectionAllocation(out,memberIds))));pruneDanglingLinks();draw(true);
    if(key)arithResultSet(key,{out,memberIds:[...memberIds],baseName,edges});
   }
   noteSearchCompleted(arithFast,text);
