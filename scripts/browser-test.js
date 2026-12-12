@@ -496,6 +496,56 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await page.locator('#proj-reset').click();
     await page.waitForFunction(()=>document.querySelector('#proj-density input[data-class="member"]').value==='0',null,{timeout:WAIT});
     assert.deepEqual(await graphIDs(),defaultGraph,'a second Reset restores the default rendering exactly');
+    // Selection: clicking a point highlights its neighbourhood
+    // (both directions) and dims the rest; the panel carries
+    // the Nearby list and, for neighbour points, Remove.
+    const originID=await page.evaluate(()=>arithLastRender.out.projection.find(p=>p.role==='origin').id);
+    await page.evaluate(id=>selectNode(id),originID);
+    await page.waitForFunction(()=>viewer.cy&&viewer.cy.nodes('.dimmed').length>0,null,{timeout:WAIT});
+    const hl=await page.evaluate(id=>{
+     const cy=viewer.cy,node=cy.getElementById(id);
+     return {dimmed:cy.nodes('.dimmed').length,total:cy.nodes().length,lit:cy.edges('.highlight-link').length,edges:node.connectedEdges().length,panel:[...document.querySelectorAll('#detail button')].map(b=>b.textContent)};
+    },originID);
+    assert.ok(hl.dimmed>0&&hl.dimmed<hl.total,'selecting a point dims the rest of the projection ('+hl.dimmed+' of '+hl.total+')');
+    assert.ok(hl.edges>0&&hl.lit===hl.edges,'the selected point’s links light up ('+hl.lit+' of '+hl.edges+')');
+    assert.ok(hl.panel.includes('Nearby'),'the selection panel offers Nearby');
+    assert.ok(!hl.panel.includes('Remove from view'),'the origin offers no Remove -- it is not a neighbour point');
+    // A tap on empty canvas clears the selection and restores
+    // full opacity and an empty panel.
+    await page.evaluate(()=>viewer.cy.emit('tap'));
+    await page.waitForFunction(()=>viewer.cy.nodes('.dimmed').length===0&&!document.querySelector('#detail').childElementCount,null,{timeout:WAIT});
+    // Nearby: a plain list of the nearest artists with scores,
+    // in the panel -- not a re-embedding (the view does not
+    // change).
+    const neighbourID=await page.evaluate(()=>arithLastRender.out.projection.find(p=>p.role==='neighbor'&&model.nodes.has(p.id)&&!arithLastRender.memberIds.has(p.id)).id);
+    await page.evaluate(id=>selectNode(id),neighbourID);
+    const viewBefore=await graphIDs();
+    await page.locator('#detail button').filter({hasText:/^Nearby$/}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('#detail .nearby-list .artist').length>0,null,{timeout:WAIT});
+    const nearRows=await page.locator('#detail .nearby-list .artist').allTextContents();
+    assert.ok(nearRows.length>=3,'the Nearby list names several artists ('+nearRows.length+')');
+    assert.ok(nearRows.every(t=>/%/.test(t)),'every Nearby row carries a score');
+    assert.deepEqual(await graphIDs(),viewBefore,'Nearby leaves the rendered view unchanged');
+    // Remove from view: the point leaves the rendering, the
+    // survivors do not move, and the map count follows.
+    const survivorID=await page.evaluate(id=>arithLastRender.out.projection.find(p=>p.role==='neighbor'&&model.nodes.has(p.id)&&p.id!==id).id,neighbourID);
+    const posBefore=await page.evaluate(id=>({...viewer.cy.getElementById(id).position()}),survivorID);
+    const countBefore=await page.evaluate(()=>document.querySelector('#map-count').textContent);
+    await page.locator('#detail button').filter({hasText:/^Remove from view$/}).click();
+    await page.waitForFunction(id=>!viewer.cy.getElementById(id).length,neighbourID,{timeout:WAIT});
+    assert.deepEqual(await page.evaluate(id=>({...viewer.cy.getElementById(id).position()}),survivorID),posBefore,'removing a point does not move the survivors');
+    assert.notEqual(await page.evaluate(()=>document.querySelector('#map-count').textContent),countBefore,'the map count drops with the removed point');
+    // Snap (3D): the camera target moves onto the selected
+    // point; Fit is the way back to the scene centre.
+    await page.locator('#dimension [data-dimension="3D"]').click();
+    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.length>0,null,{timeout:WAIT});
+    await page.waitForFunction(id=>{const n=viewer.three.graphData().nodes.find(n=>n.id===id);return n&&[n.x,n.y,n.z].every(Number.isFinite)},originID,{timeout:WAIT});
+    const snapTarget=await page.evaluate(id=>{selectNode(id);const n=viewer.three.graphData().nodes.find(n=>n.id===id);return {x:n.x,y:n.y,z:n.z}},originID);
+    assert.ok([snapTarget.x,snapTarget.y,snapTarget.z].every(Number.isFinite),'the snap target has scene coordinates');
+    await page.locator('#detail button').filter({hasText:/^Snap$/}).click();
+    await page.waitForFunction(t=>{const c=viewer.three.controls().target;return Math.hypot(c.x-t.x,c.y-t.y,c.z-t.z)<1},snapTarget,{timeout:WAIT});
+    await page.locator('#dimension [data-dimension="2D"]').click();
+    await page.waitForFunction(()=>viewer.cy&&viewer.cy.nodes().length>0,null,{timeout:WAIT});
     // Bracketed placement: a bracketed array as the whole input
     // places a SET of points together and compares them; the
     // same list without brackets is not a placement. Bare items
