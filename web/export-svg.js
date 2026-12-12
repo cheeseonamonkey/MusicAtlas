@@ -107,9 +107,14 @@
   }
   return {svg:out+edges+shapes+labels+tail,title};
  }
+ // The builder is shared: the consolidated zip export
+ // (export-scene.js) includes this same SVG as its view-2d.svg,
+ // so both routes produce the identical file for a view.
+ const buildSVG=()=>viewer.current==='3D'&&viewer.three?export3D():viewer.cy?export2D():null;
+ window.MABuildSVG=buildSVG;
  btn.addEventListener('click',()=>{
   try{
-   const made=viewer.current==='3D'&&viewer.three?export3D():viewer.cy?export2D():null;
+   const made=buildSVG();
    if(!made)return;
    const u=URL.createObjectURL(new Blob([made.svg],{type:'image/svg+xml'}));
    const a=document.createElement('a');a.href=u;a.download='musicatlas-map.svg';a.click();
