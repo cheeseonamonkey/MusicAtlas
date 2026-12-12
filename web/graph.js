@@ -735,6 +735,45 @@ function createGraph(store){
    groundings.push({...report,coverage:total,areas:used,anchorSimilarity:similarity,weakAnchor:weakAnchorFor(similarity)});
    return point;
   }
+  // A set operand ([A, B, ...]): its point is the centroid of its
+  // members' points -- the mean an area takes over its seeds,
+  // applied to a written list -- and the members' RMS angle
+  // around that centroid (the spread placement reports for a
+  // placed set) rides along on the record, so the projection can
+  // carry the set as a point of its own next to its members.
+  // Member artists resolve through artistPoint, so they join
+  // `sources`: they render as operand points and stay out of the
+  // results, exactly like a named artist operand. A member with
+  // no usable point is skipped, as a seed with none is skipped
+  // in seedCentroid; a set with no usable member at all throws.
+  const setRecords=[];
+  async function setPoint(target){
+   let acc=null,total=0;const sig=new Float32Array(sigDim),memberPoints=[];
+   for(const m of target.members||[]){
+    let p=null;
+    if(m.kind==='artist')p=await artistPoint(m.target);
+    else if(m.kind==='concept')p=await conceptPoint(m.target);
+    else if(m.kind==='direction'){operandAreas.add(m.target);p=await areaCentroid(m.target)}
+    else if(m.kind==='set')p=await setPoint(m.target);
+    if(!p)throw Error('Direction unavailable in this snapshot: '+m.target);
+    if(!hnorm(p))continue;
+    memberPoints.push(p);
+    acc=acc?spUnion(acc,p,(x,y)=>x+y):hclone(p);
+    for(let k=0;k<sigDim;k++)sig[k]+=p.sig[k];
+    total++;
+   }
+   if(!acc||!total)throw Error('No point in this snapshot for the set: '+target.name);
+   for(let i=0;i<acc.val.length;i++)acc.val[i]/=total;
+   for(let k=0;k<sigDim;k++)sig[k]/=total;
+   const point={idx:acc.idx,val:acc.val,sig};
+   let spread=null;
+   if(memberPoints.length>1){
+    const rms=Math.sqrt(memberPoints.reduce((sum,p)=>sum+Math.acos(Math.min(1,Math.max(-1,cosOf(p,point))))**2,0)/memberPoints.length);
+    spread=Math.round(rms*180/Math.PI);
+   }
+   setRecords.push({name:target.name,vector:point,spread});
+   return point;
+  }
   // The popularity axis is a push along the signals block's popularity
   // coordinate (see the section header): in hybrid terms that is an
   // index into the sig part, or -1 when the axis is unavailable.
@@ -804,7 +843,7 @@ function createGraph(store){
    const scale=hnorm(v);
    for(const op of ops){
     if(op.combine==='scale'){const f=op.magnitude??1;for(let k=0;k<v.val.length;k++)v.val[k]*=f;for(let k=0;k<sigDim;k++)v.sig[k]*=f;continue}
-    if(op.kind==='direction'||op.kind==='concept'||op.kind==='axis'){
+    if(op.kind==='direction'||op.kind==='concept'||op.kind==='axis'||op.kind==='set'){
      if(op.combine&&op.combine!=='add')throw Error('Semantic targets combine with + and -, not '+(op.combine==='hadamard'?'*':'/'));
      if(op.kind==='axis'){
       // The documented exception (see the section header): a push along
@@ -816,7 +855,7 @@ function createGraph(store){
       continue;
      }
      if(op.kind==='direction')operandAreas.add(op.target);
-     const c=op.kind==='concept'?await conceptPoint(op.target):await areaCentroid(op.target);
+     const c=op.kind==='concept'?await conceptPoint(op.target):op.kind==='set'?await setPoint(op.target):await areaCentroid(op.target);
      if(!c)throw Error('Direction unavailable in this snapshot: '+op.target);
      // Movement toward / away from the area's centroid: the step is the
      // differential against the running vector, so toward with
@@ -883,7 +922,7 @@ function createGraph(store){
    if(node.base.kind==='artist')v=await artistPoint(node.base.target);
    else{
     if(node.base.kind==='direction')operandAreas.add(node.base.target);
-    v=node.base.kind==='concept'?await conceptPoint(node.base.target):await areaCentroid(node.base.target);
+    v=node.base.kind==='concept'?await conceptPoint(node.base.target):node.base.kind==='set'?await setPoint(node.base.target):await areaCentroid(node.base.target);
     if(!v)throw Error('Direction unavailable in this snapshot: '+node.base.target);
     v=hclone(v);
    }
@@ -892,17 +931,30 @@ function createGraph(store){
   // rho_A: the shared estimator at graph scope, fed by this
   // evaluation's batched joint vectors.
   const neighbourhoodScale=(id,vec)=>neighbourhoodScaleWith(ids=>jointMany(ids),id,vec);
-  const baseID=await resolveRef(ast.base),baseVec=await joint(baseID);
-  if(!hnorm(baseVec)){ioBlocks=null;return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:['That artist has no embedding in this snapshot.']}}
-  rhoA=await neighbourhoodScale(baseID,baseVec);
+  // A set base starts from the set's centroid instead of an
+  // artist's row: there is no base artist, so no local scale
+  // rho_A is estimated (defaultStep falls back to its declared
+  // magnitudes for unquantified moves) and the projection's
+  // origin point is the set point itself.
+  const baseSet=ast.base?.kind==='set'?ast.base.target:null;
+  let baseID=null,baseVec=null,baseSetRecord=null;
+  if(baseSet){
+   baseVec=await setPoint(baseSet);
+   baseSetRecord=setRecords[setRecords.length-1];
+  }else{
+   baseID=await resolveRef(ast.base);
+   baseVec=await joint(baseID);
+  }
+  if(!hnorm(baseVec)){ioBlocks=null;return {available:true,results:[],pool:0,limited:!manifest.sections.neighbors,warnings:[baseSet?'That set has no embedding in this snapshot.':'That artist has no embedding in this snapshot.']}}
+  if(baseID!==null)rhoA=await neighbourhoodScale(baseID,baseVec);
   const origin=hclone(baseVec),v=await applyOps(baseVec,ast.ops||[]);
   phase('operands');stage='pool';
   // Neighbour search: exact cosine over the union of the operands'
   // precomputed neighbourhoods. Blends are dominated by their denser side;
   // that is the geometry, not a bug. (The full matrix stays an optional
   // load, per the design.)
-  sources.add(baseID);
-  const pool=new Set([baseID,...seedIDs]);
+  if(baseID!==null)sources.add(baseID);
+  const pool=new Set([...(baseID!==null?[baseID]:[]),...seedIDs]);
   if(!manifest.sections.neighbors){
    // Budget remote *blocks*, not vector dimensions. Mix strongest
    // support coordinates with each operand's witnessed neighbours.
@@ -990,10 +1042,11 @@ function createGraph(store){
    }
   }
   const top=scored.slice(0,20),people=await artists(top.map(([id])=>id)),topVectors=await jointMany(top.map(([id])=>id));
-  const originArtist=(await artists([baseID]))[0],otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
-  const points=[{...originArtist,root:true,role:'origin',vector:origin},
+  const originArtist=baseID!==null?(await artists([baseID]))[0]:null,otherIDs=[...sources].filter(id=>id!==baseID),otherArtists=await artists(otherIDs);
+  const points=[baseSetRecord?{id:'set:base',name:baseSetRecord.name,role:'origin',root:true,kind:'set',virtual:true,spread:baseSetRecord.spread,vector:origin}:{...originArtist,root:true,role:'origin',vector:origin},
    ...await Promise.all(otherArtists.map(async(a,i)=>({...a,role:'target',vector:await joint(otherIDs[i])}))),
    ...[...concepts].map(([name,vector],i)=>({id:'concept:'+i,name,role:'concept',virtual:true,vector})),
+   ...setRecords.filter(r=>r!==baseSetRecord).map((r,i)=>({id:'set:'+i,name:r.name,role:'target',kind:'set',virtual:true,spread:r.spread,vector:r.vector})),
    {id:'expression:result',name:'Result',role:'result',virtual:true,vector:v},
    ...people.map((a,i)=>({...a,role:'neighbor',score:top[i][1],vector:topVectors[i]}))];
   // Word fill (see descriptorFillPoints above): the word
