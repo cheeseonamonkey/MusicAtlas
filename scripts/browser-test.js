@@ -141,6 +141,26 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
     await page.locator('#dimension [data-dimension="3D"]').click();
     await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.some(n=>n.id==='expression:result'&&Number.isFinite(n.fz)),null,{timeout:WAIT});
+    // DIAGNOSTIC (temporary, genre areas): log the affiliation
+    // chain end to end for this compute -- payload affiliations,
+    // model areas, 3D area markers, and the arith-context
+    // centroid census for the origin artist.
+    try{
+     const diag=await page.evaluate(async ()=>{
+      const out=arithCurrentView?.out;
+      const origin=out?.projection?.find(p=>p.role==='origin');
+      let ctx=null;
+      try{const c=await api('/api/arith-context',{base:origin?.id});ctx=c&&c.available?Object.entries(c.dirs||{}).map(([n,v])=>[n,v.d]):'unavailable'}catch(e){ctx='threw: '+e.message}
+      return {
+       payloadAffil:(out?.projection||[]).filter(p=>p.area).map(p=>[p.name||p.id,p.area,p.areaScore]),
+       modelGenreAreas:model.genreAreas,
+       modelAffil:[...model.nodes.values()].filter(n=>n.area).map(n=>[n.name,n.area]),
+       threeMarkers:viewer.three?viewer.three.graphData().nodes.filter(n=>n.areaMarker).map(n=>n.name):null,
+       ctx
+      };
+     });
+     console.log('DIAG-AREAS '+viewport.width+': '+JSON.stringify(diag));
+    }catch(e){console.log('DIAG-AREAS '+viewport.width+' threw: '+e.message)}
     await page.locator('#dimension [data-dimension="2D"]').click();
     await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:WAIT});
     // The compute stored one result-cache entry, keyed to this
@@ -693,28 +713,6 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.deepEqual(xerrors,[],'the exported interactive page runs without page errors as a local file');
     assert.ok(xNonBg>1000,'the exported interactive page draws its scene as a local file (non-background pixels: '+xNonBg+')');
     await xpage.close();
-    // DIAGNOSTIC (temporary, genre areas): log the affiliation
-    // chain end to end for the compute on screen -- payload
-    // affiliations, model areas, 2D area parents, exported
-    // areas, and the arith-context centroid census for the
-    // origin artist.
-    try{
-     const diag=await page.evaluate(async ()=>{
-      const out=arithCurrentView?.out;
-      const origin=out?.projection?.find(p=>p.role==='origin');
-      let ctx=null;
-      try{const c=await api('/api/arith-context',{base:origin?.id});ctx=c&&c.available?Object.entries(c.dirs||{}).map(([n,v])=>[n,v.d]):'unavailable'}catch(e){ctx='threw: '+e.message}
-      return {
-       payloadAffil:(out?.projection||[]).filter(p=>p.area).map(p=>[p.name||p.id,p.area,p.areaScore]),
-       modelGenreAreas:model.genreAreas,
-       modelAffil:[...model.nodes.values()].filter(n=>n.area).map(n=>[n.name,n.area]),
-       cyAreas:viewer.cy?viewer.cy.nodes('[isArea]').length:null,
-       ctx
-      };
-     });
-     console.log('DIAG-AREAS '+viewport.width+': '+JSON.stringify(diag));
-     console.log('DIAG-SCENE-AREAS '+viewport.width+': areas='+JSON.stringify(scene.areas)+' pointsWithArea='+scene.points.filter(p=>p.area).length);
-    }catch(e){console.log('DIAG-AREAS '+viewport.width+' threw: '+e.message)}
    }
    await page.locator('[data-mode=path]').click();
 
