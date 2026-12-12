@@ -154,16 +154,33 @@ const entered=p=>!!p.root||['origin','result','placed','target','concept'].inclu
 const safeLabel=value=>{const el=document.createElement('span');el.textContent=value;return el};
 const nodes=SCENE.points.map(p=>({id:p.id,name:p.label,val:p.val,color:p.color,textHeight:p.textHeight,labelled:SCENE.view.labels&&p.labelled,role:p.role,root:!!p.root,x:p.layout[0],y:p.layout[1],z:p.layout[2],fx:p.layout[0],fy:p.layout[1],fz:p.layout[2]}));
 const links=SCENE.links.map(l=>({source:l.source,target:l.target,color:l.color,kind:l.kind}));
-const graph=ForceGraph3D(document.getElementById('scene'),{controlType:'orbit',rendererConfig:{antialias:true}})
+// The renderer component only initialises when constructed
+// with new (the site's own construction, in viewer.js): a
+// plain call swallows the element as its config object, init
+// never runs, and every chained setter just stores state --
+// the page then sits on a uniformly dark canvas forever, with
+// no error anywhere. That is exactly how the first version of
+// this export failed when opened as a local file. Construct
+// it the site's way, size it explicitly, and if the view
+// still cannot start, say so on the page instead of leaving
+// a silent black rectangle.
+let graph=null;
+try{
+ graph=new ForceGraph3D(document.getElementById('scene'),{controlType:'orbit',rendererConfig:{antialias:true}})
  .backgroundColor('#181818').showNavInfo(false).nodeId('id').nodeLabel(n=>safeLabel(n.name))
  .nodeColor(n=>n.color).nodeVal(n=>n.val).nodeResolution(8).nodeOpacity(1).nodeThreeObjectExtend(true)
  .nodeThreeObject(n=>{const t=new SpriteText(n.labelled?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=n.textHeight;t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=entered(n)?101:100;return t})
  .linkColor(l=>l.color).linkOpacity(.92).linkWidth(l=>l.kind==='displacement'?1.1:.35)
  .linkDirectionalArrowLength(l=>l.kind==='displacement'?7:0)
  .enableNodeDrag(false).cooldownTicks(0).warmupTicks(0)
+ .width(innerWidth).height(innerHeight)
  .graphData({nodes,links});
-addEventListener('resize',()=>graph.width(innerWidth).height(innerHeight));
-setTimeout(()=>graph.zoomToFit(500,60),300);`;
+ addEventListener('resize',()=>graph.width(innerWidth).height(innerHeight));
+ setTimeout(()=>graph.zoomToFit(500,60),300);
+}catch(e){
+ document.querySelector('header p').textContent='The interactive 3D view could not start in this browser ('+(e&&e.message||e)+'). The scene data is embedded in this file; try a browser with WebGL enabled.';
+}
+setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.querySelector('header p').textContent='The interactive 3D view did not start in this browser. The scene data is embedded in this file; try a browser with WebGL enabled.'},2500);`;
   const html='<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+escHtml(title)+'</title>\n<style>html,body{margin:0;height:100%;background:#181818;color:#eee;font-family:system-ui,sans-serif;overflow:hidden}#scene{position:fixed;inset:0}header{position:fixed;top:0;left:0;right:0;padding:10px 14px;pointer-events:none;z-index:1}h1{font-size:15px;margin:0 0 2px;font-weight:600}p{margin:0;font-size:12px;opacity:.65}</style>\n</head>\n<body>\n<header><h1>'+escHtml(scene.expression||'MusicAtlas map')+'</h1><p>MusicAtlas interactive 3D projection &middot; '+scene.counts.points+' points &middot; '+scene.counts.links+' links &middot; drag to rotate &middot; scroll to zoom &middot; right-drag to pan</p></header>\n<div id="scene"></div>\n<script>'+bundleText+'</'+'script>\n<script>'+viewerScript+'</'+'script>\n</body>\n</html>';
   download('musicatlas-scene.html',new Blob([html],{type:'text/html'}));
  }
