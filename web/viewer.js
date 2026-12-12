@@ -15,6 +15,19 @@ const areaColor=name=>'hsl('+areaHue(name)+',55%,55%)';
 // 3D background -- the bundle's node opacity is graph-wide, so a
 // particle reads as faint by colour, not by alpha.
 const cloudColor=name=>'hsl('+areaHue(name)+',45%,30%)';
+// A colour faded toward the 3D scene's background (#181818):
+// the selection highlight's dimming for the 3D renderer, whose
+// only per-node lever is colour. Handles the hex colours and
+// the hsl() strings the area/cloud colours use.
+const dimColor=c=>{
+ if(typeof c!=='string')return c;
+ const hsl=/^hsl\((\d+),(\d+)%,(\d+)%\)$/.exec(c);
+ if(hsl)return 'hsl('+hsl[1]+','+Math.round(hsl[2]*.4)+'%,'+Math.max(10,Math.round(hsl[3]*.35))+'%)';
+ const hex=/^#([0-9a-f]{6})$/i.exec(c);
+ if(!hex)return c;
+ const v=parseInt(hex[1],16),ch=i=>Math.round(((v>>i)&255)*.22+24*.78);
+ return 'rgb('+ch(16)+','+ch(8)+','+ch(0)+')';
+};
 // Areas worth drawing are the ones at least two displayed points
 // belong to; a lone point's affiliation stays in its hover text.
 function areaGroups(nodes){
@@ -126,6 +139,15 @@ function layoutData(model,settings){
  // centre rather than poisoning every downstream consumer
  // (fit, sprites, forces) with non-finite positions.
  for(const n of nodes)for(const axis of ['x','y','z'])if(!Number.isFinite(n.initial[axis]))n.initial[axis]=0;
+ // Points removed from the view (the selection panel's Remove)
+ // drop out here -- AFTER every position is computed, so the
+ // survivors' layout is exactly the unfiltered layout: hiding
+ // a point never moves another.
+ const shown=nodes.filter(n=>!n.hidden);
+ if(shown.length!==nodes.length){
+  const ids=new Set(shown.map(n=>n.id));
+  return {nodes:shown,links:links.filter(e=>ids.has(e.source)&&ids.has(e.target))};
+ }
  return {nodes,links};
 }
 // The points the user actually entered -- the query's subjects
@@ -153,8 +175,8 @@ function hoverText(model,item,edge=false){
  return info.join(' · ')
 }
 class MapViewer {
- constructor(el,{onNode,onLink,onFallback}){
-  this.settings={layout:'interesting',spacing:78,labels:true,nodeSize:1.35,degreeSize:.6,repulsion:1.4,labelSize:1.3};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;
+ constructor(el,{onNode,onLink,onFallback,onBackground}){
+  this.settings={layout:'interesting',spacing:78,labels:true,nodeSize:1.35,degreeSize:.6,repulsion:1.4,labelSize:1.3};this.el=el;this.onNode=onNode;this.onLink=onLink;this.onFallback=onFallback;this.onBackground=onBackground;
   this.resize=new ResizeObserver(()=>this.measure());this.resize.observe(el);
   // Repaint on return to view: scrolling away can let the browser
   // discard the canvas backing store, and the scene then sits
@@ -205,10 +227,10 @@ class MapViewer {
     this.three=new ForceGraph3D(this.el,{controlType:'orbit',rendererConfig:{antialias:true}})
      .backgroundColor('#181818').showNavInfo(false).nodeId('id').nodeLabel(n=>safeLabel(hoverText(this.model,n)))
      .nodeColor(n=>n.id===this.selected?'#d9c4ff':nodeColor(n)).nodeVal(n=>Math.pow(size(n,this.settings)/4,3)).nodeThreeObjectExtend(true).nodeThreeObject(n=>labelSprite(n,this.settings))
-     .nodeResolution(8).nodeOpacity(1).linkColor(edgeColor).linkOpacity(.92).linkWidth(e=>this.hoveredEdge===e.id?1.6:e.kind==='displacement'?1.1:.35)
+     .nodeResolution(8).nodeOpacity(1).linkColor(edgeColor).linkOpacity(.92).linkWidth(e=>this.linkWidthFor(e))
      .linkLabel(e=>safeLabel(hoverText(this.model,e,true)))
-     .onLinkHover(e=>{this.hoveredEdge=e?.id;this.three?.linkWidth(l=>l.id===this.hoveredEdge?1.6:l.kind==='displacement'?1.1:.35)})
-     .onNodeClick(n=>this.onNode(n.id)).onLinkClick(e=>this.onLink(e.id)).enableNodeDrag(true)
+     .onLinkHover(e=>{this.hoveredEdge=e?.id;this.three?.linkWidth(l=>this.linkWidthFor(l))})
+     .onNodeClick(n=>this.onNode(n.id)).onLinkClick(e=>this.onLink(e.id)).onBackgroundClick(()=>this.onBackground?.()).enableNodeDrag(true)
      .cooldownTicks(100).onEngineStop(()=>{if(this.fitPending){this.fitPending=false;this.fit()}});
     this.measure();
    }catch(e){
@@ -237,7 +259,15 @@ class MapViewer {
     {selector:'edge[kind = "displacement"]',style:{'line-style':'dashed','target-arrow-shape':'triangle','target-arrow-color':'#ff6b4a',width:2}},
     {selector:'edge.hover-link',style:{width:3,'z-index':1,opacity:1}},
     {selector:'node.hover-node',style:{'border-width':2,'border-color':'#b8a0eb','z-index':9,label:n=>n.data('name')}},
-    {selector:'edge[kind = "cover"],edge[kind = "cover-reference"],edge[kind = "tribute"]',style:{'line-style':'dashed'}}
+    {selector:'edge[kind = "cover"],edge[kind = "cover-reference"],edge[kind = "tribute"]',style:{'line-style':'dashed'}},
+    // Selection highlight (projection views): everything
+    // outside the selected node's neighbourhood dims, and the
+    // node's own links -- faint in a projection's normal
+    // rendering -- come forward. Last, so they win.
+    {selector:'node.dimmed',style:{opacity:.12}},
+    {selector:'edge.dimmed',style:{opacity:.05}},
+    {selector:'node.highlight-node',style:{'border-width':2.5,'border-color':'#ffffff','z-index':9}},
+    {selector:'edge.highlight-link',style:{opacity:1,width:3,'line-color':'#ffffff','target-arrow-color':'#ffffff','z-index':5}}
    ]});
    this.cy.on('zoom',()=>{
     const zoom=this.cy.zoom(),bucket=Math.max(.05,Math.round(zoom*20)/20);
@@ -253,6 +283,11 @@ class MapViewer {
    this.el.onpointerleave=()=>this.clearHover();
    this.cy.on('tap','node',e=>this.onNode(e.target.id()));
    this.cy.on('tap','edge',e=>this.onLink(e.target.id()));
+   // A tap on empty canvas -- not the end of a pan -- clears
+   // the selection, through the app's onBackground.
+   let tapPos=null;
+   this.cy.on('tapstart',e=>{tapPos=e.position});
+   this.cy.on('tap',e=>{if(e.target!==this.cy||!this.onBackground)return;if(tapPos&&e.position&&Math.hypot(e.position.x-tapPos.x,e.position.y-tapPos.y)>6)return;this.onBackground()});
   }
  }
  clearHover(){
@@ -276,11 +311,56 @@ class MapViewer {
   this.tooltip.style.left=Math.max(4,Math.min(this.el.clientWidth-w-4,r.x+12))+'px';
   this.tooltip.style.top=Math.max(4,Math.min(this.el.clientHeight-h-4,r.y+14))+'px'
  }
+ // The selected node's neighbourhood in a projection: itself
+ // plus every point linked to it in either direction. Null
+ // when there is nothing to highlight (no selection, or not
+ // a projection), which renders everything at full strength.
+ highlightSet(){
+  if(!this.selected||!this.model?.projection)return null;
+  const set=new Set([this.selected]);
+  for(const e of this.model.links.values()){
+   if(e.source===this.selected)set.add(e.target);
+   else if(e.target===this.selected)set.add(e.source);
+  }
+  return set;
+ }
+ linkWidthFor(e){
+  if(this.hoveredEdge===e.id)return 1.6;
+  const s=typeof e.source==='object'?e.source.id:e.source,t=typeof e.target==='object'?e.target.id:e.target;
+  if(this.selected&&(s===this.selected||t===this.selected))return 2;
+  return e.kind==='displacement'?1.1:.35;
+ }
+ // Re-apply the 2D selection highlight: update() rebuilds the
+ // elements, so the classes are re-derived from the selection
+ // after every draw. The 3D highlight lives in the colour and
+ // width accessors select() installs, which survive redraws.
+ refreshHighlight(){
+  if(!this.cy)return;
+  const els=this.cy.elements();
+  els.removeClass('dimmed highlight-link highlight-node');
+  const set=this.highlightSet();
+  if(!set)return;
+  const node=this.cy.getElementById(this.selected);
+  if(!node.length)return;
+  const edges=node.connectedEdges(),keep=node.union(edges).union(edges.connectedNodes());
+  els.difference(keep.union(keep.parents())).addClass('dimmed');
+  edges.addClass('highlight-link');
+  edges.connectedNodes().addClass('highlight-node');
+ }
  select(id){
   this.clearHover();
   this.selected=id;
-  if(this.cy){this.cy.nodes().unselect();if(id)this.cy.getElementById(id).select();this.cy.style().update()}
-  if(this.three)this.three.nodeColor(n=>n.id===id?'#d9c4ff':nodeColor(n))
+  if(this.cy){this.cy.nodes().unselect();if(id)this.cy.getElementById(id).select();this.cy.style().update();this.refreshHighlight()}
+  if(this.three){
+   const set=this.highlightSet();
+   this.three.nodeColor(n=>n.id===id?'#d9c4ff':set&&!set.has(n.id)?dimColor(nodeColor(n)):nodeColor(n));
+   this.three.linkColor(e=>{
+    const s=typeof e.source==='object'?e.source.id:e.source,t=typeof e.target==='object'?e.target.id:e.target;
+    if(id&&(s===id||t===id))return '#ffffff';
+    return set?dimColor(edgeColor(e)):edgeColor(e);
+   });
+   this.three.linkWidth(e=>this.linkWidthFor(e));
+  }
  }
  update(model,reset=false,relayout=true){
   this.clearHover();this.model=model;
@@ -337,7 +417,7 @@ class MapViewer {
      for(const e of els)if(parentOf.has(e.data.id))e.data.parent=parentOf.get(e.data.id);
     }
     this.cy.json({elements:els.concat(links.map(e=>({data:e})))});
-    this.cy.style().update();
+    this.cy.style().update();this.refreshHighlight();
     if(reset){
      // Fit on the next frame, after a resize: at this point in the
      // update the container may not have its final layout size yet
