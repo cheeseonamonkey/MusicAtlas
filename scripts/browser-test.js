@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const {chromium}=require('playwright');
 const {server,metrics}=require('./test-server')(process.argv[2]);
 (async()=>{
@@ -576,6 +577,29 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await page.waitForFunction(()=>arithCurrentView?.out?.projection?.some(p=>p.kind==='set'&&p.role==='target'),null,{timeout:WAIT});
     assert.ok(await page.evaluate(()=>[...model.nodes.values()].some(n=>n.kind==='set')),'the set operand point is on the graph');
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
+    // Scene exports: the projection on screen (a set operand
+    // included) exports as scene JSON and as a self-contained
+    // interactive 3D page. Downloads are captured and parsed;
+    // the sizes are logged so the export payloads stay visible
+    // in the CI record.
+    const grab=async id=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:WAIT}),page.locator('#'+id).click()]);return fs.readFileSync(await d.path())};
+    assert.equal(await page.locator('#export-scene').isEnabled(),true,'scene export enables with the map');
+    const scene=JSON.parse((await grab('export-scene')).toString('utf8'));
+    assert.equal(scene.format,'musicatlas-scene');assert.equal(scene.version,1);
+    assert.equal(scene.projection,true);
+    assert.equal(scene.expression,'Tom Morello - [David Bowie, Tool]');
+    assert.ok('snapshot' in scene,'the scene header carries the snapshot field');
+    const sceneIds=new Set(scene.points.map(p=>p.id));
+    assert.ok(scene.points.some(p=>p.kind==='set'&&typeof p.spreadDeg==='number'),'the set point exports with its spread');
+    assert.ok(scene.points.every(p=>Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.layout)&&p.layout.length===3),'every point carries finite 3D coordinates in both spaces');
+    assert.ok(scene.points.every(p=>typeof p.label==='string'&&p.label&&typeof p.color==='string'),'every point carries a label and a colour');
+    assert.ok(scene.links.length>0&&scene.links.every(l=>sceneIds.has(l.source)&&sceneIds.has(l.target)),'links reference exported points');
+    const html=(await grab('export-3d-html')).toString('utf8');
+    assert.ok(html.includes('ForceGraph3D')&&html.includes('SpriteText'),'the interactive page embeds the 3D renderer');
+    assert.ok(html.includes('Tom Morello - [David Bowie, Tool]'),'the interactive page embeds the scene');
+    assert.ok(html.includes('set:0')||html.includes('"kind":"set"'),'the embedded scene carries the set point');
+    assert.ok(!/<script[^>]+src=|<link[^>]+href=|src="https?:|href="https?:/.test(html),'the interactive page references no external resources');
+    console.log('export sizes: scene JSON '+JSON.stringify(scene).length+' B (compact), interactive HTML '+html.length+' B, '+scene.points.length+' points, '+scene.links.length+' links');
    }
    await page.locator('[data-mode=path]').click();
 
