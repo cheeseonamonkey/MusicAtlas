@@ -529,7 +529,7 @@ function createGraph(store){
    let v=Array.from({length:n},(_,i)=>Math.sin((i+1)*(k+1)*1.618));
    for(let t=0;t<80;t++){
     let next=g.map(row=>dot(row,v));
-    for(const b of basis){const d=dot(next,b);next=next.map((x,i)=>x-d*b[i])}
+    for(const b of basis){const d=dot(next,b.v);next=next.map((x,i)=>x-d*b.v[i])}
     const norm=Math.hypot(...next);
     if(norm<1e-10){v=null;break}
     v=next.map(x=>x/norm);
