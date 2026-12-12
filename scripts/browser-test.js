@@ -626,6 +626,43 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(obj.includes('David Bowie'),'the set point and its members are in the OBJ');
     assert.equal(obj.split('\n').filter(l=>l.startsWith('l ')).length,scene.links.length,'the OBJ carries one line element per link');
     console.log('export sizes: OBJ '+obj.length+' B');
+    // The interactive page must also RENDER standalone: opened
+    // as a local file (file://, opaque origin, no server) the
+    // scene has to reach the canvas, not just the markup -- the
+    // contents assertions above shipped a page whose chrome
+    // painted over a uniformly dark canvas on the user's phone,
+    // and nothing in this suite ever rendered the file. Open
+    // the exact bytes just downloaded, log everything the page
+    // says for itself, and count non-background pixels in a
+    // screenshot of the canvas region below the header.
+    const xfile=require('node:path').join(require('node:os').tmpdir(),'musicatlas-export-render-'+viewport.width+'.html');
+    fs.writeFileSync(xfile,html);
+    const xpage=await browser.newPage({viewport,colorScheme:'dark'}),xerrors=[],xconsole=[];
+    xpage.on('pageerror',e=>xerrors.push(e.message));
+    xpage.on('console',m=>xconsole.push(m.type()+': '+m.text()));
+    await xpage.goto('file://'+xfile);
+    await xpage.waitForFunction(()=>!!document.querySelector('#scene canvas'),null,{timeout:WAIT});
+    await xpage.waitForTimeout(3000);
+    const xprobe=await xpage.evaluate(()=>{
+     const c=document.querySelector('#scene canvas');
+     return {forceGraph3D:typeof ForceGraph3D,canvases:document.querySelectorAll('canvas').length,
+      canvasSize:c?[c.width,c.height]:null,
+      webgl:(()=>{try{const t=document.createElement('canvas');return !!(t.getContext('webgl2')||t.getContext('webgl'))}catch(e){return 'threw: '+e.message}})()};
+    });
+    const xshot=await xpage.screenshot({clip:{x:0,y:80,width:viewport.width,height:viewport.height-80}});
+    const xNonBg=await page.evaluate(async b64=>{
+     const img=new Image();
+     await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/png;base64,'+b64});
+     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+     const g=c.getContext('2d');g.drawImage(img,0,0);
+     const d=g.getImageData(0,0,c.width,c.height).data;let n=0;
+     for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-24)>12||Math.abs(d[i+1]-24)>12||Math.abs(d[i+2]-24)>12)n++;
+     return n;
+    },xshot.toString('base64'));
+    console.log('EXPORT-RENDER '+viewport.width+'x'+viewport.height+': probe='+JSON.stringify(xprobe)+' nonBackgroundPixels='+xNonBg+' pageerrors='+JSON.stringify(xerrors)+' console='+JSON.stringify(xconsole.slice(0,10)));
+    assert.deepEqual(xerrors,[],'the exported interactive page runs without page errors as a local file');
+    assert.ok(xNonBg>1000,'the exported interactive page draws its scene as a local file (non-background pixels: '+xNonBg+')');
+    await xpage.close();
    }
    await page.locator('[data-mode=path]').click();
 
