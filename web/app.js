@@ -155,6 +155,10 @@ function clearMap(){
 function syncDimension(){for(const b of $('dimension').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.dimension===dimension))}
 function draw(fit=false,relayout=true){
  $('network').hidden=false;$('map-tools').hidden=false;$('export').disabled=false;
+ // One export per view: a projection exports as the single
+ // consolidated zip (export-scene.js); the map JSON and SVG
+ // exports belong to the connection and explore views.
+ $('export').hidden=!!model.projection;$('export-svg').hidden=!!model.projection;$('export-zip').hidden=!model.projection;
  $('proj-legend').hidden=!model.projection;
  $('proj-density').hidden=!model.projection;
  syncProjGrow();
