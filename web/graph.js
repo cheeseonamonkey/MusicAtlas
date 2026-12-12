@@ -515,7 +515,11 @@ function createGraph(store){
  }
  // A local, centered PCA of the displayed points. No force-layout or
  // independent per-axis scaling: 2D is the first two coordinates of 3D.
- function projectPoints(points){
+ // projectFrame also returns the frame itself: projectExtra places
+ // further vectors (the genre-area cloud samples below) in the SAME
+ // frame by the centred-Gram out-of-sample formula, so decoration
+ // sampled after the frame is computed cannot move a displayed point.
+ function projectFrame(points){
   const n=points.length,g=points.map(a=>points.map(b=>hdot(a.vector,b.vector)));
   const mean=g.map(row=>row.reduce((a,b)=>a+b,0)/n),grand=mean.reduce((a,b)=>a+b,0)/n;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++)g[i][j]+=grand-mean[i]-mean[j];
@@ -533,12 +537,24 @@ function createGraph(store){
    if(!v)break;
    const lambda=Math.max(0,dot(v,g.map(row=>dot(row,v))));
    if(lambda<1e-10)break;
-   basis.push(v);
    const sign=v.find(x=>Math.abs(x)>1e-8)<0?-1:1;
+   basis.push({v,lambda,sign});
    v.forEach((x,i)=>coordinates[i][k]=x*Math.sqrt(lambda)*sign);
   }
-  return points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
+  const projected=points.map(({vector,...p},i)=>({...p,position:coordinates[i]}));
+  const frameVectors=points.map(p=>p.vector);
+  const projectExtra=vector=>{
+   const row=frameVectors.map(fv=>hdot(vector,fv)),mx=n?row.reduce((a,b)=>a+b,0)/n:0,out=[0,0,0];
+   for(let k=0;k<basis.length;k++){
+    const {v,lambda,sign}=basis[k];let s=0;
+    for(let j=0;j<n;j++)s+=(row[j]-mx-mean[j]+grand)*v[j];
+    out[k]=s/Math.sqrt(lambda)*sign;
+   }
+   return out;
+  };
+  return {projected,projectExtra};
  }
+ function projectPoints(points){return projectFrame(points).projected}
  // The parser's phrase-key rule (arithmetic.js normalizeName),
  // replicated: NFKC, lowercase, dashes become spaces, whitespace
  // collapsed. embeddings.py phrase_normalise is the third copy; the
@@ -1080,8 +1096,10 @@ function createGraph(store){
   // renderers decide how (or whether) to draw it.
   stage='areas';
   const areaNames=Object.keys(directions);
+  const centMap=new Map();
   if(areaNames.length){
    const cents=await Promise.all(areaNames.map(async name=>[name,await areaCentroid(name)]));
+   for(const [name,c] of cents)if(c)centMap.set(name,c);
    for(const p of points){
     const pn=hnorm(p.vector);if(!pn)continue;
     let best=null,bs=.05;
@@ -1089,7 +1107,52 @@ function createGraph(store){
     if(best){p.area=best;p.areaScore=Math.round(bs*10000)/10000}
    }
   }
-  const projection=projectPoints(points);
+  const frame=projectFrame(points);
+  const projection=frame.projected;
+  // Genre-area clouds: an area the projection touches -- an operand
+  // area, or an area at least one displayed point is affiliated
+  // with -- is geometry in its own right, not only a label carried
+  // by its member points and a lone centroid marker. For each
+  // selected area the evaluator samples the area's own population
+  // (its seeds plus the artists closest to its centroid, the
+  // inspector's candidate method: the centroid's strongest support
+  // columns, scored by the same joint cosine) and places the
+  // samples in the projection's frame as cloud points, so the 3D
+  // renderer can draw the area as the particle cloud it is.
+  // Selection: operand areas first, then affiliated areas by
+  // member count and strongest affiliation; at most AREA_CLOUD_MAX
+  // areas, AREA_CLOUD_SAMPLES samples each. Samples already on
+  // display as points are not duplicated. Fast mode skips the
+  // cloud, like the word fill: projection decoration bought with
+  // fetches (one jointMany batch per area).
+  const AREA_CLOUD_MAX=4,AREA_CLOUD_SAMPLES=26;
+  const cloudAreas=[];
+  if(!fast&&centMap.size){
+   const mass=new Map();
+   for(const p of points){if(!p.area)continue;const m=mass.get(p.area)||{count:0,best:0};m.count++;if((p.areaScore||0)>m.best)m.best=p.areaScore||0;mass.set(p.area,m)}
+   const ranked=[...mass.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].best-a[1].best||(a[0]<b[0]?-1:1)).map(([name])=>name);
+   const selected=[];
+   for(const name of operandAreas)if(centMap.has(name)&&!selected.includes(name))selected.push(name);
+   for(const name of ranked){if(selected.length>=AREA_CLOUD_MAX)break;if(!selected.includes(name))selected.push(name)}
+   const shownOrdinals=new Set([...sources,...top.map(([id])=>id)]);
+   for(const name of selected.slice(0,AREA_CLOUD_MAX)){
+    const c=centMap.get(name),cn=hnorm(c);if(!cn)continue;
+    const cand=new Set();
+    const order=[...c.idx.keys()].sort((a,b)=>Math.abs(c.val[b])-Math.abs(c.val[a])).slice(0,96);
+    for(const k of order){const id=c.idx[k];if(id<manifest.stats.artist)cand.add(id)}
+    for(const seed of directions[name]?.seeds||[]){try{const id=await resolveRef({name:seed});if(Number.isInteger(id))cand.add(id)}catch{}}
+    const ids=[...cand].filter(id=>!shownOrdinals.has(id));
+    if(!ids.length)continue;
+    const vecs=await jointMany(ids),scored=[];
+    for(let i=0;i<ids.length;i++){const vn=hnorm(vecs[i]);if(!vn)continue;const s=hdot(c,vecs[i])/(cn*vn);if(s>0)scored.push([ids[i],s,vecs[i]])}
+    scored.sort((a,b)=>b[1]-a[1]);
+    const take=scored.slice(0,AREA_CLOUD_SAMPLES);
+    if(!take.length)continue;
+    const people=await artists(take.map(([id])=>id));
+    take.forEach(([id,s,vec],i)=>{projection.push({id:'cloud:'+name+':'+people[i].id,name:people[i].name,type:people[i].type,role:'cloud',kind:'area',area:name,virtual:true,cloud:true,score:Math.round(s*10000)/10000,position:frame.projectExtra(vec)})});
+    cloudAreas.push(name);
+   }
+  }
   // Mixed-class results: genre areas and phrase points are the
   // same class of object as artist points in this space, so they
   // are scored with the same joint cosine and merged into the one
@@ -1132,7 +1195,7 @@ function createGraph(store){
   const sortKey=m=>m.score+(m.kind==='artist'&&degreeById?POPULARITY_PRIOR*Math.min(1,Math.log1p(degreeById[m.id]||0)/Math.log1p(1000)):0);
   merged.sort((a,b)=>sortKey(b)-sortKey(a)||b.score-a.score);
   phase('finish');stage='finish';prog({message:'Finishing the map'});ioBlocks=null;
-  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,...(fast?{approximate:true}:{}),warnings,doseAdjustments,groundings,projection,dispersion,timing};
+  return {available:true,results:merged.slice(0,20),pool:cand.length,limited:!manifest.sections.neighbors,...(fast?{approximate:true}:{}),warnings,doseAdjustments,groundings,projection,cloudAreas,dispersion,timing};
  }
  // Disclosure floor for grounder blends, shared by arithmetic()'s
  // grounding records and the inspector's exploratory fallback
