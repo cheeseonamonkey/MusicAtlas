@@ -141,28 +141,18 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
     await page.locator('#dimension [data-dimension="3D"]').click();
     await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.some(n=>n.id==='expression:result'&&Number.isFinite(n.fz)),null,{timeout:WAIT});
-    // DIAGNOSTIC (temporary, genre areas): log the affiliation
-    // chain end to end for this compute -- payload affiliations,
-    // model areas, 3D area markers, and the arith-context
-    // centroid census for the origin artist.
-    try{
-     const diag=await page.evaluate(async ()=>{
-      const out=arithCurrentView?.out;
-      const origin=out?.projection?.find(p=>p.role==='origin');
-      let ctx=null;
-      try{const c=await api('/api/arith-context',{base:origin?.id});ctx=c&&c.available?Object.entries(c.dirs||{}).map(([n,v])=>[n,v.d]):'unavailable'}catch(e){ctx='threw: '+e.message}
-      return {
-       payloadAffil:(out?.projection||[]).filter(p=>p.area).map(p=>[p.name||p.id,p.area,p.areaScore]),
-       modelGenreAreas:model.genreAreas,
-       modelAffil:[...model.nodes.values()].filter(n=>n.area).map(n=>[n.name,n.area]),
-       threeMarkers:viewer.three?viewer.three.graphData().nodes.filter(n=>n.areaMarker).map(n=>n.name):null,
-       ctx
-      };
-     });
-     console.log('DIAG-AREAS '+viewport.width+': '+JSON.stringify(diag));
-    }catch(e){console.log('DIAG-AREAS '+viewport.width+' threw: '+e.message)}
+    // Genre-area clouds: the evaluator samples each touched
+    // area's population into the projection as cloud points,
+    // and the 3D view draws them -- the seed affiliations for
+    // this compute are plentiful, so a cloudless projection
+    // here is a regression, not a data accident.
+    assert.ok(await page.evaluate(()=>Array.isArray(arithCurrentView?.out?.cloudAreas)&&arithCurrentView.out.cloudAreas.length>0),'the compute selects genre areas for clouds');
+    assert.ok(await page.evaluate(()=>arithCurrentView.out.projection.filter(p=>p.role==='cloud').length>=8),'the projection carries area cloud samples');
+    assert.ok(await page.evaluate(()=>viewer.three.graphData().nodes.filter(n=>n.cloud).length>=8),'the 3D view draws the area cloud');
+    assert.ok(await page.evaluate(()=>viewer.three.graphData().nodes.some(n=>n.areaMarker)),'the 3D view keeps an area name carrier');
     await page.locator('#dimension [data-dimension="2D"]').click();
     await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:WAIT});
+    assert.equal(await page.evaluate(()=>viewer.cy.nodes().filter(n=>n.data('cloud')===true).length),0,'the 2D view never draws cloud points (its areas stay the compound shading)');
     // The compute stored one result-cache entry, keyed to this
     // snapshot and the result-semantics version; recomputing the
     // identical query replays it with identical rendering, a
@@ -614,6 +604,8 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(scene.points.every(p=>Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.layout)&&p.layout.length===3),'every point carries finite 3D coordinates in both spaces');
     assert.ok(scene.points.every(p=>typeof p.label==='string'&&p.label&&typeof p.color==='string'),'every point carries a label and a colour');
     assert.ok(scene.links.length>0&&scene.links.every(l=>sceneIds.has(l.source)&&sceneIds.has(l.target)),'links reference exported points');
+    assert.ok(scene.points.some(p=>p.role==='cloud'&&p.cloud===true),'the scene export carries area cloud points');
+    assert.ok(scene.areas.length>0&&scene.areas.some(a=>Array.isArray(a.samples)&&a.samples.length>0&&a.samples.every(id=>scene.points.some(p=>p.id===id&&p.role==='cloud'))),'the scene export carries areas with their cloud samples');
     const html=(await grab('export-3d-html')).toString('utf8');
     assert.ok(html.includes('ForceGraph3D')&&html.includes('SpriteText'),'the interactive page embeds the 3D renderer');
     assert.ok(html.includes('Tom Morello - [David Bowie, Tool]'),'the interactive page embeds the scene');
