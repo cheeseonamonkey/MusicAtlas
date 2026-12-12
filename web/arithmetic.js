@@ -10,7 +10,13 @@
 //   parse(text, context) -> {ast, clauses}
 //   ast     = {base: {id, name}, ops: [{sign, kind, target, magnitude, combine?}]}
 //             kind is 'artist' (target {id, name}), 'concept' (the original
-//             semantic phrase), 'axis' (a named signal), or 'expr' (a nested
+//             semantic phrase), 'axis' (a named signal), 'set' (target
+//             {name, members}: a bracketed [...] list whose members are
+//             themselves operands -- the set's point is the centroid of
+//             its members' points, the area construction applied to a
+//             written list; a set may also be the base, where the ast's
+//             base is {kind: 'set', target} instead of an artist ref),
+//             or 'expr' (a nested
 //             AST whose base is {kind, target}); combine is 'add' (default),
 //             'hadamard', 'divide' or 'scale'. PEMDAS groupings that cannot
 //             flatten into base + ops become 'expr' ops.
@@ -252,7 +258,7 @@ function andJoinsTarget(text,segStart,cutStart,andLen){
 }
 
 function splitSegments(text,start){
- const raw=[];let segStart=start,i=start,nextExcept=false,nextReset=false,nextOpener=null;
+ const raw=[];let segStart=start,i=start,nextExcept=false,nextReset=false,nextOpener=null,depth=0;
  const push=end=>{raw.push({span:[segStart,end],except:nextExcept,reset:nextReset,opener:nextOpener});nextExcept=false;nextReset=false;nextOpener=null};
  // A hinge cut never fires when the hinge word is already the
  // whole segment so far ('without Without Warning': the first
@@ -269,6 +275,12 @@ function splitSegments(text,start){
  // comparison -- never cuts at the exclusion/additive hinges.
  const inLike=()=>/\blike\b|\bsimilar\b/.test(text.slice(segStart,i).toLowerCase());
  while(i<text.length){
+  // Inside a bracketed set, commas separate members, not clauses,
+  // and no hinge cuts: the whole list stays one segment and the
+  // clause parser resolves it as a set operand.
+  if(text[i]==='['){depth++;i++;continue}
+  if(text[i]===']'){depth=Math.max(0,depth-1);i++;continue}
+  if(depth>0){i++;continue}
   if(text[i]===','){push(i);i++;segStart=i;nextOpener=',';continue}
   const ex=/^\s+except(?:\s+that)?\s+/i.exec(text.slice(i));
   if(ex&&!headIs('except')&&!headIs('except that')&&!headIs('also')){push(i);i+=ex[0].length;segStart=i;nextExcept=true;nextOpener='except';continue}
@@ -333,6 +345,91 @@ async function resolveTarget(cx,segment,span,prefer){
  return found;
 }
 
+// --- bracketed sets -------------------------------------------------------
+// A bracketed list inside an expression -- [A, B, ...] -- is a SET
+// operand: an area-like value whose point is the centroid of its
+// members' points (the construction an area applies to its seeds,
+// applied to a written list). It is not the whole-input placement
+// array: placement owns a bracketed list that IS the whole input
+// (app.js placementList) and compares its points without evaluating;
+// a set inside an expression is one operand among others and
+// evaluates like any other. Members are operands, resolved at the
+// operand level: 'artist:NAME' forces the artist, 'genre:NAME' the
+// genre area, a nested [...] is a set again, and a bare member
+// resolves exactly as a bare operand does elsewhere in this
+// language (an artist name first, then a named signal -- refused,
+// an axis has no point -- then a word or phrase as a concept).
+// That bare-member rule is the expression language's own; the
+// placement arrays keep their different rule (bare items are
+// language there) untouched.
+function bracketSpan(text,span){
+ const [s,e]=trimSpan(text,span);
+ if(s>=e||text[s]!=='[')return null;
+ let depth=0;
+ for(let i=s;i<e;i++){
+  if(text[i]==='[')depth++;
+  else if(text[i]===']'){depth--;if(depth===0)return i===e-1?[s,e]:null}
+ }
+ return null;
+}
+function setMemberSpans(text,start,end){
+ const spans=[];let depth=0,segStart=start;
+ for(let i=start;i<end;i++){
+  const c=text[i];
+  if(c==='[')depth++;
+  else if(c===']')depth--;
+  else if(c===','&&depth===0){spans.push([segStart,i]);segStart=i+1}
+ }
+ spans.push([segStart,end]);
+ return spans.map(s=>trimSpan(text,s));
+}
+async function resolveSetMember(cx,text,span){
+ const raw=text.slice(...span);
+ const nested=bracketSpan(text,span);
+ if(nested)return resolveSet(cx,text,nested,setMemberSpans(text,nested[0]+1,nested[1]-1));
+ if(!/\p{L}/u.test(raw)){
+  cx.clauses.push({span,role:'target',ok:false,confidence:0,message:'A set member names an artist, a genre or a phrase: '+raw});
+  return null;
+ }
+ const pm=/^(artist|genre)\s*:\s*/i.exec(raw);
+ if(pm){
+  const name=raw.slice(pm[0].length).trim();
+  if(pm[1].toLowerCase()==='artist'){
+   const ref=name?await cx.context.lookupArtist(name):null;
+   cx.clauses.push({span,role:'target',ref,ok:!!ref,confidence:ref?.9:0,...(ref?{}:{message:'Artist not found: '+name})});
+   return ref?{kind:'artist',target:ref}:null;
+  }
+  const hit=name?cx.directions.get(normalizeName(name)):null;
+  if(hit&&hit.kind!=='axis'){
+   cx.clauses.push({span,role:'target',ok:true,confidence:.95});
+   return {kind:'direction',target:hit.name};
+  }
+  cx.clauses.push({span,role:'target',ok:false,confidence:0,message:hit?'An axis is not a point: '+name:'Genre not found: '+name});
+  return null;
+ }
+ const found=await resolveTarget(cx,raw,span);
+ if(!found)return null;
+ if(found.kind==='axis'){
+  cx.clauses.push({span,role:'target',ok:false,confidence:0,message:'An axis is not a point: '+raw});
+  return null;
+ }
+ return found;
+}
+async function resolveSet(cx,text,span,memberSpans,role='target'){
+ if(!memberSpans.length){
+  cx.clauses.push({span,role,ok:false,confidence:0,message:'An empty set names no points'});
+  return null;
+ }
+ const members=[];let ok=true;
+ for(const ms of memberSpans){
+  if(ms[1]<=ms[0]){cx.clauses.push({span:ms,role:'target',ok:false,confidence:0,message:'Empty set member'});ok=false;continue}
+  const m=await resolveSetMember(cx,text,ms);
+  if(m)members.push(m);else ok=false;
+ }
+ cx.clauses.push({span,role,ok,confidence:ok?.9:0,...(ok?{}:{message:'A set member could not be resolved'})});
+ return ok?{kind:'set',target:{name:text.slice(...span).replace(/\s+/g,' '),members}}:null;
+}
+
 // Explicit signed movement is deterministic evidence. Keep it in the
 // existing rule parser, rather than asking the learned compiler to guess
 // known numeric values or to reinterpret unsupported transformations.
@@ -388,7 +485,8 @@ async function parseExplicitMove(cx,text,span,previous){
   found={kind:previous.kind,target:previous.target};
   cx.clauses.push({span:targetSpan,role:'target',ok:true,confidence:1});
  }else{
-  found=await resolveTarget(cx,targetText,targetSpan,'artist');
+  const bracket=bracketSpan(text,targetSpan);
+  found=bracket?await resolveSet(cx,text,bracket,setMemberSpans(text,bracket[0]+1,bracket[1]-1)):await resolveTarget(cx,targetText,targetSpan,'artist');
   if(!found){cx.invalid++;return null}
  }
  if(found.kind==='axis')return invalidClause(cx,targetSpan,'An axis is not a target point.');
@@ -511,7 +609,8 @@ async function parseNLClause(cx,text,span,bareSign=1,underExcept=false){
   const m=re.exec(rest);if(!m)continue;
   const sign=underExcept?-Math.abs(frameSign):frameSign;
   const targetText=m[1].trim(),targetSpan=trimSpan(text,[e-suffixLen-targetText.length,e-suffixLen]);
-  const found=await resolveTarget(cx,text.slice(...targetSpan),targetSpan,prefer);
+  const bracket=bracketSpan(text,targetSpan);
+  const found=bracket?await resolveSet(cx,text,bracket,setMemberSpans(text,bracket[0]+1,bracket[1]-1)):await resolveTarget(cx,text.slice(...targetSpan),targetSpan,prefer);
   if(!found){cx.invalid++;return null;}
   const op={sign,kind:found.kind,target:found.target,magnitude:mag??fallback??DEFAULT_MAGNITUDE};
   op.doseSource='default';
@@ -598,16 +697,27 @@ function stripScaffold(text,start){
 }
 async function parseNL(cx,text,pivot){
  const baseSpan=pivot.baseSpan||trimSpan(text,[0,pivot.index]);
- const base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
- if(!base)cx.invalid++;
- // A dual base ('Alpha and Beta but ...') is not supported. When
- // the whole base fails but its head resolves, fail on the second
- // name itself, so the underline names what is unsupported rather
- // than the second artist being absorbed anywhere downstream.
- if(!base){
-  const dual=/^(.+?)\s+and\s+(.+)$/i.exec(text.slice(...baseSpan));
-  if(dual&&await cx.context.lookupArtist(dual[1].trim()))
-   cx.clauses.push({span:[baseSpan[0]+dual[0].length-dual[2].length,baseSpan[1]],role:'origin',ok:false,confidence:0,message:'One base artist at a time: '+dual[2].trim()+' is a second base'});
+ // A bracketed base is a set: the expression moves from the
+ // set's centroid, and the artist failure paths below never see
+ // it. ('[A, B] but more X' -- the commas are the set's own.)
+ const baseBracket=bracketSpan(text,baseSpan);
+ let base=null;
+ if(baseBracket){
+  const set=await resolveSet(cx,text,baseBracket,setMemberSpans(text,baseBracket[0]+1,baseBracket[1]-1),'origin');
+  if(set){base={kind:'set',target:set.target};cx.base=base}
+  else cx.invalid++;
+ }else{
+  base=await resolveArtist(cx,text.slice(baseSpan[0],baseSpan[1]),baseSpan);
+  if(!base)cx.invalid++;
+  // A dual base ('Alpha and Beta but ...') is not supported. When
+  // the whole base fails but its head resolves, fail on the second
+  // name itself, so the underline names what is unsupported rather
+  // than the second artist being absorbed anywhere downstream.
+  if(!base){
+   const dual=/^(.+?)\s+and\s+(.+)$/i.exec(text.slice(...baseSpan));
+   if(dual&&await cx.context.lookupArtist(dual[1].trim()))
+    cx.clauses.push({span:[baseSpan[0]+dual[0].length-dual[2].length,baseSpan[1]],role:'origin',ok:false,confidence:0,message:'One base artist at a time: '+dual[2].trim()+' is a second base'});
+  }
  }
  const ops=[];
  annotate(cx,'hinge',pivot.span);
@@ -702,7 +812,9 @@ async function parseNL(cx,text,pivot){
 
 // --- symbolic surface -----------------------------------------------------
 // expr := term (('+'|'-'|',') term)* ; term := factor (('*'|'/') factor)* ;
-// factor := '(' expr ')' | number ['%'] [factor] | operand.
+// factor := '(' expr ')' | number ['%'] [factor] | '[' set ']' | operand.
+// A set's commas are its own (consumed inside the factor), never the
+// expr-level additive comma.
 
 const MINUS=/[-−–]/;
 function tokenize(text){
@@ -716,12 +828,12 @@ function tokenize(text){
    tokens.push({t:'num',value:Number(text.slice(s,i)),span:[s,i]});continue;
   }
   if(c==='%'){tokens.push({t:'pct',span:[i,i+1]});i++;continue}
-  if('()+*/,'.includes(c)){tokens.push({t:'op',op:c,span:[i,i+1]});i++;continue}
+  if('()+*/,[]'.includes(c)){tokens.push({t:'op',op:c,span:[i,i+1]});i++;continue}
   if(MINUS.test(c)&&!(alnum(text[i-1])&&alnum(text[i+1]))){tokens.push({t:'op',op:'-',span:[i,i+1]});i++;continue}
   const s=i;
   while(i<text.length){
    const ch=text[i];
-   if(/\s/.test(ch)||'()+*/,%'.includes(ch))break;
+   if(/\s/.test(ch)||'()+*/,[]%'.includes(ch))break;
    if(MINUS.test(ch)){if(alnum(text[i-1])&&alnum(text[i+1])){i++;continue}break}
    i++;
   }
@@ -741,6 +853,33 @@ async function parseSymbolic(cx,text){
    if(peek()?.op===')')at++;
    else{cx.invalid++;cx.clauses.push({span:tok.span,ok:false,confidence:0,message:'Missing closing parenthesis'})}
    return inner;
+  }
+  if(tok.t==='op'&&tok.op==='['){
+   at++;
+   // A bracketed set: member token runs separated by commas at
+   // this bracket's own depth (a nested set keeps its commas).
+   // The token walk only finds the boundaries; the members
+   // resolve from their source spans through resolveSet,
+   // exactly as the text path resolves them.
+   const memberSpans=[];let depth=1,first=null,last=null,closed=false;
+   const flush=()=>{if(first)memberSpans.push([first.span[0],last.span[1]]);first=null;last=null};
+   while(at<tokens.length){
+    const t=tokens[at];
+    if(t.t==='op'&&t.op===']'&&depth===1){flush();at++;closed=true;break}
+    if(t.t==='op'&&t.op===','&&depth===1){
+     if(first)flush();else memberSpans.push([t.span[0],t.span[0]]);
+     at++;continue;
+    }
+    if(t.t==='op'&&t.op==='[')depth++;
+    else if(t.t==='op'&&t.op===']')depth--;
+    if(!first)first=t;
+    last=t;at++;
+   }
+   if(!closed){cx.invalid++;cx.clauses.push({span:tok.span,ok:false,confidence:0,message:'Missing closing bracket'});return {form:'invalid',span:tok.span}}
+   const span=[tok.span[0],tokens[at-1].span[1]];
+   const found=await resolveSet(cx,text,span,memberSpans);
+   if(!found){cx.invalid++;return {form:'invalid',span}}
+   return {form:'operand',kind:'set',target:found.target,mag:null,span};
   }
   if(tok.t==='num'){
    at++;let value=tok.value,pct=false;
@@ -794,12 +933,12 @@ async function parseSymbolic(cx,text){
  }
  const flat=flatten(cx,root);
  if(!flat)return null;
- if(flat.base.kind!=='artist'){
+ if(flat.base.kind!=='artist'&&flat.base.kind!=='set'){
   cx.invalid++;
-  cx.clauses.push({span:root.span||[0,text.length],ok:false,confidence:0,message:'Start with an artist'});
+  cx.clauses.push({span:root.span||[0,text.length],ok:false,confidence:0,message:'Start with an artist or a set'});
   return null;
  }
- return {base:flat.base.target,ops:flat.ops};
+ return {base:flat.base.kind==='set'?flat.base:flat.base.target,ops:flat.ops};
 }
 
 // Flatten a parse tree into {base: {kind, target}, ops}. Additive terms
