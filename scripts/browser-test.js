@@ -641,11 +641,10 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     xpage.on('pageerror',e=>xerrors.push(e.message));
     xpage.on('console',m=>xconsole.push(m.type()+': '+m.text()));
     await xpage.goto('file://'+xfile);
-    await xpage.waitForFunction(()=>!!document.querySelector('#scene canvas'),null,{timeout:WAIT});
-    await xpage.waitForTimeout(3000);
+    await xpage.waitForTimeout(4000);
     const xprobe=await xpage.evaluate(()=>{
      const c=document.querySelector('#scene canvas');
-     return {forceGraph3D:typeof ForceGraph3D,canvases:document.querySelectorAll('canvas').length,
+     return {forceGraph3D:typeof ForceGraph3D,spriteText:typeof SpriteText,canvases:document.querySelectorAll('canvas').length,
       canvasSize:c?[c.width,c.height]:null,
       webgl:(()=>{try{const t=document.createElement('canvas');return !!(t.getContext('webgl2')||t.getContext('webgl'))}catch(e){return 'threw: '+e.message}})()};
     });
