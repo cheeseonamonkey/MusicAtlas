@@ -315,6 +315,75 @@ const ref = i => ({ id: uuid(i), name: NAMES[i] });
     assert.ok(parsed.clauses.some(c=>!c.ok),text);
   }
 
+  // Bracketed sets: a set operand is the centroid of its members'
+  // points (the area construction over a written list), usable as
+  // the base and as an operand. Toward the [Alpha, Beta] set at
+  // magnitude 1 lands exactly on the centroid {10:.25, 11:1}:
+  // Delta scores .125/(sqrt(1.0625)*sqrt(1.25)) = .1085 against
+  // it, the members are operands (never results), and the set
+  // renders in the projection as a point of its own carrying its
+  // spread (the members' RMS angle around the centroid, 13 deg).
+  out = await graph.arithmetic({ base: ref(2), ops: [
+    { sign: 1, kind: 'set', target: { name: '[Alpha, Beta]', members: [
+      { kind: 'artist', target: ref(0) }, { kind: 'artist', target: ref(1) }] },
+      relation: 'toward', magnitude: 1 }] });
+  s = byName(out);
+  assert.ok(approx(s.Delta, 0.1085), s);
+  assert.equal(s.Epsilon, 0);
+  assert.ok(!('Alpha' in s) && !('Beta' in s), s);
+  const setPt = out.projection.find(p => p.kind === 'set');
+  assert.ok(setPt && setPt.role === 'target' && setPt.name === '[Alpha, Beta]', out.projection.map(p => p.id));
+  assert.equal(setPt.spread, 13);
+
+  // Parser shapes for sets, on both surfaces and in both slots.
+  parsed = await ArithmeticParsers.parse('[Alpha, Beta] but more metal', ctx);
+  assert.ok(parsed.ast, parsed.clauses);
+  assert.equal(parsed.ast.base.kind, 'set');
+  assert.deepEqual(parsed.ast.base.target.members.map(m => [m.kind, m.target.name]),
+    [['artist', 'Alpha'], ['artist', 'Beta']]);
+  assert.equal(parsed.ast.ops[0].kind, 'concept');
+  parsed = await ArithmeticParsers.parse('Alpha - [Beta, Gamma]', ctx);
+  assert.equal(parsed.ast.base.name, 'Alpha');
+  assert.deepEqual([parsed.ast.ops[0].kind, parsed.ast.ops[0].relation], ['set', 'away']);
+  assert.deepEqual(parsed.ast.ops[0].target.members.map(m => m.target.name), ['Beta', 'Gamma']);
+  parsed = await ArithmeticParsers.parse('Alpha but more like [Beta, Gamma]', ctx);
+  assert.deepEqual([parsed.ast.ops[0].kind, parsed.ast.ops[0].relation], ['set', 'toward']);
+  parsed = await ArithmeticParsers.parse('[Alpha, Beta] - Gamma', ctx);
+  assert.equal(parsed.ast.base.kind, 'set');
+  assert.deepEqual([parsed.ast.ops[0].kind, parsed.ast.ops[0].relation], ['artist', 'subtract']);
+  // Member classes: bare members resolve as bare operands do
+  // (artist first, then a word as a concept); the prefixes force
+  // their class, as in placement arrays.
+  parsed = await ArithmeticParsers.parse('[Alpha, artist:Beta, genre:metal, zap] but more metal', ctx);
+  assert.ok(parsed.ast, parsed.clauses);
+  assert.deepEqual(parsed.ast.base.target.members.map(m => m.kind),
+    ['artist', 'artist', 'direction', 'concept']);
+  assert.equal(parsed.ast.base.target.members[2].target, 'metal');
+  assert.equal(parsed.ast.base.target.members[3].target, 'zap');
+  // Set failures refuse the whole expression, with the member named.
+  for (const text of ['Alpha - []', 'Alpha - [artist:Nope]', '[Alpha, Beta']) {
+    parsed = await ArithmeticParsers.parse(text, ctx);
+    assert.equal(parsed.ast, null, text);
+    assert.ok(parsed.clauses.some(c => !c.ok), text);
+  }
+  parsed = await ArithmeticParsers.parse('Alpha - [artist:Nope]', ctx);
+  assert.ok(parsed.clauses.some(c => !c.ok && /Nope/.test(c.message || '')), parsed.clauses);
+
+  // A set base evaluates from the centroid: the unquantified
+  // 'more metal' takes its declared default step (.3, no rho_A
+  // for a set base) toward Beta's point, landing at
+  // {10:.175, 11:1} -- Gamma .985, Delta .0771 -- and the
+  // projection's origin is the set point itself.
+  parsed = await ArithmeticParsers.parse('[Alpha, Beta] but more metal', ctx);
+  out = await graph.arithmetic(parsed.ast, { metal: { seeds: [uuid(1)] } });
+  s = byName(out);
+  assert.equal(out.results[0].name, 'Gamma');
+  assert.ok(approx(s.Gamma, 0.985), s);
+  assert.ok(approx(s.Delta, 0.0771), s);
+  assert.ok(!('Alpha' in s) && !('Beta' in s), s);
+  const originPt = out.projection.find(p => p.role === 'origin');
+  assert.ok(originPt.kind === 'set' && originPt.name === '[Alpha, Beta]', originPt);
+
   // Encoding gate (Q2): dense-encoded or absent profile sections
   // report the not-published state; nothing decodes garbage.
   const dense = createGraph(makeStore(
