@@ -51,7 +51,7 @@ cacheResetChannel?.addEventListener('message',e=>{
 const model=new AtlasMap(),pages=new Map();
 const growth=new Map(),spent=new Set();
 let mode='path',dimension='2D',operation,inspection,routeSet=[],routeIndex=0,seed=0,rootID=null,rootTotal=0,selectedID=null,refreshTimer;
-const viewer=new MapViewer($('network'),{onNode:selectNode,onLink:selectLink,onFallback:()=>{dimension='2D';syncDimension()}});
+const viewer=new MapViewer($('network'),{onNode:selectNode,onLink:selectLink,onFallback:()=>{dimension='2D';syncDimension()},onBackground:()=>{if(!model.projection)return;selectedID=null;viewer.select(null);$('detail').replaceChildren()}});
 const policy=()=>Object.fromEntries(Array.from(document.querySelectorAll('#filter-options input'),e=>[e.name,e.checked]));
 const generation=()=>({seed,ranking:$('ranking').value,variation:Number($('variation').value),fraction:Number($('fraction').value),decay:Number($('decay').value),depth:Number($('depth').value),maxBranch:Number($('max-branch').value),maxConnections:Number($('max-connections').value)});
 const weave=()=>Number($('weave').value)/100;
@@ -164,7 +164,15 @@ function draw(fit=false,relayout=true){
  $('proj-reset').hidden=!model.projection;
  syncProjGrow();
  viewer.mode(dimension);viewer.update(model,fit,relayout);
- $('map-count').textContent=model.projection?'Local embedding projection · '+model.nodes.size+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
+ // Selection reconciliation for projections: a re-render (a
+ // slider move, a tab switch) rebuilds the renderers, so a
+ // surviving selection gets its panel and highlight back, and
+ // a selection whose point the re-render dropped clears.
+ if(model.projection&&viewer.selected){
+  if(model.nodes.has(viewer.selected)){if(!$('detail').childElementCount)selectNode(viewer.selected);else viewer.select(viewer.selected)}
+  else{selectedID=null;viewer.select(null)}
+ }
+ $('map-count').textContent=model.projection?'Local embedding projection · '+[...model.nodes.values()].filter(n=>!n.hidden).length+' points':model.nodes.size.toLocaleString()+' artists · '+model.links.size.toLocaleString()+' links';
  $('grow').hidden=!staticMode||model.projection;$('shuffle').hidden=!staticMode||!rootID;
  $('settings-summary').textContent=rootID?'· '+model.links.size+' links':'';
  generationSummary();
@@ -384,6 +392,18 @@ function selectNode(id){
  }
  if(model.projection){
   panel.append(listen(n.name),button('Explore artist',()=>searchArtist(n)));
+  // Nearby: the artists nearest this point in the space, as a
+  // plain list in this panel -- one bare evaluation of the
+  // point, read as a list; not a re-embedding.
+  panel.append(button('Nearby',()=>showNearby(n,panel)));
+  // Snap (3D only): the camera centres on the point and makes
+  // it the orbit pivot; the view's Fit returns the pivot to
+  // the scene centre.
+  if(dimension==='3D')panel.append(button('Snap',()=>viewer.focus(n.id)));
+  // Remove from view: hides the point from this rendering
+  // only -- the per-render hidden set; recomputing restores
+  // it, and no other point moves.
+  if(n.role==='neighbor')panel.append(button('Remove from view',()=>removeFromView(n)));
   if(!n.virtual)panel.append(button('Embed neighbourhood',()=>embedNeighbourhood(n)));
   if(arithViewStack.length)panel.append(button('Back to expression result',backToExpression));
   return;
@@ -396,6 +416,40 @@ function selectNode(id){
   if(i>0)panel.append(button('Previous',()=>selectNode(chain[i-1].id)));
   if(i>=0&&i<chain.length-1)panel.append(button('Next',()=>selectNode(chain[i+1].id)))
  }
+}
+// The Nearby list for a selected projection point: a bare
+// arithmetic evaluation of the point itself returns the merged
+// nearest list for its profile; the artist rows of that list,
+// with their scores, are the answer. Rendered into the
+// selection panel; a re-click or a new selection supersedes an
+// in-flight lookup.
+let nearbySeq=0,nearbyAbort=null;
+async function showNearby(n,panel){
+ const seq=++nearbySeq;nearbyAbort?.abort();const ctl=new AbortController();nearbyAbort=ctl;
+ let box=panel.querySelector('.nearby-list');
+ if(!box){box=el('div',undefined,'nearby-list');panel.append(box)}
+ box.replaceChildren(el('p','Finding nearby artists…'));
+ try{
+  const out=await api('/api/arithmetic',{ast:{base:{id:n.id,name:n.name},ops:[]}}, {signal:ctl.signal});
+  if(seq!==nearbySeq||!panel.isConnected)return;
+  const rows=(out.results||[]).filter(a=>(a.kind||'artist')==='artist').slice(0,12);
+  box.replaceChildren(el('strong','Nearest artists'));
+  if(!rows.length){box.append(el('p','No nearby artists found.'));return}
+  for(const a of rows){
+   const row=el('div',undefined,'artist');
+   row.append(button(a.name,()=>{if(model.nodes.has(a.id))selectNode(a.id);else searchArtist({id:a.id,name:a.name})}),el('span',Math.round(a.score*100)+'%'));
+   box.append(row);
+  }
+ }catch(e){
+  if(seq!==nearbySeq||ctl.signal.aborted)return;
+  box.replaceChildren(el('p','Nearby lookup failed: '+e.message));
+ }
+}
+function removeFromView(n){
+ arithHiddenPoints.add(n.id);
+ const node=model.nodes.get(n.id);if(node)node.hidden=true;
+ selectedID=null;viewer.select(null);$('detail').replaceChildren();
+ draw(false);
 }
 async function extendMap(id,frontier){
  const opt=begin(frontier?'Growing map…':'Expanding…');
@@ -1344,6 +1398,12 @@ function projectionAllocation(out,memberIds){
 // The last draw's allocation, for the surfaces that report
 // what is actually shown (slider labels, the legend).
 let arithProjAlloc=null;
+// Points removed from the current rendering by the selection
+// panel's Remove: a per-render set, keyed by point id and
+// scoped to the computed payload that produced the view --
+// drawProjection clears it when a different payload draws, so
+// recomputing restores every point.
+let arithHiddenPoints=new Set(),arithDrawnOut=null;
 function projectionKeep(out,memberIds,alloc){
  const {byClass,always}=projectionClasses(out,memberIds),keep=new Set(always);
  for(const cls of PROJ_CLASSES){
@@ -1570,6 +1630,7 @@ $('proj-reset').onclick=()=>{
 // list's tabs never touch the map at all.
 let arithCurrentView=null,arithViewStack=[];
 function drawProjection(out,memberIds,edges){
+ if(arithDrawnOut!==out){arithHiddenPoints.clear();arithDrawnOut=out}
  clearMap();
  arithProjMemberCount=memberIds.size;
  const alloc=out.projection?.length?projectionAllocation(out,memberIds):{artist:0,genre:0,word:0,member:0};
@@ -1591,6 +1652,7 @@ function drawProjection(out,memberIds,edges){
    // here: the renderers form areas from the points' area
    // fields, so a point outside the shown areas carries none.
    if(node.area&&!areas.has(node.area))node={...node,area:undefined};
+   if(arithHiddenPoints.has(p.id))node={...node,hidden:true};
    model.addNode(node);
   }
   // Cloud samples are not class points -- the keep machinery
