@@ -1,17 +1,22 @@
-/* Scene exports for the current map view, beside the graph JSON
-   and SVG exports: the projection scene as data (JSON), as a
-   self-contained interactive 3D page (HTML), and as interchange
-   3D models (GLB, OBJ). Everything is generated in the browser
-   from the renderer's own model -- nothing is fetched but the
-   renderer's bundle (HTML export) and the vendored three.js
-   modules (GLB export), and those only on the click that needs
-   them.
+/* The projection's single export: one button, one zip. The
+   zip carries the scene as data (scene.json), as a
+   self-contained interactive 3D page (interactive-3d.html), as
+   interchange 3D models (model.glb, model.obj), as the 2D SVG
+   (view-2d.svg, built by export-svg.js), as a PNG screenshot of
+   the 3D view as it stands (screenshot-3d.png), and a small
+   metadata.json (the expression as its title, the snapshot, and
+   the camera the user was looking through -- the position the
+   standalone page opens at). Everything is generated in the
+   browser from the renderer's own model; the only fetches are
+   the renderer's bundle (HTML export), the vendored three.js
+   modules (GLB export) and the vendored fflate zip library, each
+   only on the click that needs it.
  *
- * THE SCENE SCHEMA ("musicatlas-scene", version 1) -- the JSON
- * export is the canonical form; the other formats are renderings
- * of the same object. It is built to be consumed offline (the
- * paper pipeline feeds it to Asymptote for PRC figures), so it
- * is self-describing and stable: fields are only added, never
+ * THE SCENE SCHEMA ("musicatlas-scene", version 1) -- scene.json
+ * is the canonical form; the other formats are renderings of the
+ * same object. It is built to be consumed offline (the paper
+ * pipeline feeds it to Asymptote for PRC figures), so it is
+ * self-describing and stable: fields are only added, never
  * renamed or removed, within a version.
  *
  *   format:     the string "musicatlas-scene"
@@ -71,10 +76,10 @@
  *     a cloud).
  */
 (()=>{
- const btns=['export-scene','export-3d-html','export-glb','export-obj'].map(id=>document.getElementById(id)).filter(Boolean);
- if(!btns.length)return;
+ const zipBtn=document.getElementById('export-zip');
+ if(!zipBtn)return;
  const jsonBtn=document.getElementById('export');
- const sync=()=>{const off=!jsonBtn||jsonBtn.disabled;for(const b of btns)b.disabled=off};
+ const sync=()=>{zipBtn.disabled=!jsonBtn||jsonBtn.disabled};
  if(jsonBtn)new MutationObserver(sync).observe(jsonBtn,{attributes:true,attributeFilter:['disabled']});
  sync();
  const round=v=>Math.round(v*10000)/10000;
@@ -158,23 +163,100 @@
   if(m){const h=(+m[1])%360,s=+m[2]/100,l=+m[3]/100,ch=(1-Math.abs(2*l-1))*s,x=ch*(1-Math.abs((h/60)%2-1)),mm=l-ch/2,rgb=h<60?[ch,x,0]:h<120?[x,ch,0]:h<180?[0,ch,x]:h<240?[0,x,ch]:h<300?[x,0,ch]:[ch,0,x];return rgb.map(v=>v+mm)}
   return [1,1,1];
  }
- const byId=(id,fn)=>{const b=document.getElementById(id);if(b)b.addEventListener('click',()=>{try{const r=fn();if(r&&r.catch)r.catch(e=>console.warn('Scene export failed',e))}catch(e){console.warn('Scene export failed',e)}})};
- byId('export-scene',()=>{
-  download('musicatlas-scene.json',new Blob([JSON.stringify(sceneData(),null,2)],{type:'application/json'}));
- });
+ // The camera the user is looking through, when the 3D view is
+ // the standing one: position and look-at target, in layout
+ // coordinates. This is the zip's saved initial position --
+ // metadata.json carries it and the standalone page opens at
+ // it. Null when the 3D view is not standing (the user is in
+ // 2D), where the standalone page falls back to its fitted
+ // framing, as it always has.
+ function currentCamera(){
+  const g=viewer.three;
+  if(!g||viewer.current!=='3D')return null;
+  try{
+   const p=g.cameraPosition(),t=g.controls&&g.controls()&&g.controls().target;
+   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return null;
+   return {position:vec([p.x,p.y,p.z]),target:t&&[t.x,t.y,t.z].every(Number.isFinite)?vec([t.x,t.y,t.z]):[0,0,0]};
+  }catch(e){return null}
+ }
+ // The standalone page's node/link shape, from a scene: fixed
+ // at the layout coordinates, exactly the mapping the page's
+ // own baked-in script performs. The offscreen screenshot
+ // render below shares it so the two never drift.
+ function standaloneData(scene){
+  const entered=p=>!!p.root||['origin','result','placed','target','concept'].includes(p.role);
+  const nodes=scene.points.map(p=>({id:p.id,name:p.label,val:p.val,color:p.color,textHeight:p.textHeight,labelled:scene.view.labels&&p.labelled,role:p.role,root:!!p.root,entered:entered(p),x:p.layout[0],y:p.layout[1],z:p.layout[2],fx:p.layout[0],fy:p.layout[1],fz:p.layout[2]}));
+  const links=scene.links.map(l=>({source:l.source,target:l.target,color:l.color,kind:l.kind}));
+  return {nodes,links};
+ }
+ // Screenshot of the standing 3D view, exactly as it stands:
+ // force one fresh render of the live scene and read the
+ // drawing buffer back in the same task, before the browser
+ // composites and clears it. The standing renderer is built
+ // without preserveDrawingBuffer and keeps paying nothing for
+ // this -- the render is a frame it would draw anyway.
+ function captureLive(){
+  const g=viewer.three,r=g&&g.renderer&&g.renderer();
+  if(!r)return Promise.resolve(null);
+  try{
+   r.render(g.scene(),g.camera());
+   return new Promise(res=>{try{r.domElement.toBlob(b=>res(b),'image/png')}catch(e){res(null)}});
+  }catch(e){return Promise.resolve(null)}
+ }
+ let bundleScript=null;
+ function ensureBundle(){
+  if(typeof ForceGraph3D!=='undefined')return Promise.resolve();
+  bundleScript??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='force-graph-3d.min.js';s.onload=resolve;s.onerror=()=>{bundleScript=null;reject(Error('3D renderer unavailable'))};document.head.append(s)});
+  return bundleScript;
+ }
+ // The 3D view is not standing (the user is in 2D): render the
+ // scene in a throwaway offscreen viewer at the map's own size,
+ // framed the way the standalone page frames it, so the zip
+ // still carries a true 3D screenshot of this scene.
+ async function captureRendered(scene){
+  try{
+   await ensureBundle();
+   const w=viewer.el.clientWidth||960,h=viewer.el.clientHeight||720;
+   const el=document.createElement('div');
+   el.style.cssText='position:fixed;left:-100000px;top:0;width:'+w+'px;height:'+h+'px';
+   document.body.append(el);
+   let graph=null;
+   try{
+    const {nodes,links}=standaloneData(scene);
+    graph=new ForceGraph3D(el,{controlType:'orbit',rendererConfig:{antialias:true}})
+     .backgroundColor('#181818').showNavInfo(false).nodeId('id').nodeLabel(n=>safeLabel(n.name))
+     .nodeColor(n=>n.color).nodeVal(n=>n.val).nodeResolution(8).nodeOpacity(1).nodeThreeObjectExtend(true)
+     .nodeThreeObject(n=>{const t=new SpriteText(n.labelled?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=n.textHeight;t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=n.entered?101:100;return t})
+     .linkColor(l=>l.color).linkOpacity(.92).linkWidth(l=>l.kind==='displacement'?1.1:.35)
+     .linkDirectionalArrowLength(l=>l.kind==='displacement'?7:0)
+     .enableNodeDrag(false).cooldownTicks(0).warmupTicks(0)
+     .width(w).height(h)
+     .graphData({nodes,links});
+    graph.zoomToFit(400,60);
+    await new Promise(r=>setTimeout(r,1000));
+    const r0=graph.renderer();r0.render(graph.scene(),graph.camera());
+    return await new Promise(res=>{try{r0.domElement.toBlob(b=>res(b),'image/png')}catch(e){res(null)}});
+   }finally{
+    try{graph&&graph._destructor()}catch(e){}
+    el.remove();
+   }
+  }catch(e){return null}
+ }
  // --- Interactive HTML -------------------------------------------------
  // The standalone page is the site's own 3D renderer (the shipped
  // force-graph-3d bundle, fetched once on the click) with the
  // scene baked in: no network, no external references, opens from
  // a file:// download. Positions are fixed at the layout
- // coordinates, so it frames exactly like the site's 3D view.
+ // coordinates, so it frames exactly like the site's 3D view --
+ // at the export's saved camera when the zip carried one, else
+ // at its fitted framing.
  let bundleText=null;
- async function exportHTML(){
+ async function buildHTML(scene,camera){
   if(!bundleText){const r=await fetch('force-graph-3d.min.js');if(!r.ok)throw Error('renderer bundle unavailable');bundleText=(await r.text()).replace(/<\/script/gi,'<\\/script')}
-  const scene=sceneData();
   const data=JSON.stringify(scene).replace(/</g,'\\u003c');
   const title='MusicAtlas'+(scene.expression?' — '+scene.expression:'');
   const viewerScript=`const SCENE=${data};
+const CAMERA=${camera?JSON.stringify(camera):'null'};
 const byId=new Map(SCENE.points.map(p=>[p.id,p]));
 const entered=p=>!!p.root||['origin','result','placed','target','concept'].includes(p.role);
 const safeLabel=value=>{const el=document.createElement('span');el.textContent=value;return el};
@@ -202,15 +284,17 @@ try{
  .width(innerWidth).height(innerHeight)
  .graphData({nodes,links});
  addEventListener('resize',()=>graph.width(innerWidth).height(innerHeight));
- setTimeout(()=>graph.zoomToFit(500,60),300);
+ // Open where the user was looking when they exported, when
+ // the export saved that camera; otherwise fit the scene.
+ if(CAMERA)setTimeout(()=>{try{graph.cameraPosition({x:CAMERA.position[0],y:CAMERA.position[1],z:CAMERA.position[2]},{x:CAMERA.target[0],y:CAMERA.target[1],z:CAMERA.target[2]},0)}catch(e){graph.zoomToFit(500,60)}},300);
+ else setTimeout(()=>graph.zoomToFit(500,60),300);
 }catch(e){
  document.querySelector('header p').textContent='The interactive 3D view could not start in this browser ('+(e&&e.message||e)+'). The scene data is embedded in this file; try a browser with WebGL enabled.';
 }
 setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.querySelector('header p').textContent='The interactive 3D view did not start in this browser. The scene data is embedded in this file; try a browser with WebGL enabled.'},2500);`;
   const html='<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+escHtml(title)+'</title>\n<style>html,body{margin:0;height:100%;background:#181818;color:#eee;font-family:system-ui,sans-serif;overflow:hidden}#scene{position:fixed;inset:0}header{position:fixed;top:0;left:0;right:0;padding:10px 14px;pointer-events:none;z-index:1}h1{font-size:15px;margin:0 0 2px;font-weight:600}p{margin:0;font-size:12px;opacity:.65}</style>\n</head>\n<body>\n<header><h1>'+escHtml(scene.expression||'MusicAtlas map')+'</h1><p>MusicAtlas interactive 3D projection &middot; '+scene.counts.points+' points &middot; '+scene.counts.links+' links &middot; drag to rotate &middot; scroll to zoom &middot; right-drag to pan</p></header>\n<div id="scene"></div>\n<script>'+bundleText+'</'+'script>\n<script>'+viewerScript+'</'+'script>\n</body>\n</html>';
-  download('musicatlas-scene.html',new Blob([html],{type:'text/html'}));
+  return html;
  }
- byId('export-3d-html',exportHTML);
  // --- GLB ---------------------------------------------------------------
  // A fresh three.js scene built from the scene data and written
  // by the vendored GLTFExporter (three r170, MIT -- see
@@ -223,9 +307,9 @@ setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.quer
  // point's label, role and kind ride on its glTF node (name plus
  // extras from userData).
  let glbModules=null;
- async function exportGLB(){
+ async function buildGLB(scene){
   if(!glbModules){const THREE=await import('./three.module.min.js');const {GLTFExporter}=await import('./GLTFExporter.js');glbModules={THREE,GLTFExporter}}
-  const {THREE,GLTFExporter}=glbModules,scene=sceneData();
+  const {THREE,GLTFExporter}=glbModules;
   const root=new THREE.Scene();root.name='MusicAtlas scene';
   const geo=new THREE.SphereGeometry(1,18,12),byPoint=new Map(scene.points.map(p=>[p.id,p]));
   for(const p of scene.points){
@@ -244,10 +328,8 @@ setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.quer
    lg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
    const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true}));lines.name='Links';root.add(lines);
   }
-  const buf=await new GLTFExporter().parseAsync(root,{binary:true});
-  download('musicatlas-scene.glb',new Blob([buf],{type:'model/gltf-binary'}));
+  return new GLTFExporter().parseAsync(root,{binary:true});
  }
- byId('export-glb',exportGLB);
  // --- OBJ ---------------------------------------------------------------
  // Plain-text Wavefront OBJ written straight from the scene data
  // -- no dependency. Encoding choices, kept deliberately simple
@@ -261,8 +343,8 @@ setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.quer
  // are "l" line elements between centre vertices. Coordinates
  // are the scene's layout space, so the model frames like the
  // site.
- function exportOBJ(){
-  const scene=sceneData(),out=[];
+ function buildOBJ(scene){
+  const out=[];
   const f=v=>Math.round(v*10000)/10000;
   out.push('# MusicAtlas scene'+(scene.expression?' — '+scene.expression:''));
   out.push('# Exported '+scene.exportedAt+' · snapshot '+(scene.snapshot||'unknown')+' · '+scene.counts.points+' points · '+scene.counts.links+' links');
@@ -280,7 +362,59 @@ setTimeout(()=>{if(graph&&!document.querySelector('#scene canvas'))document.quer
   }
   out.push('g links');
   for(const l of scene.links){const a=centres.get(l.source),b=centres.get(l.target);if(a&&b)out.push('l '+a+' '+b)}
-  download('musicatlas-scene.obj',new Blob([out.join('\n')+'\n'],{type:'text/plain'}));
+  return out.join('\n')+'\n';
  }
- byId('export-obj',exportOBJ);
+ // --- The zip -------------------------------------------------------------
+ // fflate (MIT, vendored beside the page -- see fflate.LICENSE)
+ // is loaded only on this click, like the GLB modules: the page
+ // itself never pays for the export machinery.
+ let zipLib=null;
+ function loadZipLib(){
+  if(zipLib)return zipLib;
+  zipLib=new Promise((resolve,reject)=>{
+   if(window.fflate)return resolve(window.fflate);
+   const s=document.createElement('script');s.src='fflate.min.js';
+   s.onload=()=>window.fflate?resolve(window.fflate):reject(Error('zip library unavailable'));
+   s.onerror=()=>{zipLib=null;reject(Error('zip library unavailable'))};
+   document.head.append(s);
+  });
+  return zipLib;
+ }
+ const slug=expr=>{
+  const s=String(expr||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');
+  return s||'musicatlas-export';
+ };
+ async function exportZip(){
+  const scene=sceneData();
+  const camera=currentCamera();
+  // Capture the screenshot first, while the view is exactly as
+  // the user left it; the builders below do not touch the view.
+  const shotP=camera?captureLive():captureRendered(scene);
+  const [html,glb,shot,ff]=await Promise.all([buildHTML(scene,camera),buildGLB(scene),shotP,loadZipLib()]);
+  if(!shot)throw Error('3D screenshot unavailable');
+  const svg=window.MABuildSVG?window.MABuildSVG():null;
+  if(!svg)throw Error('2D SVG unavailable');
+  const metadata={
+   format:'musicatlas-export',version:1,
+   title:scene.expression,
+   expression:scene.expression,
+   snapshot:scene.snapshot,
+   exportedAt:scene.exportedAt,
+   initialCamera:camera,
+   view:scene.view,
+   counts:scene.counts
+  };
+  const u8=ff.strToU8;
+  const zipped=ff.zipSync({
+   'scene.json':u8(JSON.stringify(scene,null,2)),
+   'interactive-3d.html':u8(html),
+   'model.glb':new Uint8Array(glb),
+   'model.obj':u8(buildOBJ(scene)),
+   'view-2d.svg':u8(svg.svg),
+   'screenshot-3d.png':[new Uint8Array(await shot.arrayBuffer()),{level:0}],
+   'metadata.json':u8(JSON.stringify(metadata,null,2))
+  },{level:6});
+  download(slug(scene.expression)+'.zip',new Blob([zipped],{type:'application/zip'}));
+ }
+ zipBtn.addEventListener('click',()=>{try{const r=exportZip();if(r&&r.catch)r.catch(e=>console.warn('Scene export failed',e))}catch(e){console.warn('Scene export failed',e)}});
 })();
