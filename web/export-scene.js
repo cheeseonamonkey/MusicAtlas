@@ -129,7 +129,7 @@
   const c=String(color||'').trim();
   if(c.startsWith('#')){const h=c.slice(1),v=h.length===3?h.split('').map(x=>x+x).join(''):h;return [0,2,4].map(i=>parseInt(v.slice(i,i+2),16)/255)}
   const m=/hsl\(\s*([\d.]+)[,\s]+([\d.]+)%[,\s]+([\d.]+)%/.exec(c);
-  if(m){const h=+m[1]/360,s=+m[2]/100,l=+m[3]/100,k=n=>(n+h)%1,f=n=>l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k(n+1/3)*6-3,k(n)*6-5,k(n-1/3)*6-1));return [f(0),f(1/3),f(2/3)]}
+  if(m){const h=(+m[1])%360,s=+m[2]/100,l=+m[3]/100,ch=(1-Math.abs(2*l-1))*s,x=ch*(1-Math.abs((h/60)%2-1)),mm=l-ch/2,rgb=h<60?[ch,x,0]:h<120?[x,ch,0]:h<180?[0,ch,x]:h<240?[0,x,ch]:h<300?[x,0,ch]:[ch,0,x];return rgb.map(v=>v+mm)}
   return [1,1,1];
  }
  const byId=(id,fn)=>{const b=document.getElementById(id);if(b)b.addEventListener('click',()=>{try{const r=fn();if(r&&r.catch)r.catch(e=>console.warn('Scene export failed',e))}catch(e){console.warn('Scene export failed',e)}})};
@@ -205,4 +205,39 @@ setTimeout(()=>graph.zoomToFit(500,60),300);`;
   download('musicatlas-scene.glb',new Blob([buf],{type:'model/gltf-binary'}));
  }
  byId('export-glb',exportGLB);
+ // --- OBJ ---------------------------------------------------------------
+ // Plain-text Wavefront OBJ written straight from the scene data
+ // -- no dependency. Encoding choices, kept deliberately simple
+ // and faithful: one file, no .mtl -- colours ride on the
+ // vertices via the common "v x y z r g b" vertex-colour
+ // extension (MeshLab, Blender and most DCC tools read it), each
+ // point is a small octahedron (six outer vertices around a
+ // centre vertex, eight faces) so it reads as geometry
+ // everywhere, each point is named with an "o" line carrying its
+ // label (role and kind ride in the comment above it), and links
+ // are "l" line elements between centre vertices. Coordinates
+ // are the scene's layout space, so the model frames like the
+ // site.
+ function exportOBJ(){
+  const scene=sceneData(),out=[];
+  const f=v=>Math.round(v*10000)/10000;
+  out.push('# MusicAtlas scene'+(scene.expression?' — '+scene.expression:''));
+  out.push('# Exported '+scene.exportedAt+' · snapshot '+(scene.snapshot||'unknown')+' · '+scene.counts.points+' points · '+scene.counts.links+' links');
+  out.push('# Vertex colours use the v x y z r g b extension (no .mtl); each point is an octahedron around its centre vertex.');
+  let v=0;const centres=new Map();
+  for(const p of scene.points){
+   const [r,g,b]=cssRgb(p.color),rad=Math.max(.001,p.radius),[x,y,z]=p.layout;
+   out.push('# '+p.id+' · role '+(p.role||'—')+' · kind '+p.kind+(typeof p.spreadDeg==='number'?' · spread '+p.spreadDeg+'°':''));
+   out.push('o '+String(p.label).replace(/[\r\n]+/g,' '));
+   const verts=[[x,y,z],[x+rad,y,z],[x-rad,y,z],[x,y+rad,z],[x,y-rad,z],[x,y,z+rad],[x,y,z-rad]];
+   const idx=verts.map(([vx,vy,vz])=>{out.push('v '+f(vx)+' '+f(vy)+' '+f(vz)+' '+f(r)+' '+f(g)+' '+f(b));return ++v});
+   const [c0,px,nx,py,ny,pz,nz]=idx;
+   for(const [a,b2,c2] of [[px,py,pz],[py,nx,pz],[nx,ny,pz],[ny,px,pz],[py,px,nz],[nx,py,nz],[ny,nx,nz],[px,ny,nz]])out.push('f '+a+' '+b2+' '+c2);
+   centres.set(p.id,c0);
+  }
+  out.push('g links');
+  for(const l of scene.links){const a=centres.get(l.source),b=centres.get(l.target);if(a&&b)out.push('l '+a+' '+b)}
+  download('musicatlas-scene.obj',new Blob([out.join('\n')+'\n'],{type:'text/plain'}));
+ }
+ byId('export-obj',exportOBJ);
 })();
