@@ -922,19 +922,19 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
   r.append(button(a.name,a.kind==='artist'?()=>searchArtist(a):()=>openInspector(req)),el('small',a.kind||'artist','arith-option-kind'),s,button('inspect',()=>openInspector(req),'inspect-btn'));
   return r;
  };
- // Class filter: only the enabled classes are visible. The row
- // sits directly above the list it filters; toggling flips the
- // state and re-renders the stored result -- no recompute.
- const visible=out.results.filter(a=>arithClassFilter[a.kind||'artist']);
+ // Class tabs: only the active tab's class is visible. The
+ // row sits directly above the list it filters; a tap switches
+ // the tab and re-renders the stored result -- no recompute.
+ const visible=out.results.filter(a=>(a.kind||'artist')===arithResultTab);
  const filterRow=el('div',undefined,'arith-filter');
  for(const [kind,label] of [['artist','Artists'],['genre','Genres'],['word','Words']]){
   const b=button(label,()=>{
-   arithClassFilter[kind]=!arithClassFilter[kind];
-   // The list's toggles re-render the list only: the graph
+   arithResultTab=kind;
+   // The list's tabs re-render the list only: the graph
    // carries its own density sliders and does not mirror them.
    if(arithLastRender)renderArithResult(arithLastRender.out,arithLastRender.memberIds,arithLastRender.baseName);
   });
-  b.setAttribute('aria-pressed',String(arithClassFilter[kind]));
+  b.setAttribute('aria-pressed',String(arithResultTab===kind));
   filterRow.append(b);
  }
  // Membership toggle, same row, same idiom: members of a group
@@ -962,7 +962,7 @@ function renderArithResult(out,memberIds=new Set(),baseName=''){
  // When members explain the empty list on their own, the
  // members line below is the whole story -- a generic "No
  // neighbours found" above it would contradict it.
- if(!listed.length&&!(members.length&&!arithMemberFilter))panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the classes currently shown.'));
+ if(!listed.length&&!(members.length&&!arithMemberFilter))panel.append(el('p',visible.length?'No neighbours found.':'No neighbours in the class currently shown.'));
  // Relevance floor: anything under a quarter of the top score is
  // the sparse tail, not a neighbour -- set it apart so a low score
  // does not read as a finding next to a high one.
@@ -1172,21 +1172,23 @@ const VERSION_MARKER_KEY='musicatlas-version:v1';
   try{localStorage.setItem(VERSION_MARKER_KEY,JSON.stringify({snapshot,build}))}catch{}
  }catch{}
 })();
-// Result-class filter: the merged results list carries artists,
-// genre areas and words in one ranking, but the tab shows artist
-// entities by default -- genres and words are one toggle away.
-// This is a render-time filter over the merged list only: the
-// cached payload keeps every class (the cache key does not change),
-// the relevance floor and the "Nothing else is close" break are
-// computed over the visible list, and toggling re-renders from the
-// stored render arguments without recomputing.
-const arithClassFilter={artist:true,genre:false,word:false};
-// Membership filter, the fourth toggle in the same row: members
-// of a group base are excluded from the list by default and shown
-// when this is on. Render-time only, like the class filter -- the
-// computed payload and the result cache carry memberIds either
-// way, so toggling re-renders from the stored arguments and the
-// cache key does not change.
+// Result-class tabs: the merged results list carries artists,
+// genre areas and words in one ranking, and the row above it
+// is a single-select tab per class -- Artists the default
+// view, Genres and Words one tap away; the list shows the
+// active tab's class only. This is a render-time filter over
+// the merged list only: the cached payload keeps every class
+// (the cache key does not change), the relevance floor and
+// the "Nothing else is close" break are computed over the
+// visible list, and switching tabs re-renders from the stored
+// render arguments without recomputing.
+let arithResultTab='artist';
+// Membership filter, the fourth control in the same row:
+// members of a group base are excluded from the list by
+// default and shown when this is on. Render-time only, like
+// the class tabs -- the computed payload and the result cache
+// carry memberIds either way, so toggling re-renders from the
+// stored arguments and the cache key does not change.
 let arithMemberFilter=false;
 // Fast mode: the opt-in approximate compute (graph.js carries the
 // mechanism and its measured trade). A device preference, persisted
@@ -1565,7 +1567,7 @@ $('proj-reset').onclick=()=>{
 // view), or a neighbourhood embedded from it -- Embed
 // neighbourhood pushes the previous view and Back pops it.
 // Slider moves act on the current view, whichever it is; the
-// list's toggles never touch the map at all.
+// list's tabs never touch the map at all.
 let arithCurrentView=null,arithViewStack=[];
 function drawProjection(out,memberIds,edges){
  clearMap();
@@ -1734,7 +1736,7 @@ async function runArith(){
    const artists=out.projection.filter(p=>!p.virtual&&keep.has(p.id)).map(p=>p.id);
    edges=await api('/api/map-links',{artists,mask:31},opt);
    if(opt.signal.aborted)return;
-   // The stored render (filter toggles, Back navigation) replays
+   // The stored render (filter tabs, Back navigation) replays
    // these edges, so they join the render arguments here -- a
    // fresh compute's links used to vanish on the first toggle.
    if(arithLastRender){arithLastRender.edges=edges;if(arithCurrentView)arithCurrentView.edges=edges}
