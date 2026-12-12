@@ -168,4 +168,41 @@ setTimeout(()=>graph.zoomToFit(500,60),300);`;
   download('musicatlas-scene.html',new Blob([html],{type:'text/html'}));
  }
  byId('export-3d-html',exportHTML);
+ // --- GLB ---------------------------------------------------------------
+ // A fresh three.js scene built from the scene data and written
+ // by the vendored GLTFExporter (three r170, MIT -- see
+ // three.LICENSE; the modules sit beside the page and are
+ // imported only on this click). The site's renderer bundle does
+ // not expose its three instance, so the exporter never touches
+ // it: points become small sphere meshes at their layout
+ // positions with the scene's colours (area markers translucent),
+ // links one vertex-coloured line-segments object, and each
+ // point's label, role and kind ride on its glTF node (name plus
+ // extras from userData).
+ let glbModules=null;
+ async function exportGLB(){
+  if(!glbModules){const THREE=await import('./three.module.min.js');const {GLTFExporter}=await import('./GLTFExporter.js');glbModules={THREE,GLTFExporter}}
+  const {THREE,GLTFExporter}=glbModules,scene=sceneData();
+  const root=new THREE.Scene();root.name='MusicAtlas scene';
+  const geo=new THREE.SphereGeometry(1,18,12),byPoint=new Map(scene.points.map(p=>[p.id,p]));
+  for(const p of scene.points){
+   const mat=new THREE.MeshBasicMaterial({color:p.color});
+   if(p.kind==='area'){mat.transparent=true;mat.opacity=.3}
+   const m=new THREE.Mesh(geo,mat);
+   m.name=p.label;m.position.set(p.layout[0],p.layout[1],p.layout[2]);m.scale.setScalar(Math.max(.001,p.radius));
+   m.userData={id:p.id,role:p.role,kind:p.kind};
+   root.add(m);
+  }
+  const pos=[],col=[],c=new THREE.Color();
+  for(const l of scene.links){const a=byPoint.get(l.source),b=byPoint.get(l.target);if(!a||!b)continue;pos.push(...a.layout,...b.layout);c.set(l.color);col.push(c.r,c.g,c.b,c.r,c.g,c.b)}
+  if(pos.length){
+   const lg=new THREE.BufferGeometry();
+   lg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+   lg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+   const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true}));lines.name='Links';root.add(lines);
+  }
+  const buf=await new GLTFExporter().parseAsync(root,{binary:true});
+  download('musicatlas-scene.glb',new Blob([buf],{type:'model/gltf-binary'}));
+ }
+ byId('export-glb',exportGLB);
 })();
