@@ -661,44 +661,14 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     xpage.on('pageerror',e=>xerrors.push(e.message));
     xpage.on('console',m=>xconsole.push(m.type()+': '+m.text()));
     await xpage.goto('file://'+xfile);
-    await xpage.waitForTimeout(4000);
-    const xprobe=await xpage.evaluate(async()=>{
+    await xpage.waitForFunction(()=>!!document.querySelector('#scene canvas'),null,{timeout:WAIT});
+    await xpage.waitForTimeout(3000);
+    const xprobe=await xpage.evaluate(()=>{
      const c=document.querySelector('#scene canvas');
-     const probe={forceGraph3D:typeof ForceGraph3D,spriteText:typeof SpriteText,canvases:document.querySelectorAll('canvas').length,
-      canvasSize:c?[c.width,c.height]:null,visibility:document.visibilityState,
-      raf:await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r('fired')))),new Promise(r=>setTimeout(()=>r('never'),2000))]),
+     return {forceGraph3D:typeof ForceGraph3D,canvases:document.querySelectorAll('canvas').length,
+      canvasSize:c?[c.width,c.height]:null,
       webgl:(()=>{try{const t=document.createElement('canvas');return !!(t.getContext('webgl2')||t.getContext('webgl'))}catch(e){return 'threw: '+e.message}})()};
-     // Manual minimal construction on a fresh element: does the
-     // component create its canvas here at all, step by step?
-     try{
-      const el=document.createElement('div');el.style.cssText='position:fixed;inset:0';document.body.appendChild(el);
-      const g=ForceGraph3D(el,{controlType:'orbit',rendererConfig:{antialias:true}});
-      probe.manualConstructed=true;
-      probe.manualCanvasesAfterConstruct=document.querySelectorAll('canvas').length;
-      g.graphData({nodes:[{id:'a',x:0,y:0,z:0,fx:0,fy:0,fz:0,val:8},{id:'b',x:50,y:20,z:0,fx:50,fy:20,fz:0,val:8}],links:[{source:'a',target:'b'}]});
-      probe.manualCanvasesAfterData=document.querySelectorAll('canvas').length;
-      await new Promise(r=>setTimeout(r,1500));
-      probe.manualCanvasesAfterWait=document.querySelectorAll('canvas').length;
-     }catch(e){probe.manualError=e.message+' || '+(e.stack||'').split('\n').slice(0,3).join(' | ')}
-     return probe;
     });
-    // Control: the same manual construction on the site page,
-    // where the bundle is already loaded for the site's own 3D.
-    const cprobe=await page.evaluate(async()=>{
-     if(typeof ForceGraph3D!=='function')return{forceGraph3D:typeof ForceGraph3D};
-     const out={forceGraph3D:'function'};
-     try{
-      const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;width:600px;height:400px';document.body.appendChild(el);
-      const g=ForceGraph3D(el,{controlType:'orbit',rendererConfig:{antialias:true}});
-      out.constructed=true;out.canvasesAfterConstruct=document.querySelectorAll('canvas').length;
-      g.graphData({nodes:[{id:'a',x:0,y:0,z:0,fx:0,fy:0,fz:0,val:8},{id:'b',x:50,y:20,z:0,fx:50,fy:20,fz:0,val:8}],links:[{source:'a',target:'b'}]});
-      await new Promise(r=>setTimeout(r,1500));
-      out.canvasesAfterWait=document.querySelectorAll('canvas').length;
-      g._destructor();el.remove();
-     }catch(e){out.error=e.message}
-     return out;
-    });
-    console.log('EXPORT-CONTROL '+viewport.width+'x'+viewport.height+': '+JSON.stringify(cprobe));
     const xshot=await xpage.screenshot({clip:{x:0,y:80,width:viewport.width,height:viewport.height-80}});
     const xNonBg=await page.evaluate(async b64=>{
      const img=new Image();
