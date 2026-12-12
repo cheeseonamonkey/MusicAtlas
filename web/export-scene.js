@@ -41,7 +41,7 @@
  *     id, label, kind ("artist" default; also "genre", "word",
  *     "set", "area" for synthesised area centroid markers),
  *     role ("origin" | "target" | "concept" | "result" |
- *     "neighbor" | "area" | null), type (atlas entity type,
+ *     "neighbor" | "area" | "cloud" | null), type (atlas entity type,
  *     e.g. "Person"/"Group", when the point is one),
  *     color (CSS colour the site renders the point in),
  *     size (the site's node size unit for the point), val (the
@@ -60,9 +60,15 @@
  *   links: [{id, source, target (point ids), kind (relationship
  *     kind, or "displacement" for the computed move), color}]
  *   areas: [{name, color, members: [point ids], centroid:
- *     {position: [x,y,z], layout: [x,y,z]}}] -- the genre areas
- *     at least two displayed points belong to; each also appears
- *     in points as a marker point with kind "area".
+ *     {position: [x,y,z], layout: [x,y,z]}, samples: [point ids]
+ *     (only when the area was sampled)}] -- the genre areas at
+ *     least two displayed points belong to, plus any area the
+ *     evaluator sampled into a particle cloud (such an area may
+ *     have no members; its samples are points with role "cloud"
+ *     and cloud: true, spread through the area's region); each
+ *     also appears in points as a marker point with kind "area"
+ *     (cloudLabel: true, and particle-sized, when it only names
+ *     a cloud).
  */
 (()=>{
  const btns=['export-scene','export-3d-html','export-glb','export-obj'].map(id=>document.getElementById(id)).filter(Boolean);
@@ -84,6 +90,7 @@
     position:vec(Array.isArray(raw.get(n.id)?.position)?raw.get(n.id).position:[n.initial.x,n.initial.y,n.initial.z]),
     layout:vec([n.initial.x,n.initial.y,n.initial.z])};
    p.radius=round(Math.cbrt(p.val));
+   if(n.cloud){p.cloud=true;p.labelled=false;p.size=round(1.8*s.nodeSize);p.val=round(Math.pow(.45*s.nodeSize,3));p.radius=round(Math.cbrt(p.val))}
    if(n.member)p.member=true;
    if(n.root)p.root=true;
    if(n.virtual)p.virtual=true;
@@ -97,12 +104,31 @@
   // renderer synthesises them (mean of member points), in both
   // coordinate spaces, plus the areas summary.
   const areas=[];
-  if(model.genreAreas!==false)for(const [name,members] of areaGroups(nodes)){
-   const mean=key=>{const c=[0,0,0];for(const m of members){const v=key==='layout'?[m.initial.x,m.initial.y,m.initial.z]:(Array.isArray(raw.get(m.id)?.position)?raw.get(m.id).position:[m.initial.x,m.initial.y,m.initial.z]);c[0]+=v[0];c[1]+=v[1];c[2]+=v[2]}return vec(c.map(v=>v/members.length))};
-   const centroid={position:mean('position'),layout:mean('layout')},color=areaColor(name);
-   areas.push({name,color,members:members.map(m=>m.id),centroid});
-   const val=Math.pow(2.75*s.nodeSize,3);
-   points.push({id:'area:'+name,label:name,kind:'area',role:'area',type:null,color,size:round(2.75*s.nodeSize),val:round(val),radius:round(Math.cbrt(val)),textHeight:round(s.labelSize*Math.min(11,Math.max(6,4*s.nodeSize))),labelled:true,position:centroid.position,layout:centroid.layout,areaMarker:true});
+  if(model.genreAreas!==false){
+   const meanOf=(list,key)=>{const c=[0,0,0];for(const m of list){const v=key==='layout'?[m.initial.x,m.initial.y,m.initial.z]:(Array.isArray(raw.get(m.id)?.position)?raw.get(m.id).position:[m.initial.x,m.initial.y,m.initial.z]);c[0]+=v[0];c[1]+=v[1];c[2]+=v[2]}return vec(c.map(v=>v/list.length))};
+   const cloudByArea=new Map();
+   for(const n of nodes)if(n.cloud){if(!cloudByArea.has(n.area))cloudByArea.set(n.area,[]);cloudByArea.get(n.area).push(n)}
+   const marker=(name,centroid,color,cloudLabel)=>{
+    const unit=cloudLabel?.45:2.75,val=Math.pow(unit*s.nodeSize,3);
+    points.push({id:'area:'+name,label:name,kind:'area',role:'area',type:null,color,size:round(unit*s.nodeSize),val:round(val),radius:round(Math.cbrt(val)),textHeight:round(s.labelSize*Math.min(11,Math.max(6,4*s.nodeSize))),labelled:true,position:centroid.position,layout:centroid.layout,areaMarker:true,...(cloudLabel?{cloudLabel:true}:{})});
+   };
+   const seenAreas=new Set();
+   for(const [name,members] of areaGroups(nodes.filter(n=>!n.cloud))){
+    const centroid={position:meanOf(members,'position'),layout:meanOf(members,'layout')},color=areaColor(name);
+    const samples=(cloudByArea.get(name)||[]).map(n=>n.id);
+    areas.push({name,color,members:members.map(m=>m.id),centroid,...(samples.length?{samples}:{})});
+    seenAreas.add(name);
+    marker(name,centroid,color,samples.length>0);
+   }
+   // An area that exists in the view only as its cloud (no two
+   // displayed points affiliated with it) still gets its entry:
+   // the samples, and their mean as the centroid.
+   for(const [name,samples] of cloudByArea){
+    if(seenAreas.has(name))continue;
+    const centroid={position:meanOf(samples,'position'),layout:meanOf(samples,'layout')},color=areaColor(name);
+    areas.push({name,color,members:[],centroid,samples:samples.map(n=>n.id)});
+    marker(name,centroid,color,true);
+   }
   }
   const input=document.getElementById('arith-input'),arith=document.getElementById('arithmetic');
   return {
