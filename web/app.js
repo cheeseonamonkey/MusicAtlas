@@ -150,7 +150,7 @@ function finish(opt,text=''){if(!opt.signal.aborted){$('submit').disabled=false;
 function inspect(){inspection?.abort();inspection=new AbortController();$('records').replaceChildren();return inspection}
 function clearMap(){
  clearTimeout(refreshTimer);rootID=selectedID=null;rootTotal=0;growth.clear();spent.clear();$('shuffle').disabled=true;$('generation-summary').textContent='';$('settings-summary').textContent='';
- inspect();dimensionRequest++;model.clear();pages.clear();routeSet=[];viewer.destroy();$('network').hidden=true;$('map-tools').hidden=true;$('export').disabled=true;$('detail').replaceChildren();$('result').replaceChildren()
+ inspect();dimensionRequest++;model.clear();pages.clear();routeSet=[];viewer.destroy();$('map-tools').hidden=true;$('export').disabled=true;$('detail').replaceChildren();$('result').replaceChildren()
 }
 function syncDimension(){for(const b of $('dimension').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.dimension===dimension))}
 function draw(fit=false,relayout=true){
