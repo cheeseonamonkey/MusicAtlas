@@ -588,13 +588,64 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(await page.evaluate(()=>[...model.nodes.values()].some(n=>n.kind==='set')),'the set operand point is on the graph');
     assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
     // Scene exports: the projection on screen (a set operand
-    // included) exports as scene JSON and as a self-contained
-    // interactive 3D page. Downloads are captured and parsed;
-    // the sizes are logged so the export payloads stay visible
-    // in the CI record.
-    const grab=async id=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:WAIT}),page.locator('#'+id).click()]);return fs.readFileSync(await d.path())};
-    assert.equal(await page.locator('#export-scene').isEnabled(),true,'scene export enables with the map');
-    const scene=JSON.parse((await grab('export-scene')).toString('utf8'));
+    // included) exports as ONE zip from the single Export
+    // button -- scene.json, the self-contained interactive 3D
+    // page, GLB and OBJ models, the 2D SVG, a screenshot of the
+    // 3D view, and metadata.json carrying the expression as its
+    // title and the camera the user was looking through. The
+    // download is captured and unzipped here (a minimal reader
+    // over the central directory, node's zlib for deflate); the
+    // sizes are logged so the export payloads stay visible in
+    // the CI record.
+    const unzip=buf=>{
+     const zlib=require('node:zlib'),out={};
+     let eocd=-1;
+     for(let i=buf.length-22;i>=0;i--)if(buf.readUInt32LE(i)===0x06054b50){eocd=i;break}
+     assert.ok(eocd>=0,'the download is a zip (end of central directory record)');
+     const count=buf.readUInt16LE(eocd+10);
+     let off=buf.readUInt32LE(eocd+16);
+     for(let n=0;n<count;n++){
+      assert.equal(buf.readUInt32LE(off),0x02014b50,'central directory entry signature');
+      const method=buf.readUInt16LE(off+10),size=buf.readUInt32LE(off+20);
+      const nameLen=buf.readUInt16LE(off+28),extraLen=buf.readUInt16LE(off+30),commentLen=buf.readUInt16LE(off+32),local=buf.readUInt32LE(off+42);
+      const name=buf.toString('utf8',off+46,off+46+nameLen);
+      const start=local+30+buf.readUInt16LE(local+26)+buf.readUInt16LE(local+28);
+      const raw=buf.subarray(start,start+size);
+      out[name]=method===8?zlib.inflateRawSync(raw):Buffer.from(raw);
+      off+=46+nameLen+extraLen+commentLen;
+     }
+     return out;
+    };
+    // The per-format buttons are gone, and in a projection the
+    // map JSON and SVG exports step aside for the zip button.
+    for(const id of ['export-scene','export-3d-html','export-glb','export-obj'])assert.equal(await page.locator('#'+id).count(),0,'the '+id+' button is subsumed by the zip export');
+    assert.equal(await page.locator('#export-zip').isEnabled(),true,'the zip export enables with the map');
+    assert.equal(await page.locator('#export-zip').isVisible(),true,'the zip export is the projection export button');
+    assert.equal(await page.locator('#export').isVisible(),false,'the map JSON export steps aside in a projection');
+    assert.equal(await page.locator('#export-svg').isVisible(),false,'the SVG export steps aside in a projection');
+    // Export from the 3D view, through a camera the test sets
+    // and reads back: the zip's metadata must save that camera
+    // (the standalone page then opens where the user stood),
+    // and its screenshot must be the standing view's own
+    // pixels, not a re-render.
+    await page.locator('#dimension [data-dimension="3D"]').click();
+    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.length>2,null,{timeout:WAIT});
+    await page.waitForFunction(()=>viewer.three.graphData().nodes.some(n=>n.cloud),null,{timeout:WAIT});
+    await page.evaluate(()=>viewer.three.cameraPosition({x:150,y:95,z:290},{x:0,y:0,z:0},0));
+    await page.waitForTimeout(600);
+    const cam=await page.evaluate(()=>{const p=viewer.three.cameraPosition(),t=viewer.three.controls().target;return {position:[p.x,p.y,p.z],target:[t.x,t.y,t.z]}});
+    const [zdl]=await Promise.all([page.waitForEvent('download',{timeout:WAIT}),page.locator('#export-zip').click()]);
+    const zipBuf=fs.readFileSync(await zdl.path());
+    const files=unzip(zipBuf);
+    for(const name of ['scene.json','interactive-3d.html','model.glb','model.obj','view-2d.svg','screenshot-3d.png','metadata.json'])assert.ok(files[name]&&files[name].length>0,'the zip carries '+name);
+    const metadata=JSON.parse(files['metadata.json'].toString('utf8'));
+    assert.equal(metadata.title,'Tom Morello - [David Bowie, Tool]','the metadata title is the expression verbatim');
+    assert.equal(metadata.expression,metadata.title,'the metadata carries the expression');
+    assert.ok(metadata.initialCamera,'the zip saves the export camera');
+    assert.ok(metadata.initialCamera.position.every(Number.isFinite)&&metadata.initialCamera.target.every(Number.isFinite),'the saved camera is finite');
+    for(let i=0;i<3;i++)assert.ok(Math.abs(metadata.initialCamera.position[i]-cam.position[i])<0.01,'the saved camera position matches the live camera (axis '+i+')');
+    for(let i=0;i<3;i++)assert.ok(Math.abs(metadata.initialCamera.target[i]-cam.target[i])<0.01,'the saved camera target matches the live target (axis '+i+')');
+    const scene=JSON.parse(files['scene.json'].toString('utf8'));
     assert.equal(scene.format,'musicatlas-scene');assert.equal(scene.version,1);
     assert.equal(scene.projection,true);
     assert.equal(scene.expression,'Tom Morello - [David Bowie, Tool]');
@@ -606,16 +657,15 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(scene.links.length>0&&scene.links.every(l=>sceneIds.has(l.source)&&sceneIds.has(l.target)),'links reference exported points');
     assert.ok(scene.points.some(p=>p.role==='cloud'&&p.cloud===true),'the scene export carries area cloud points');
     assert.ok(scene.areas.length>0&&scene.areas.some(a=>Array.isArray(a.samples)&&a.samples.length>0&&a.samples.every(id=>scene.points.some(p=>p.id===id&&p.role==='cloud'))),'the scene export carries areas with their cloud samples');
-    const html=(await grab('export-3d-html')).toString('utf8');
+    const html=files['interactive-3d.html'].toString('utf8');
     assert.ok(html.includes('ForceGraph3D')&&html.includes('SpriteText'),'the interactive page embeds the 3D renderer');
     assert.ok(html.includes('Tom Morello - [David Bowie, Tool]'),'the interactive page embeds the scene');
     assert.ok(html.includes('set:0')||html.includes('"kind":"set"'),'the embedded scene carries the set point');
     assert.ok(!/<script[^>]+src=|<link[^>]+href=|src="https?:|href="https?:/.test(html),'the interactive page references no external resources');
-    console.log('export sizes: scene JSON '+JSON.stringify(scene).length+' B (compact), interactive HTML '+html.length+' B, '+scene.points.length+' points, '+scene.links.length+' links');
     // GLB: a real glTF binary of the same scene -- magic and
     // version, a JSON chunk that parses, one node per point
     // carrying the point labels as node names.
-    const glb=await grab('export-glb');
+    const glb=files['model.glb'];
     assert.equal(glb.toString('latin1',0,4),'glTF','the GLB carries the glTF magic');
     assert.equal(glb.readUInt32LE(4),2,'GLB is version 2');
     const glbJsonLen=glb.readUInt32LE(12);assert.equal(glb.toString('latin1',16,20),'JSON','the GLB first chunk is JSON');
@@ -625,19 +675,39 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok((gltf.meshes||[]).length>=1,'the GLB carries meshes');
     const glbNames=(gltf.nodes||[]).map(n=>n.name||'');
     assert.ok(glbNames.some(n=>n.includes('Tom Morello'))&&glbNames.some(n=>n.includes('David Bowie')),'GLB node names carry the point labels');
-    console.log('export sizes: GLB '+glb.length+' B');
     // OBJ: plain text, no dependency -- a centre vertex plus an
     // octahedron's six outer vertices per point, colours on the
     // vertices (v x y z r g b), labels on the o lines, one l
     // element per link.
-    const obj=(await grab('export-obj')).toString('utf8');
+    const obj=files['model.obj'].toString('utf8');
     const vLines=obj.split('\n').filter(l=>l.startsWith('v '));
     assert.equal(vLines.length,scene.points.length*7,'the OBJ carries seven vertices per point');
     assert.ok(vLines.every(l=>l.split(' ').length===7),'OBJ vertices carry r g b colours');
     assert.ok(obj.includes('o Tom Morello'),'OBJ object names carry the point labels');
     assert.ok(obj.includes('David Bowie'),'the set point and its members are in the OBJ');
     assert.equal(obj.split('\n').filter(l=>l.startsWith('l ')).length,scene.links.length,'the OBJ carries one line element per link');
-    console.log('export sizes: OBJ '+obj.length+' B');
+    // The 2D SVG of the same view, and the screenshot: a real
+    // PNG of the standing 3D canvas, decoded here to prove it
+    // shows the scene rather than the background colour.
+    const svg=files['view-2d.svg'].toString('utf8');
+    assert.ok(svg.includes('<svg'),'the zip carries the 2D SVG export');
+    const shot=files['screenshot-3d.png'];
+    assert.equal(shot.toString('latin1',1,4),'PNG','the screenshot is a PNG');
+    assert.ok(shot.length>5000,'the screenshot has non-trivial size ('+shot.length+' B)');
+    const shotNonBg=await page.evaluate(async b64=>{
+     const img=new Image();
+     await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/png;base64,'+b64});
+     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+     const g=c.getContext('2d');g.drawImage(img,0,0);
+     const d=g.getImageData(0,0,c.width,c.height).data;let n=0;
+     for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-24)>12||Math.abs(d[i+1]-24)>12||Math.abs(d[i+2]-24)>12)n++;
+     return n;
+    },shot.toString('base64'));
+    assert.ok(shotNonBg>1000,'the screenshot shows the scene (non-background pixels: '+shotNonBg+')');
+    console.log('export sizes: zip '+zipBuf.length+' B total ('+Object.entries(files).map(([n,b])=>n+' '+b.length+' B').join(', ')+')');
+    await page.locator('#dimension [data-dimension="2D"]').click();
+    await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:WAIT});
+
     // The interactive page must also RENDER standalone: opened
     // as a local file (file://, opaque origin, no server) the
     // scene has to reach the canvas, not just the markup -- the
