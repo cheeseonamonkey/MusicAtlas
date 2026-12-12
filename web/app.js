@@ -1485,7 +1485,11 @@ function drawProjection(out,memberIds,edges){
  syncProjSliders(out,memberIds);
  const keep=out.projection?.length?projectionKeep(out,memberIds):new Set();
  const areas=out.projection?.length?projectionAreas(out,keep):new Set();
- model.genreAreas=areas.size>0;
+ // The evaluator's area clouds (out.cloudAreas, strongest
+ // first): the Genres cap limits how many areas show, exactly
+ // as it limits the shaded areas above.
+ const cloudShown=new Set((out.cloudAreas||[]).slice(0,Math.min(arithProjCaps.genre,PROJ_CLASS_MAX)));
+ model.genreAreas=areas.size>0||cloudShown.size>0;
  if(out.projection?.length){
   model.projection=true;
   for(const p of out.projection){
@@ -1496,6 +1500,15 @@ function drawProjection(out,memberIds,edges){
    // point outside the shown areas carries none.
    if(node.area&&!areas.has(node.area))node={...node,area:undefined};
    model.addNode(node);
+  }
+  // Cloud samples are not class points -- the keep machinery
+  // above never sees them. They enter the model directly, for
+  // the areas the evaluator selected and the cap lets through:
+  // the 3D renderer draws them as the area's particle cloud,
+  // the 2D renderer ignores them (its areas stay the compound
+  // shading), and the scene exports carry them with the areas.
+  for(const p of out.projection){
+   if(p.role==='cloud'&&cloudShown.has(p.area))model.addNode({...p,labelled:false});
   }
   const origin=out.projection.find(p=>p.role==='origin');
   if(origin&&keep.has('expression:result'))model.addLink({id:'expression:move',source:origin.id,target:'expression:result',kind:'displacement',description:'Computed displacement (not a relationship)'});
