@@ -628,6 +628,7 @@ function targetLabel(op){
  if(op.kind==='artist')return op.target.name;
  if(op.kind==='expr')return '('+astLabel(op.target)+')';
  if(op.kind==='scalar')return String(op.magnitude);
+ if(op.kind==='set')return op.target.name;
  return op.target;
 }
 function operationLabel(op){
@@ -641,7 +642,8 @@ function operationLabel(op){
  return relation+' '+(op.doseSource==='numeric'?dose:'')+(op.kind==='concept'?'“'+target+'”':target)+(dose&&op.doseSource!=='numeric'?' · '+dose.trim():'');
 }
 function astLabel(ast){
- return [ast.base.name||(ast.base.kind==='artist'?ast.base.target.name:ast.base.target),...ast.ops.map(operationLabel)].join(' ');
+ const base=ast.base.kind==='set'?ast.base.target.name:ast.base.name||(ast.base.kind==='artist'?ast.base.target.name:ast.base.target);
+ return [base,...ast.ops.map(operationLabel)].join(' ');
 }
 function renderMirror(text,result){
  const mirror=$('arith-mirror'),spans=[...(result?.annotations||[]),
@@ -672,6 +674,7 @@ function renderChips(result){
   :base?.kind==='concept'?{kind:'phrase',surface:base.target}
   :base?.kind==='direction'?{kind:'area',name:base.target}:null;
  if(base?.name)box.append(inspectChip(base.name,baseReq,'chip base'));
+ else if(base?.kind==='set')box.append(inspectChip(base.target.name,null,'chip base'));
  if(result?.ast)for(const op of result.ast.ops){
   const req=op.kind==='artist'&&op.target?.id?{kind:'artist',id:op.target.id,name:op.target.name}
    :op.kind==='concept'?{kind:'phrase',surface:op.target}
@@ -789,6 +792,7 @@ function warmArithOperands(ast){
   if(!node||typeof node!=='object')return;
   if(node.kind==='artist'){if(node.target?.id)ids.push(node.target.id);return}
   if(node.kind==='expr'){collect(node.target?.base);for(const o of node.target?.ops||[])collect(o);return}
+  if(node.kind==='set'){for(const m of node.target?.members||[])collect(m);return}
   if(node.id)ids.push(node.id);
  };
  collect(ast.base);
@@ -1248,6 +1252,9 @@ function projectionKeep(out,memberIds){
   // carry no kind) are points in their own right, classed by the
   // Genres cap rather than by the areas they would shade.
   if(p.kind==='genre'){byClass.genre.push(p);continue}
+  // A set operand's centroid point is an area-class point like
+  // a placed genre point: the Genres cap governs it.
+  if(p.kind==='set'){byClass.genre.push(p);continue}
   if(p.virtual)continue;
   byClass[memberIds.has(p.id)?'member':'artist'].push(p);
  }
@@ -1290,6 +1297,12 @@ function projectionFetchKeep(out){
 function placementList(text){
  const t=text.trim();
  if(!t.startsWith('[')||!t.endsWith(']'))return null;
+ // A bracket inside the list is expression structure, not a
+ // placement item: '[A] - [B]' and a nested set belong to the
+ // expression parser, whose set operands this guard keeps out
+ // of the placement path. Genuine placement items never carry
+ // brackets (the suggestion deck filters them for this reason).
+ if(/[\[\]]/.test(t.slice(1,-1)))return null;
  const items=t.slice(1,-1).split(',').map(s=>s.trim()).filter(Boolean);
  return items.length?items:null;
 }
@@ -1427,6 +1440,7 @@ function syncProjSliders(out,memberIds){
   if(out?.placement&&placedPoint(p))continue;
   if(p.role==='concept'||(p.role==='neighbor'&&p.kind==='word')){counts.word++;continue}
   if(p.kind==='genre'){counts.genre++;continue}
+  if(p.kind==='set'){counts.genre++;continue}
   if(p.virtual)continue;
   counts[memberIds.has(p.id)?'member':'artist']++;
  }
