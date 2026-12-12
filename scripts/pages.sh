@@ -31,7 +31,7 @@ else
  python3 scripts/install-index.py "$tmp/index" "$api"
 fi
 mkdir -p "$api/ontology"
-cp web/{index.html,style.css,app.js,export-svg.js,graph.js,graph-client.js,graph-worker.js,cytoscape.min.js,cytoscape.LICENSE,force-graph-3d.min.js,force-graph-3d.min.js.LEGAL.txt,force-graph-3d.LICENSE,viewer.js,relationships.js,arithmetic.js,panel.js,directions.json,grounding.js,grounding-model.json,grounding-model.bin,grounding-tokenizers.LICENSE,grounding-model.LICENSE,layout-worker.min.js,layout-worker.LICENSE,chains-paper.pdf,arithmetic-paper.pdf,music-atlas-paper.pdf} "$output/"
+cp web/{index.html,style.css,app.js,export-svg.js,export-scene.js,graph.js,graph-client.js,graph-worker.js,cytoscape.min.js,cytoscape.LICENSE,force-graph-3d.min.js,force-graph-3d.min.js.LEGAL.txt,force-graph-3d.LICENSE,viewer.js,relationships.js,arithmetic.js,panel.js,directions.json,grounding.js,grounding-model.json,grounding-model.bin,grounding-tokenizers.LICENSE,grounding-model.LICENSE,layout-worker.min.js,layout-worker.LICENSE,chains-paper.pdf,arithmetic-paper.pdf,music-atlas-paper.pdf} "$output/"
 mkdir -p "$output/Label"
 cp web/Label/index.html "$output/Label/"
 version=$(git rev-parse --short HEAD)
