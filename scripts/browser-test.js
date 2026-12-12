@@ -559,6 +559,23 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     await page.locator('#arith-run').click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.trim().length>0,null,{timeout:WAIT});
     assert.ok(!(await page.locator('#arith-result').textContent()).includes('Placed set'),'an unbracketed list does not trigger placement');
+    // Set operands: a bracketed list inside an expression is a
+    // set -- an operand whose point is its members' centroid --
+    // not a placement. A set base starts from that centroid, the
+    // set renders in the projection as a point of its own, and
+    // computing never rewrites the query box.
+    await editor.fill('[Tom Morello, David Bowie] but more metal');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>new URLSearchParams(location.hash.replace(/^#/,'')).get('q')==='[Tom Morello, David Bowie] but more metal',null,{timeout:WAIT});
+    await page.waitForFunction(()=>arithCurrentView?.out?.projection?.some(p=>p.kind==='set'&&p.role==='origin'),null,{timeout:WAIT});
+    assert.equal(await editor.inputValue(),'[Tom Morello, David Bowie] but more metal','computing a set expression leaves the query text exactly as typed');
+    assert.ok(!(await page.locator('#arith-result').textContent()).includes('Placed set'),'a set base is a computation, not a placement');
+    assert.ok(await page.evaluate(()=>model.nodes.has('set:base')),'the set centroid point is on the graph');
+    await editor.fill('Tom Morello - [David Bowie, Tool]');
+    await page.locator('#arith-run').click();
+    await page.waitForFunction(()=>arithCurrentView?.out?.projection?.some(p=>p.kind==='set'&&p.role==='target'),null,{timeout:WAIT});
+    assert.ok(await page.evaluate(()=>[...model.nodes.values()].some(n=>n.kind==='set')),'the set operand point is on the graph');
+    assert.ok(await page.evaluate(()=>model.nodes.has('expression:result')));
    }
    await page.locator('[data-mode=path]').click();
 
