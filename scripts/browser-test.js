@@ -600,6 +600,20 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(html.includes('set:0')||html.includes('"kind":"set"'),'the embedded scene carries the set point');
     assert.ok(!/<script[^>]+src=|<link[^>]+href=|src="https?:|href="https?:/.test(html),'the interactive page references no external resources');
     console.log('export sizes: scene JSON '+JSON.stringify(scene).length+' B (compact), interactive HTML '+html.length+' B, '+scene.points.length+' points, '+scene.links.length+' links');
+    // GLB: a real glTF binary of the same scene -- magic and
+    // version, a JSON chunk that parses, one node per point
+    // carrying the point labels as node names.
+    const glb=await grab('export-glb');
+    assert.equal(glb.toString('latin1',0,4),'glTF','the GLB carries the glTF magic');
+    assert.equal(glb.readUInt32LE(4),2,'GLB is version 2');
+    const glbJsonLen=glb.readUInt32LE(12);assert.equal(glb.toString('latin1',16,20),'JSON','the GLB first chunk is JSON');
+    const gltf=JSON.parse(glb.toString('utf8',20,20+glbJsonLen));
+    assert.ok(gltf.asset&&gltf.asset.version.startsWith('2'),'the GLB declares glTF 2');
+    assert.ok((gltf.nodes||[]).length>=scene.points.length,'the GLB has a node per point');
+    assert.ok((gltf.meshes||[]).length>=1,'the GLB carries meshes');
+    const glbNames=(gltf.nodes||[]).map(n=>n.name||'');
+    assert.ok(glbNames.some(n=>n.includes('Tom Morello'))&&glbNames.some(n=>n.includes('David Bowie')),'GLB node names carry the point labels');
+    console.log('export sizes: GLB '+glb.length+' B');
    }
    await page.locator('[data-mode=path]').click();
 
