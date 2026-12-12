@@ -362,11 +362,32 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.equal(await cacheCount(),storedBefore,'toggling members writes no new cache entry');
     await membersToggle.click();
     await page.waitForFunction(()=>document.querySelector('#arith-result').textContent.includes('Members of Tool aren’t listed'),null,{timeout:WAIT});
+    // Result-class tabs: single-select filters over the merged
+    // list. Artists is the default view; the Genres tab shows
+    // genre rows only, the Words tab word rows only, and the
+    // Artists tab restores the original list.
+    const rowKinds=()=>page.locator('#arith-result .artist .arith-option-kind').allTextContents();
+    const artistRowCount=await page.locator('#arith-result .artist').count();
+    assert.ok(artistRowCount>0,'the default tab lists artist rows');
+    assert.ok((await rowKinds()).every(k=>k.trim()==='artist'),'the default tab shows artist rows only');
+    const tabButton=t=>page.locator('#arith-result .arith-filter button').filter({hasText:new RegExp('^'+t+'$')});
+    const activeTab=()=>page.evaluate(()=>document.querySelector('#arith-result .arith-filter button[aria-pressed="true"]')?.textContent);
+    await tabButton('Genres').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result .arith-filter button[aria-pressed="true"]')?.textContent==='Genres',null,{timeout:WAIT});
+    assert.equal(await activeTab(),'Genres','the Genres tab is the single active tab');
+    assert.ok((await rowKinds()).every(k=>k.trim()==='genre'),'the Genres tab shows genre rows only');
+    assert.ok(!(await rowKinds()).some(k=>k.trim()==='artist'),'the Genres tab changes the list composition');
+    await tabButton('Words').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result .arith-filter button[aria-pressed="true"]')?.textContent==='Words',null,{timeout:WAIT});
+    assert.ok((await rowKinds()).every(k=>k.trim()==='word'),'the Words tab shows word rows only');
+    await tabButton('Artists').click();
+    await page.waitForFunction(()=>document.querySelector('#arith-result .arith-filter button[aria-pressed="true"]')?.textContent==='Artists',null,{timeout:WAIT});
+    assert.equal(await page.locator('#arith-result .artist').count(),artistRowCount,'the Artists tab restores the default list');
     // Projection density sliders: the graph carries its own
-    // per-class density, decoupled from the list's hard toggles.
+    // per-class density, decoupled from the list's class tabs.
     // A compute with a concept operand starts with the word
     // point ON the graph (Words defaults to all) while the list
-    // still hides word rows; the list's toggles leave the graph
+    // still hides word rows; the list's tabs leave the graph
     // untouched; the Words slider alone removes the word point;
     // and the Members slider shows member points on the graph
     // while the list still excludes them -- the slider moves
@@ -385,9 +406,9 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.equal(await wordsSlider.inputValue(),await wordsSlider.getAttribute('max'),'the Words slider starts at all word points');
     const listWords=page.locator('#arith-result .arith-filter button').filter({hasText:/^Words$/});
     await listWords.click();
-    assert.deepEqual(await graphIDs(),beforeGraph,'the list Words toggle does not drive the graph');
-    await listWords.click();
-    assert.deepEqual(await graphIDs(),beforeGraph,'toggling the list back leaves the graph as it was');
+    assert.deepEqual(await graphIDs(),beforeGraph,'the list Words tab does not drive the graph');
+    await page.locator('#arith-result .arith-filter button').filter({hasText:/^Artists$/}).click();
+    assert.deepEqual(await graphIDs(),beforeGraph,'switching the list back leaves the graph as it was');
     await page.evaluate(()=>{window.__sawArithCompute=false});
     const listHTML=await page.locator('#arith-result').innerHTML();
     const storedBeforeSliders=await cacheCount();
