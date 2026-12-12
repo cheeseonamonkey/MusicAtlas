@@ -152,6 +152,17 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(await page.evaluate(()=>arithCurrentView.out.projection.filter(p=>p.role==='cloud').length>=8),'the projection carries area cloud samples');
     assert.ok(await page.evaluate(()=>viewer.three.graphData().nodes.filter(n=>n.cloud).length>=8),'the 3D view draws the area cloud');
     assert.ok(await page.evaluate(()=>viewer.three.graphData().nodes.some(n=>n.areaMarker)),'the 3D view keeps an area name carrier');
+    // The Genres slider governs the clouds through the genre
+    // allocation: at 0 the cloud points leave the 3D view, and
+    // back at full demand they return.
+    const genreSliderEl=page.locator('#proj-density input[data-class="genre"]');
+    const genreMax=Number(await genreSliderEl.getAttribute('max'));
+    assert.ok(genreMax>=1,'the Genres slider ranges over the genre pool present');
+    const setGenre=v=>page.evaluate(val=>{const i=document.querySelector('#proj-density input[data-class="genre"]');i.value=String(val);i.dispatchEvent(new Event('input',{bubbles:true}))},v);
+    await setGenre(0);
+    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.filter(n=>n.cloud).length===0,null,{timeout:WAIT});
+    await setGenre(genreMax);
+    await page.waitForFunction(()=>viewer.three&&viewer.three.graphData().nodes.filter(n=>n.cloud).length>=8,null,{timeout:WAIT});
     await page.locator('#dimension [data-dimension="2D"]').click();
     await page.waitForFunction(()=>viewer.cy&&model.projection,null,{timeout:WAIT});
     assert.equal(await page.evaluate(()=>viewer.cy.nodes().filter(n=>n.data('cloud')===true).length),0,'the 2D view never draws cloud points (its areas stay the compound shading)');
@@ -437,6 +448,33 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     assert.ok(!rowNamesAfter.some(t=>t.includes('Adam Jones')),'the list still excludes members with the graph slider up');
     assert.ok((await page.locator('#arith-result').textContent()).includes('aren’t listed'),'the list disclosure line stays with the graph slider up');
     assert.equal(await page.evaluate(()=>window.__sawArithCompute),false,'the Members slider move never recomputes');
+    // Reset restores the shipped defaults in one press:
+    // slider demands back to each class's full pool (members
+    // none) and the rendering back to the untouched view.
+    await page.locator('#proj-reset').click();
+    await page.waitForFunction(()=>document.querySelector('#proj-density input[data-class="member"]').value==='0',null,{timeout:WAIT});
+    assert.equal(await page.locator('#proj-density input[data-class="artist"]').inputValue(),await page.locator('#proj-density input[data-class="artist"]').getAttribute('max'),'Reset returns the Artists slider to all');
+    const defaultGraph=await graphIDs();
+    const pools=await page.evaluate(()=>projectionPoolCounts(arithLastRender.out,arithLastRender.memberIds));
+    const budget=pools.artist+pools.genre+pools.word;
+    // The shared budget: raising Members makes the total
+    // demand exceed the budget, so the other classes scale
+    // down together instead of the members simply adding on
+    // top of an untouched total (the old independent caps
+    // added them on top). The allocation the page computes
+    // is the allocation the graph renders.
+    await setSlider('member',memberMax);
+    await page.waitForFunction(ids=>ids.some(id=>model.nodes.has(id)),memberPointIDs,{timeout:WAIT});
+    const alloc=await page.evaluate(()=>projectionAllocation(arithLastRender.out,arithLastRender.memberIds));
+    assert.ok(alloc.member>0,'the allocation admits members when their slider rises');
+    assert.ok(alloc.artist<pools.artist,'the allocation scales artists down when Members take budget ('+alloc.artist+' of '+pools.artist+')');
+    assert.ok(alloc.artist+alloc.genre+alloc.word+alloc.member<=budget,'the allocation never exceeds the shared budget');
+    const kept=await page.evaluate(()=>{const {byClass}=projectionClasses(arithLastRender.out,arithLastRender.memberIds);const c={};for(const k in byClass)c[k]=byClass[k].filter(p=>model.nodes.has(p.id)).length;return c});
+    assert.equal(kept.artist,alloc.artist,'the graph shows exactly the allocated artists');
+    assert.equal(kept.member,alloc.member,'the graph shows exactly the allocated members');
+    await page.locator('#proj-reset').click();
+    await page.waitForFunction(()=>document.querySelector('#proj-density input[data-class="member"]').value==='0',null,{timeout:WAIT});
+    assert.deepEqual(await graphIDs(),defaultGraph,'a second Reset restores the default rendering exactly');
     // Bracketed placement: a bracketed array as the whole input
     // places a SET of points together and compares them; the
     // same list without brackets is not a placement. Bare items
