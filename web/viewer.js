@@ -5,11 +5,16 @@ const palette={Person:'#55c5b5',Group:'#e6b76e',Orchestra:'#e6b76e',Choir:'#e6b7
 // the same hue as a dashed ring in 2D, so the distinction reads in
 // both renderers.
 const memberColor='#6f958a',memberRing='#4f7a70';
-const nodeColor=n=>n.areaMarker?areaColor(n.name):n.member?memberColor:n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
+const nodeColor=n=>n.cloud?cloudColor(n.area):n.areaMarker?areaColor(n.name):n.member?memberColor:n.role==='result'?'#e6b76e':n.role==='concept'?'#b8a0eb':palette[n.type]||'#b8a0eb';
 // One soft colour per genre area, derived from the name alone so
 // the 2D shading, the 3D centroid markers and any future surface
 // agree without a shared table.
-const areaColor=name=>{let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%360;return 'hsl('+h+',55%,55%)'};
+const areaHue=name=>{let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%360;return h};
+const areaColor=name=>'hsl('+areaHue(name)+',55%,55%)';
+// An area cloud sample's colour: the area hue, dimmed toward the
+// 3D background -- the bundle's node opacity is graph-wide, so a
+// particle reads as faint by colour, not by alpha.
+const cloudColor=name=>'hsl('+areaHue(name)+',45%,30%)';
 // Areas worth drawing are the ones at least two displayed points
 // belong to; a lone point's affiliation stays in its hover text.
 function areaGroups(nodes){
@@ -130,7 +135,7 @@ function layoutData(model,settings){
 // render order (labels there are already depth-test-free).
 const enteredNode=n=>!!n.root||['origin','result','placed','target','concept'].includes(n.role);
 function labelSprite(n,s){
- const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=enteredNode(n)?101:100;t.visible=s.labels&&n.labelled!==false;return t
+ const t=new SpriteText(s.labels?n.name:'');t.color='#fff';t.backgroundColor='#181818';t.padding=1;t.fontWeight='600';t.textHeight=s.labelSize*Math.min(11,Math.max(6,size(n,s)));t.strokeWidth=.25;t.strokeColor='#181818';t.material.opacity=1;t.material.alphaTest=.05;t.material.depthTest=false;t.material.depthWrite=false;t.material.transparent=true;t.renderOrder=enteredNode(n)?101:100;t.visible=s.labels&&n.labelled!==false&&!n.cloud;return t
 }
 const safeLabel=value=>{const el=document.createElement('span');el.textContent=value;return el};
 function hoverText(model,item,edge=false){
@@ -286,37 +291,45 @@ class MapViewer {
     this.three.enableNodeDrag(false).linkDirectionalArrowLength(e=>e.kind==='displacement'?7:0);
     // 3D area treatment: the bundle's declarative API has no
     // per-node opacity (nodeOpacity is one graph-wide value), so
-    // a translucent volume per area is not expressible. Each area
-    // instead gets a centroid marker -- an enlarged soft-coloured
-    // node at the mean of its member points, labelled with the
-    // area name, carrying no links.
+    // a translucent volume per area is not expressible. An area
+    // the evaluator sampled (cloud points among the nodes) is
+    // drawn as that particle cloud -- small, dimmed spheres
+    // spread through the area's region -- and its centroid
+    // marker shrinks to a cloud-sized name carrier at the
+    // group's mean. An area with no samples keeps the enlarged
+    // centroid marker it has always had.
     let data=nodes.map(n=>({...n,...n.initial,fx:n.initial.x,fy:n.initial.y,fz:n.initial.z}));
     if(this.model.genreAreas!==false){
+     const clouded=new Set(nodes.filter(n=>n.cloud).map(n=>n.area));
      const markers=areaGroups(nodes).map(([name,members])=>{
       const c={x:0,y:0,z:0};for(const m of members){c.x+=m.initial.x;c.y+=m.initial.y;c.z+=m.initial.z}
       const k=1/members.length,x=c.x*k,y=c.y*k,z=c.z*k;
-      return {id:'area:'+name,name,role:'area',areaMarker:true,x,y,z,fx:x,fy:y,fz:z};
+      return {id:'area:'+name,name,role:'area',areaMarker:true,...(clouded.has(name)?{cloudLabel:true}:{}),x,y,z,fx:x,fy:y,fz:z};
      });
      data=data.concat(markers);
     }
     // A superset of the default nodeVal: area markers get a fixed
-    // enlarged volume, every other node the usual size formula --
-    // so leaving this accessor in place for non-projection maps
-    // changes nothing there.
-    this.three.nodeVal(n=>n.areaMarker?Math.pow(2.75*this.settings.nodeSize,3):Math.pow(size(n,this.settings)/4,3));
+    // enlarged volume, cloud samples and their name carriers a
+    // small fixed particle volume, every other node the usual
+    // size formula -- so leaving this accessor in place for
+    // non-projection maps changes nothing there.
+    this.three.nodeVal(n=>n.cloud||n.cloudLabel?Math.pow(.45*this.settings.nodeSize,3):n.areaMarker?Math.pow(2.75*this.settings.nodeSize,3):Math.pow(size(n,this.settings)/4,3));
     this.three.graphData({nodes:data,links});
     this.fitPending=reset;
     if(reset)this.fit();
    }else if(this.cy){
     this.layout?.stop();this.layoutWorker?.terminate();this.layoutWorker=null;
-    const els=nodes.map(n=>({data:n,position:n.initial,locked:true}));
+    const shown=nodes.filter(n=>!n.cloud);
+    const els=shown.map(n=>({data:n,position:n.initial,locked:true}));
     // 2D area treatment: compound parents are the renderer's own
     // region primitive -- a soft shaded box behind the points
     // that belong to the area, synthesised here from the points'
     // affiliations so the map model itself stays point-only.
+    // Cloud samples are a 3D treatment and never enter this
+    // branch -- neither as points nor as area members.
     if(this.model.genreAreas!==false){
      const parentOf=new Map();
-     for(const [name,members] of areaGroups(nodes)){
+     for(const [name,members] of areaGroups(shown)){
       const pid='area:'+name;
       for(const m of members)parentOf.set(m.id,pid);
       els.push({data:{id:pid,name,isArea:true}});
