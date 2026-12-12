@@ -614,6 +614,18 @@ const {server,metrics}=require('./test-server')(process.argv[2]);
     const glbNames=(gltf.nodes||[]).map(n=>n.name||'');
     assert.ok(glbNames.some(n=>n.includes('Tom Morello'))&&glbNames.some(n=>n.includes('David Bowie')),'GLB node names carry the point labels');
     console.log('export sizes: GLB '+glb.length+' B');
+    // OBJ: plain text, no dependency -- a centre vertex plus an
+    // octahedron's six outer vertices per point, colours on the
+    // vertices (v x y z r g b), labels on the o lines, one l
+    // element per link.
+    const obj=(await grab('export-obj')).toString('utf8');
+    const vLines=obj.split('\n').filter(l=>l.startsWith('v '));
+    assert.equal(vLines.length,scene.points.length*7,'the OBJ carries seven vertices per point');
+    assert.ok(vLines.every(l=>l.split(' ').length===7),'OBJ vertices carry r g b colours');
+    assert.ok(obj.includes('o Tom Morello'),'OBJ object names carry the point labels');
+    assert.ok(obj.includes('David Bowie'),'the set point and its members are in the OBJ');
+    assert.equal(obj.split('\n').filter(l=>l.startsWith('l ')).length,scene.links.length,'the OBJ carries one line element per link');
+    console.log('export sizes: OBJ '+obj.length+' B');
    }
    await page.locator('[data-mode=path]').click();
 
