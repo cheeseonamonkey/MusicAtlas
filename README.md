@@ -15,6 +15,14 @@ The full SevenDegrees graph is published as a dataset — 22.8M relationships be
 Paper: *Subtraction Is Not Removal* — https://doi.org/10.5281/zenodo.25021224
 Live atlas: https://cheeseonamonkey.github.io/MusicAtlas/
 
+## Figures
+
+Exported from the live atlas (the paper's figure programme — scenes exported from the page itself, never re-rendered):
+
+![Nirvana − Kurt Cobain](figures/nirvana-without-cobain_poster.png)
+
+*Nirvana − Kurt Cobain* — the atlas with one node subtracted. Exported 2026-12-12; the scene data (`nirvana-without-cobain_scene.json`) also ships in the Kaggle dataset under `figures/`.
+
 ## Run
 
 Requires Go 1.24+, CGO and a C compiler (SQLite).
