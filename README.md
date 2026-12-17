@@ -4,6 +4,17 @@ An open music relationship atlas for exploring artists, collaborators, covers, c
 
 Recording credits, live performances, covers, tributes, group membership and production credits are represented as evidence-bearing facts, not speculative artist-to-artist links.
 
+## Dataset & paper
+
+The full SevenDegrees graph is published as a dataset — 22.8M relationships between 1.6M artists, with the ontology (relations.json, OWL/TTL, SHACL shapes) and the canonical JSONL facts:
+
+- Kaggle: https://www.kaggle.com/datasets/ffatty/musicatlas
+- Zenodo (canonical): https://doi.org/10.5281/zenodo.24992618
+- Hugging Face: https://huggingface.co/datasets/ffatty/musicatlas
+
+Paper: *Subtraction Is Not Removal* — https://doi.org/10.5281/zenodo.25021224
+Live atlas: https://cheeseonamonkey.github.io/MusicAtlas/
+
 ## Run
 
 Requires Go 1.24+, CGO and a C compiler (SQLite).
@@ -316,3 +327,5 @@ facts and OWL evidence are retained for provenance; projection counts distinguis
 connected and isolated artists. The sorted search index folds Unicode hyphens and
 indexes compact hyphenless variants while preserving display names and artist IDs.
 The builder verifies full-name coverage and directory/block boundaries before publication.
+
+<sub>Datasets — Zenodo (canonical): https://doi.org/10.5281/zenodo.24992618 · Kaggle: https://www.kaggle.com/datasets/ffatty/musicatlas · Hugging Face: https://huggingface.co/datasets/ffatty/musicatlas · Paper: https://doi.org/10.5281/zenodo.25021224 · Maintainer: https://orcid.org/0009-0005-9369-1297</sub>
