@@ -337,3 +337,5 @@ indexes compact hyphenless variants while preserving display names and artist ID
 The builder verifies full-name coverage and directory/block boundaries before publication.
 
 <sub>Datasets — Zenodo (canonical): https://doi.org/10.5281/zenodo.24992618 · Kaggle: https://www.kaggle.com/datasets/ffatty/musicatlas · Hugging Face: https://huggingface.co/datasets/ffatty/musicatlas · Paper: https://doi.org/10.5281/zenodo.25021224 · Maintainer: https://orcid.org/0009-0005-9369-1297</sub>
+
+<img src="https://cheeseonamonkey.goatcounter.com/count?p=/readme/MusicAtlas" alt="">
